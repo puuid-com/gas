@@ -12,6 +12,8 @@ import { TripCard } from '#/components/TripCard'
 import { Button } from '#/components/ui/button'
 import { useAppSearch, useSetSearch } from '#/hooks/use-app-search'
 import { useGeoErrorToasts } from '#/hooks/use-geo-error-toasts'
+import { useMapPrices } from '#/hooks/use-map-prices'
+import type { MapPrices } from '#/hooks/use-map-prices'
 import { useCity, useStations } from '#/hooks/use-stations'
 import { useTripActions } from '#/hooks/use-trip'
 import { cn } from '#/lib/utils'
@@ -30,6 +32,7 @@ export function MapChrome() {
   const driving = useSelector(locationStore, (s) => s.driving)
   const panelOpen = useSelector(mapStore, (s) => s.panelOpen)
   const nearby = !station && !driving && !to
+  const prices = useMapPrices()
   useGeoErrorToasts()
 
   const openTrip = () => {
@@ -58,7 +61,7 @@ export function MapChrome() {
           )}
         >
           <div className="relative min-h-0 min-w-0 flex-1 overflow-hidden bg-muted">
-            <StationMap />
+            <StationMap prices={prices} />
             <div className="pointer-events-none absolute inset-x-3 top-3 flex flex-wrap gap-2 *:pointer-events-auto lg:inset-x-5 lg:top-5">
               <ActiveChips />
             </div>
@@ -68,11 +71,12 @@ export function MapChrome() {
           </div>
           {station ? (
             <div className={SIDE}>
-              <StationDetail id={station} />
+              <StationDetail id={station} median={prices.median} />
             </div>
           ) : (
             <Sheet
               key={driving ? 'drive' : to ? 'trip' : 'nearby'}
+              prices={prices}
               driving={driving}
               trip={!!to}
               onSeeList={openTrip}
@@ -92,10 +96,12 @@ const SIDE = cn(
 )
 
 function Sheet({
+  prices,
   driving,
   trip,
   onSeeList,
 }: {
+  prices: MapPrices
   driving: boolean
   trip: boolean
   onSeeList: () => void
@@ -127,11 +133,15 @@ function Sheet({
         />
       </Button>
       {driving ? (
-        <DriveCard collapsed={!expanded} />
+        <DriveCard
+          view={prices.drive}
+          trip={prices.trip}
+          collapsed={!expanded}
+        />
       ) : trip ? (
         <TripCard collapsed={!expanded} onSeeList={onSeeList} />
       ) : (
-        <NearbyCard collapsed={!expanded} />
+        <NearbyCard result={prices.nearby} collapsed={!expanded} />
       )}
     </div>
   )

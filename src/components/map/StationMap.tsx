@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Map, {
   AttributionControl,
   Layer,
@@ -14,14 +14,19 @@ import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
 import type { Map as MapLibreMap } from 'maplibre-gl'
 
 import { useAppSearch, useSetSearch } from '#/hooks/use-app-search'
-import { useDriveAhead } from '#/hooks/use-drive'
 import { useCity } from '#/hooks/use-stations'
-import { useTrip } from '#/hooks/use-trip'
+import { PriceSign } from '#/components/PumpPrice'
+import { Button } from '#/components/ui/button'
+import { useStaleDays } from '#/components/StaleMark'
+import { stationTitle } from '#/lib/i18n'
+import { cn } from '#/lib/utils'
+import type { MapPrices } from '#/hooks/use-map-prices'
+import type { Station } from '#/lib/stations'
 import { mapPadding, mapStore } from '#/stores/map'
 import { locationStore, setFollow } from '#/stores/location'
 import { themeStore } from '#/stores/theme'
 import type { Bounds } from '#/lib/geo'
-import { TIERS } from '#/lib/pricing'
+import type { MapPalette } from './palette'
 
 import {
   INTERACTIVE_LAYERS,
@@ -30,8 +35,8 @@ import {
   TARGET_SOURCE_ID,
   circleLayer,
   labelLayer,
-  pickLayer,
   pillImageId,
+  signSpaceLayer,
   routeLayers,
   selectedLayer,
   starLayer,
@@ -60,8 +65,21 @@ export const MAP_ID = 'main'
 // Vite pre-bundles it; point it at the emitted asset instead.
 maplibregl.setWorkerUrl(workerUrl)
 
-export function StationMap() {
+function addPriceImages(map: MapLibreMap, theme: string, palette: MapPalette) {
+  for (const kind of ['low', 'normal'] as const) {
+    const id = pillImageId(theme, kind)
+    if (map.hasImage(id)) continue
+    const pill = drawPill(kind, palette)
+    map.addImage(id, pill.data, pill.options)
+  }
+  if (!map.hasImage('price-sign-space')) {
+    map.addImage('price-sign-space', new ImageData(96, 56))
+  }
+}
+
+export function StationMap({ prices }: { prices: MapPrices }) {
   const { station } = useAppSearch()
+  const { trip, pick, sign } = prices
   const city = useCity()
   const setSearch = useSetSearch()
   const theme = useSelector(themeStore, (s) => s.resolved)
@@ -74,13 +92,8 @@ export function StationMap() {
   const fix = useSelector(locationStore, (s) => s.fix)
   const driving = useSelector(locationStore, (s) => s.driving)
 
-  // CSS tokens change with the theme class; re-read them when it flips.
-  const palette = useMemo(() => readPalette(), [theme])
-
-  const trip = useTrip()
+  const [palette, setPalette] = useState(readPalette)
   const line = trip.route.data?.line ?? null
-  // Drive mode's recommended station: its own pin, and the camera frames it.
-  const pick = useDriveAhead(trip)?.decision?.pick.station ?? null
 
   const syncView = (e: { target: MapLibreMap }) => {
     const map = e.target
@@ -113,17 +126,25 @@ export function StationMap() {
     if (e.originalEvent) setFollow(false)
   }
 
-  const addPills = (map: MapLibreMap) => {
+  const loadStyle = useCallback((map: MapLibreMap) => {
     const current = themeStore.state.resolved
     const colors = readPalette()
-    for (const t of [...TIERS, 'pick' as const]) {
-      const id = pillImageId(current, t)
-      if (map.hasImage(id)) continue
-      const pill = drawPill(t, colors)
-      map.addImage(id, pill.data, pill.options)
-    }
+    addPriceImages(map, current, colors)
+    styleHighways(map)
+    setPalette(colors)
     setPillsFor(current)
-  }
+  }, [])
+
+  // A theme switch swaps the style, which drops custom images and paint.
+  useEffect(() => {
+    const map = mapRef.current?.getMap()
+    if (!loaded || !map) return
+    const reload = () => loadStyle(map)
+    map.on('style.load', reload)
+    return () => {
+      map.off('style.load', reload)
+    }
+  }, [loaded, loadStyle])
 
   return (
     <Map
@@ -148,13 +169,7 @@ export function StationMap() {
       onLoad={(e) => {
         // Bearing is ours to set (heading-up); two-finger twists only zoom.
         e.target.touchZoomRotate.disableRotation()
-        addPills(e.target)
-        styleHighways(e.target)
-        // A theme switch swaps the style, which drops custom images and paint.
-        e.target.on('style.load', () => {
-          addPills(e.target)
-          styleHighways(e.target)
-        })
+        loadStyle(e.target)
         syncView(e)
         setLoaded(true)
       }}
@@ -178,14 +193,20 @@ export function StationMap() {
         <Layer {...selectedLayer(palette, station)} />
         {pillsFor === theme && (
           <Layer
-            {...labelLayer(palette, theme, driving, pick?.id, city != null)}
+            {...labelLayer(
+              palette,
+              theme,
+              driving,
+              sign?.station.id,
+              city != null,
+            )}
           />
         )}
         {pillsFor === theme && (
-          <Layer {...starLayer(palette, theme, driving, pick?.id)} />
+          <Layer {...starLayer(palette, theme, driving, sign?.station.id)} />
         )}
-        {pillsFor === theme && (
-          <Layer {...pickLayer(palette, theme, pick?.id)} />
+        {pillsFor === theme && sign && (
+          <Layer {...signSpaceLayer(sign.station.id, driving)} />
         )}
       </Source>
       {targetData && (
@@ -201,9 +222,63 @@ export function StationMap() {
           ))}
         </Source>
       )}
+      {sign && (
+        <PriceMarker
+          {...sign}
+          driving={driving}
+          onSelect={() => {
+            clickedRef.current = sign.station.id
+            setSearch({ station: sign.station.id })
+          }}
+        />
+      )}
       <PlaceMarker />
       {fix && <UserMarker fix={fix} driving={driving} />}
     </Map>
+  )
+}
+
+/** One tappable sign above the station dot. Other prices share the symbol layer. */
+function PriceMarker({
+  station,
+  price,
+  median,
+  driving,
+  onSelect,
+}: {
+  station: Station
+  price: number
+  median?: number | null
+  driving: boolean
+  onSelect: () => void
+}) {
+  const stale = useStaleDays(station.id)
+  return (
+    <Marker
+      longitude={station.lng}
+      latitude={station.lat}
+      anchor="bottom"
+      offset={[0, -12]}
+    >
+      <Button
+        type="button"
+        variant="ghost"
+        onClick={(event) => {
+          event.stopPropagation()
+          onSelect()
+        }}
+        className="flex h-auto cursor-pointer border border-foreground p-0 font-sans shadow-sm"
+      >
+        <span className="sr-only">{stationTitle(station)}</span>
+        <PriceSign
+          price={price}
+          median={median}
+          stale={stale != null}
+          compact
+          className={cn('w-[94px] text-[1.625rem]', driving && 'text-4xl')}
+        />
+      </Button>
+    </Marker>
   )
 }
 

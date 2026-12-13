@@ -40,6 +40,7 @@ export function TripStopRow({
     <StationRow
       station={station}
       price={stop.price}
+      median={along.median}
       tier={along.tiers.get(station.id) ?? -1}
       star={along.cheapestIds.has(station.id)}
       subtitle={station.city ? `${station.city} · ${offset}` : offset}

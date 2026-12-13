@@ -10,7 +10,9 @@ import { alongKmLabel, offsetLabel } from '#/components/TripParts'
 import { useAppSearch, useSetSearch } from '#/hooks/use-app-search'
 import { useTrip } from '#/hooks/use-trip'
 import { useFuelStats, useStations } from '#/hooks/use-stations'
-import { formatCents, formatPrice } from '#/lib/format'
+import { formatSignedCents } from '#/lib/format'
+import { medianGap } from '#/lib/pricing'
+import { PriceSign, PumpPrice } from '#/components/PumpPrice'
 import { distanceKm, formatDistance } from '#/lib/geo'
 import { locationStore } from '#/stores/location'
 import { fuelLabel, stationSubtitle, stationTitle } from '#/lib/i18n'
@@ -21,7 +23,13 @@ import { cn } from '#/lib/utils'
 import { getLocale } from '#/paraglide/runtime'
 import { m } from '#/paraglide/messages'
 
-export function StationDetail({ id }: { id: string }) {
+export function StationDetail({
+  id,
+  median,
+}: {
+  id: string
+  median?: number | null
+}) {
   const { byId } = useStations()
   const { fuel } = useAppSearch()
   const setSearch = useSetSearch()
@@ -38,7 +46,12 @@ export function StationDetail({ id }: { id: string }) {
   const subtitle = stationSubtitle(station)
   const then = stop ? (trip.destination ?? undefined) : undefined
   const compactDetail = (
-    <CompactDetail station={station} then={then} driving={driving} />
+    <CompactDetail
+      median={median}
+      station={station}
+      then={then}
+      driving={driving}
+    />
   )
   if (driving) return compactDetail
 
@@ -104,18 +117,19 @@ export function StationDetail({ id }: { id: string }) {
                 onClick={() => setSearch({ fuel: f })}
                 className={cn(
                   'border-r px-3 py-3 text-left transition-colors last:border-r-0 hover:bg-muted/60',
-                  f === fuel ? 'bg-muted' : 'text-muted-foreground',
+                  f === fuel
+                    ? 'bg-foreground text-background hover:bg-foreground'
+                    : 'text-muted-foreground',
                 )}
               >
                 <div className="text-xs">{fuelLabel(f)}</div>
                 <div
                   className={cn(
-                    'text-2xl font-semibold tabular-nums tracking-tight',
-                    f === fuel && 'text-foreground',
+                    'mt-1 flex text-3xl',
                     p == null && 'text-base font-normal',
                   )}
                 >
-                  {p == null ? '—' : formatPrice(p, locale)}
+                  {p == null ? '—' : <PumpPrice price={p} />}
                 </div>
               </button>
             )
@@ -133,10 +147,12 @@ export function StationDetail({ id }: { id: string }) {
 }
 
 function CompactDetail({
+  median,
   station,
   then,
   driving,
 }: {
+  median?: number | null
   station: Station
   then?: LngLat
   driving: boolean
@@ -182,19 +198,18 @@ function CompactDetail({
             </p>
           </div>
         )}
-        <div>
-          <p className="text-sm text-muted-foreground">
-            {fuelLabel(fuel)} · ¢/L
-          </p>
-          <p
-            className={cn(
-              'text-[clamp(2rem,10vw,2.75rem)] leading-tight font-semibold tabular-nums tracking-tight',
-              staleDays != null && 'text-muted-foreground',
-              price == null && 'text-xl',
-            )}
-          >
-            {price == null ? m.unavailable() : formatPrice(price, locale)}
-          </p>
+        <div className="grid gap-1">
+          <p className="text-sm text-muted-foreground">{fuelLabel(fuel)}</p>
+          {price == null ? (
+            <p className="text-xl">{m.unavailable()}</p>
+          ) : (
+            <PriceSign
+              price={price}
+              median={median}
+              stale={staleDays != null}
+              className="text-[clamp(2.5rem,12vw,3rem)]"
+            />
+          )}
           {staleDays != null && <StaleTag days={staleDays} />}
         </div>
       </div>
@@ -206,12 +221,12 @@ function CompactDetail({
 function RegionalPrice({ station }: { station: Station }) {
   const { fuel } = useAppSearch()
   const stats = useFuelStats(fuel)
-  const locale = getLocale()
+  const stale = useStaleDays(station.id)
   const price = station.prices[fuel]
   const rank = stats.ranks.get(station.id)
   const region = stats.byRegion.get(station.region)
   if (price == null || !rank || !region) return null
-  const delta = price - region.median
+  const delta = medianGap(price, region.median)
   return (
     <div className="grid gap-4">
       <div className="flex items-stretch gap-2.5 text-sm">
@@ -231,13 +246,13 @@ function RegionalPrice({ station }: { station: Station }) {
                 })}
           </span>
 
-          <span className="text-muted-foreground">
-            {Math.abs(delta) < 0.05
-              ? m.at_median()
-              : delta < 0
-                ? m.below_median({ value: formatCents(delta, locale) })
-                : m.above_median({ value: formatCents(delta, locale) })}
-          </span>
+          {stale == null && (
+            <span className="text-muted-foreground">
+              {m.vs_regional_median({
+                amount: formatSignedCents(delta, getLocale()),
+              })}
+            </span>
+          )}
         </div>
       </div>
 

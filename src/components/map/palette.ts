@@ -2,8 +2,6 @@ import type { Tier } from '#/lib/pricing'
 
 export interface MapPalette {
   tiers: Record<Tier, string>
-  /** Text that reads on the two filled-in (cheapest) tiers. */
-  onTier: Record<0 | 1, string>
   none: string
   halo: string
   text: string
@@ -22,7 +20,6 @@ export function readPalette(): MapPalette {
       3: v('--tier-3'),
       4: v('--tier-4'),
     },
-    onTier: { 0: v('--tier-0-fg'), 1: v('--tier-1-fg') },
     none: v('--tier-none'),
     halo: v('--map-halo'),
     text: v('--map-text'),
@@ -34,12 +31,10 @@ const PILL_EDGE = 5
 
 /**
  * Stretchable price tag used behind labels with icon-text-fit.
- * The two cheapest tiers are filled, so low prices are the loud ones, and the
- * rest outlined in their tier colour; `pick` is drive mode's recommended
- * station, inverted so it stands apart.
+ * Leave tier colours to the dots, with a green edge for the lowest prices.
  */
 export function drawPill(
-  kind: Tier | 'pick',
+  kind: 'low' | 'normal',
   palette: MapPalette,
   pixelRatio = 2,
 ) {
@@ -50,10 +45,10 @@ export function drawPill(
   canvas.height = size
   const ctx = canvas.getContext('2d')!
   const line = 1.5 * pixelRatio
-  const edge = kind === 'pick' ? palette.text : palette.tiers[kind]
+  const edge = kind === 'low' ? palette.tiers[0] : palette.none
   ctx.beginPath()
   ctx.rect(line / 2, line / 2, size - line, size - line)
-  ctx.fillStyle = kind === 'pick' || kind <= 1 ? edge : palette.halo
+  ctx.fillStyle = palette.halo
   ctx.fill()
   ctx.lineWidth = line
   ctx.strokeStyle = edge

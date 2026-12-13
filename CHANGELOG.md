@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.4.0] - 2026-12-13
+
+### Changed
+
+- Read prices like a gas station sign, with the last digit raised. The highlighted price on the map and the stop card show how far it sits above or below the median for the same fuel.
+- In Drive mode, compare your stop with the stations ahead. On desktop, see the difference from the median beside each station as you filter the list.
+
 ## [1.3.0] - 2026-12-13
 
 ### Changed

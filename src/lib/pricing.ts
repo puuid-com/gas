@@ -48,6 +48,11 @@ export function median(sorted: ReadonlyArray<number>) {
   return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2
 }
 
+/** Compare the same tenths the two labels show, even for a half-tenth median. */
+export function medianGap(price: number, reference: number) {
+  return (Math.round(price * 10) - Math.round(reference * 10)) / 10
+}
+
 /** The visible rows can be in distance order and include stations without a price. */
 export function priceRange(values: ReadonlyArray<number | undefined>) {
   const prices = values.filter((price) => price != null).sort((a, b) => a - b)

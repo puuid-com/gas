@@ -5,14 +5,13 @@ import type { Feature, FeatureCollection, LineString, Point } from 'geojson'
 import { useAppSearch } from '#/hooks/use-app-search'
 import { getFuelStats, useCity, useStations } from '#/hooks/use-stations'
 import { useTripProgress } from '#/hooks/use-trip'
-import { formatPrice } from '#/lib/format'
+import { mapPrice } from '#/lib/format'
 import {
   rateAhead,
   stationsAheadByHeading,
   stationsAheadOnRoute,
 } from '#/lib/pricing'
 import { locationStore } from '#/stores/location'
-import { getLocale } from '#/paraglide/runtime'
 import type { Trip } from '#/hooks/use-trip'
 import type { LngLat } from '#/lib/geo'
 import type { AlongRoute, FuelStats, Tier } from '#/lib/pricing'
@@ -130,7 +129,6 @@ export function useStationFeatures(
   const { stations } = useStations()
   const { shown, region } = useShownStations()
   const { fuel } = useAppSearch()
-  const locale = getLocale()
   // Ranks stay regional, so a city's colours say how it compares around it.
   const stats = getFuelStats(stations, fuel)
   const driveTiers = useDriveTiers(trip)
@@ -148,13 +146,13 @@ export function useStationFeatures(
             id: s.id,
             region: s.region,
             price: price ?? 9999,
-            label: price == null ? '' : formatPrice(price, locale),
+            label: price == null ? '' : mapPrice(price),
             ...markFor(s, driveTiers, along, stats, region),
           },
         }
       }),
     }),
-    [shown, fuel, stats, locale, along, driveTiers, region],
+    [shown, fuel, stats, along, driveTiers, region],
   )
 }
 

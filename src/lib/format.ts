@@ -13,6 +13,12 @@ export function formatPrice(cents: number, locale: string) {
   return f.format(cents)
 }
 
+/** MapLibre renders the entire price as one collision-aware label. */
+export function mapPrice(cents: number) {
+  const digits = Math.round(cents * 10)
+  return `${Math.floor(digits / 10)}${'⁰¹²³⁴⁵⁶⁷⁸⁹'[digits % 10]}`
+}
+
 /** Unsigned cents with unit, e.g. "6,0 ¢" / "6.0¢". */
 export function formatCents(cents: number, locale: string) {
   const value = formatPrice(Math.abs(cents), locale)

@@ -13,7 +13,6 @@ export const INTERACTIVE_LAYERS = [
   'stations-circle',
   'stations-label',
   'stations-star',
-  'stations-pick',
 ]
 
 const FONT = ['Noto Sans Bold']
@@ -29,11 +28,11 @@ const priced = ['>=', tier, 0] as ExpressionSpecification
 /** Stations outside the chosen region or trip corridor are faded. */
 const focused = ['!', ['get', 'dim']] as ExpressionSpecification
 
-export function pillImageId(theme: string, t: number | 'pick') {
+export function pillImageId(theme: string, t: 'low' | 'normal') {
   return `pill-${theme}-${t}`
 }
 
-/** Drive mode's recommended station has its own layer; keep it out of these. */
+/** The highlighted station has its own price sign above the map. */
 const notPick = (id: string | undefined): ExpressionSpecification => [
   '!=',
   ['get', 'id'],
@@ -99,7 +98,7 @@ export function circleLayer(p: MapPalette, driving: boolean): Circle {
 
 /** Price labels grow as the price drops; drive mode reads at arm's length. */
 const LABEL_SIZE = {
-  map: { cheapest: 18, cheap: 16, rest: 13 },
+  map: { cheapest: 20, cheap: 18, rest: 16 },
   drive: { cheapest: 28, cheap: 24, rest: 20 },
 }
 const PILL_PADDING: Record<'map' | 'drive', [number, number, number, number]> =
@@ -138,7 +137,12 @@ export function labelLayer(
       'icon-rotation-alignment': 'viewport',
       'text-anchor': 'bottom',
       'text-offset': [0, -0.9],
-      'icon-image': ['concat', `pill-${theme}-`, ['to-string', tier]],
+      'icon-image': [
+        'case',
+        ['==', tier, 0],
+        pillImageId(theme, 'low'),
+        pillImageId(theme, 'normal'),
+      ],
       'icon-text-fit': 'both',
       'icon-text-fit-padding': PILL_PADDING[driving ? 'drive' : 'map'],
       // Lower price = placed first, so the cheapest labels survive collisions.
@@ -146,7 +150,7 @@ export function labelLayer(
       'symbol-z-order': 'source',
     },
     paint: {
-      'text-color': ['match', tier, 0, p.onTier[0], 1, p.onTier[1], p.text],
+      'text-color': p.text,
     },
   }
 }
@@ -168,49 +172,34 @@ export function starLayer(
       'text-font': FONT,
       'text-size': driving
         ? size.cheapest
-        : ['interpolate', ['linear'], ['zoom'], 4, 13, 10, size.cheapest],
+        : ['interpolate', ['linear'], ['zoom'], 4, 16, 10, size.cheapest],
       'text-rotation-alignment': 'viewport',
       'icon-rotation-alignment': 'viewport',
       'text-anchor': 'bottom',
       'text-offset': [0, -0.9],
-      'icon-image': pillImageId(theme, 0),
+      'icon-image': pillImageId(theme, 'low'),
       'icon-text-fit': 'both',
       'icon-text-fit-padding': PILL_PADDING[driving ? 'drive' : 'map'],
       'symbol-sort-key': ['get', 'price'],
       'symbol-z-order': 'source',
     },
-    paint: { 'text-color': p.onTier[0] },
+    paint: { 'text-color': p.text },
   }
 }
 
-/**
- * Drive mode's answer to "where do I fill up": one inverted pill, larger than
- * the rest and never hidden by a collision.
- */
-export function pickLayer(
-  p: MapPalette,
-  theme: string,
-  id: string | undefined,
-): Symbol {
+/** Reserve the DOM sign's footprint during MapLibre's symbol placement. */
+export function signSpaceLayer(id: string, driving: boolean): Symbol {
   return {
-    id: 'stations-pick',
+    id: 'stations-sign-space',
     type: 'symbol',
-    filter: ['==', ['get', 'id'], id ?? ''],
+    filter: ['==', ['get', 'id'], id],
     layout: {
-      'text-field': ['get', 'label'],
-      'text-font': FONT,
-      'text-size': 32,
-      'text-rotation-alignment': 'viewport',
-      'icon-rotation-alignment': 'viewport',
-      'text-anchor': 'bottom',
-      'text-offset': [0, -0.8],
-      'icon-image': pillImageId(theme, 'pick'),
-      'icon-text-fit': 'both',
-      'icon-text-fit-padding': [6, 12, 5, 12],
-      'text-allow-overlap': true,
+      'icon-image': 'price-sign-space',
+      'icon-anchor': 'bottom',
+      'icon-offset': [0, -12],
+      'icon-padding': driving ? 9 : 3,
       'icon-allow-overlap': true,
     },
-    paint: { 'text-color': p.halo },
   }
 }
 

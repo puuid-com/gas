@@ -1,6 +1,7 @@
 import type { ComponentType } from 'react'
 
 import { BeforeAfter, Chip, Figure, Footer, Header, Shot } from './kit'
+import { PriceSign } from '#/components/PumpPrice'
 import { formatPrice } from '#/lib/format'
 import { formatDistance } from '#/lib/geo'
 import { getLocale } from '#/paraglide/runtime'
@@ -15,6 +16,38 @@ import { m } from '#/paraglide/messages'
 // and reuse the `m.*` labels the real UI shows. Tooling, docs and refactor
 // releases get none. `previews.test.ts` checks every key is a real release.
 export const previews: Record<string, ComponentType> = {
+  '1.4.0': () => (
+    <Figure>
+      <BeforeAfter
+        className="flex items-center justify-between gap-3 p-4 tabular-nums"
+        before={
+          <>
+            <span className="text-3xl font-semibold tracking-tight text-tier-0">
+              {formatPrice(149.9, getLocale())}{' '}
+              <span className="text-xs font-normal text-muted-foreground">
+                ¢/L
+              </span>
+            </span>
+            <span className="text-xl font-semibold">
+              {formatDistance(2.4, getLocale())}
+            </span>
+          </>
+        }
+        after={
+          <>
+            <PriceSign
+              price={149.9}
+              median={153.9}
+              className="text-[2.625rem]"
+            />
+            <span className="text-xl font-semibold">
+              {formatDistance(2.4, getLocale())}
+            </span>
+          </>
+        }
+      />
+    </Figure>
+  ),
   '1.3.0': () => (
     <Figure>
       <BeforeAfter

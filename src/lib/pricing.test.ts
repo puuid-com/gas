@@ -5,6 +5,7 @@ import {
   cheapestNear,
   computeFuelStats,
   median,
+  medianGap,
   priceRange,
   decideStop,
   rateAhead,
@@ -41,6 +42,15 @@ describe('median', () => {
   it('handles odd and even lengths', () => {
     expect(median([1, 2, 3])).toBe(2)
     expect(median([1, 2, 3, 4])).toBe(2.5)
+  })
+})
+
+describe('medianGap', () => {
+  it('matches the printed tenths when the middle pair is half a tenth apart from its median', () => {
+    const reference = median([149.8, 149.9])
+    expect(medianGap(149.8, reference)).toBe(-0.1)
+    expect(medianGap(149.9, reference)).toBe(0)
+    expect(medianGap(151, reference)).toBe(1.1)
   })
 })
 

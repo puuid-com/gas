@@ -1,6 +1,14 @@
+import { formatCents } from './format'
 import { getLocale } from '#/paraglide/runtime'
 import { m } from '#/paraglide/messages'
 import type { Fuel, Station } from './stations'
+
+/** Expand the abbreviated price comparison for screen readers. */
+export function describeMedianGap(delta: number) {
+  if (delta === 0) return m.at_median()
+  const value = formatCents(delta, getLocale())
+  return delta < 0 ? m.below_median({ value }) : m.above_median({ value })
+}
 
 export function fuelLabel(fuel: Fuel) {
   switch (fuel) {

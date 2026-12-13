@@ -23,6 +23,8 @@
   "radius_label": "Rayon",
   "below_median": "{value} sous la médiane",
   "above_median": "{value} au-dessus de la médiane",
+  "vs_regional_median": "{amount} vs médiane régionale",
+  "vs_median": "vs méd.",
   "at_median": "Égal à la médiane",
   "no_nearby": "Aucune station avec ce carburant dans un rayon de {radius}.",
   "locate_prompt": "Activez la localisation pour voir les stations les moins chères autour de vous.",

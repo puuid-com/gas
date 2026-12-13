@@ -1,5 +1,6 @@
 import { useSelector } from '@tanstack/react-store'
 import { DriveButton } from '#/components/DriveButton'
+import { PriceSign } from '#/components/PumpPrice'
 import { MapLegend } from '#/components/MapLegend'
 import { IconChevronRight } from '@tabler/icons-react'
 import { Button } from '#/components/ui/button'
@@ -8,12 +9,10 @@ import { StaleTag, useStaleDays } from '#/components/StaleMark'
 import { formatDistance } from '#/lib/geo'
 import { ToggleGroup, ToggleGroupItem } from '#/components/ui/toggle-group'
 import { useAppSearch, useSetSearch } from '#/hooks/use-app-search'
-import { useCity, useFuelStats, useStations } from '#/hooks/use-stations'
+import { useCity, useFuelStats } from '#/hooks/use-stations'
 import { formatPrice } from '#/lib/format'
-import { cheapestInBounds, cheapestNear } from '#/lib/pricing'
 import { stationTitle, stationsCount } from '#/lib/i18n'
 import { cn } from '#/lib/utils'
-import { mapStore } from '#/stores/map'
 import { RADII_KM, locationStore, setRadius } from '#/stores/location'
 import { getLocale } from '#/paraglide/runtime'
 import { m } from '#/paraglide/messages'
@@ -28,25 +27,13 @@ function cardTitle(city: City | null, located: boolean) {
   return located ? m.nearby_title() : m.in_view_title()
 }
 
-/** The chosen city's stations, else those around the user or on the map. */
-function useCheapest(city: City | null): Nearby | null {
-  const { stations } = useStations()
-  const { fuel, region } = useAppSearch()
-  const bounds = useSelector(mapStore, (s) => s.bounds)
-  const fix = useSelector(locationStore, (s) => s.fix)
-  const radiusKm = useSelector(locationStore, (s) => s.radiusKm)
-
-  // A city is compared whole, wherever the user or the map is.
-  if (city)
-    return fix
-      ? cheapestNear(city.stations, fuel, fix, Infinity)
-      : cheapestInBounds(city.stations, fuel, city.bounds, null)
-  const pool = region ? stations.filter((s) => s.region === region) : stations
-  if (fix) return cheapestNear(pool, fuel, fix, radiusKm)
-  return bounds && cheapestInBounds(pool, fuel, bounds, null)
-}
-
-export function NearbyCard({ collapsed = false }: { collapsed?: boolean }) {
+export function NearbyCard({
+  result,
+  collapsed = false,
+}: {
+  result: Nearby | null
+  collapsed?: boolean
+}) {
   const { fuel } = useAppSearch()
   const city = useCity()
   const setSearch = useSetSearch()
@@ -56,7 +43,6 @@ export function NearbyCard({ collapsed = false }: { collapsed?: boolean }) {
   const locale = getLocale()
 
   const byRadius = fix != null && !city
-  const result = useCheapest(city)
   const top = result?.candidates.slice(0, SHOWN) ?? []
 
   return (
@@ -68,7 +54,7 @@ export function NearbyCard({ collapsed = false }: { collapsed?: boolean }) {
         {result && (
           <p
             className={cn(
-              'text-sm text-muted-foreground tabular-nums lg:text-xs',
+              'shrink-0 text-sm text-muted-foreground tabular-nums lg:text-xs',
               collapsed && 'max-lg:hidden',
               byRadius && 'lg:max-xl:sr-only',
             )}
@@ -92,14 +78,15 @@ export function NearbyCard({ collapsed = false }: { collapsed?: boolean }) {
           appearing and disappearing as the map resizes. */}
       <div
         className={cn(
-          'grid min-h-21 content-start divide-y lg:my-3 lg:min-h-22 lg:grid-flow-col lg:auto-cols-fr lg:divide-x lg:divide-y-0',
-          !collapsed && !city && !fix && 'max-lg:min-h-63',
+          'grid min-h-26 content-start divide-y lg:my-3 lg:min-h-29 lg:grid-flow-col lg:auto-cols-fr lg:divide-x lg:divide-y-0',
+          !collapsed && !city && !fix && 'max-lg:min-h-78',
         )}
       >
         {top.map((candidate, i) => (
           <Pick
             key={candidate.station.id}
             candidate={candidate}
+            median={result?.localMedian}
             showCity={!city}
             star={stats.ranks.get(candidate.station.id)?.regionCheapest}
             onSelect={() => setSearch({ station: candidate.station.id })}
@@ -129,12 +116,14 @@ export function NearbyCard({ collapsed = false }: { collapsed?: boolean }) {
 
 function Pick({
   candidate,
+  median,
   showCity,
   star,
   onSelect,
   className,
 }: {
   candidate: Nearby['candidates'][number]
+  median?: number | null
   showCity: boolean
   star?: boolean
   onSelect: () => void
@@ -151,21 +140,16 @@ function Pick({
       variant="ghost"
       onClick={onSelect}
       className={cn(
-        'flex h-auto min-w-0 justify-start gap-3 px-0 py-4 text-left lg:flex-col lg:items-stretch lg:gap-1 lg:px-4 lg:py-1 lg:first:pl-0 lg:last:pr-0',
+        'flex h-auto min-w-0 justify-start gap-3 px-0 py-3 text-left lg:flex-col lg:items-stretch lg:gap-2 lg:px-4 lg:py-1 lg:first:pl-0 lg:last:pr-0',
         className,
       )}
     >
-      <span className="flex shrink-0 items-baseline gap-1.5 lg:order-last">
-        <span
-          className={cn(
-            'text-[clamp(2.25rem,11vw,3rem)] leading-none font-semibold tracking-tight tabular-nums lg:text-3xl',
-            stale != null ? 'text-muted-foreground' : 'text-tier-0',
-          )}
-        >
-          {formatPrice(price, locale)}
-        </span>
-        <span className="text-xs text-muted-foreground">¢/L</span>
-      </span>
+      <PriceSign
+        price={price}
+        median={median}
+        stale={stale != null}
+        className="text-[clamp(2.625rem,13.5vw,3.5rem)] lg:order-last lg:self-start lg:text-4xl"
+      />
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-1.5 text-lg font-semibold tracking-tight lg:text-base">
           <span className="truncate">{stationTitle(station)}</span>

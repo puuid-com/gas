@@ -29,7 +29,7 @@ import { useAppSearch, useSetSearch } from '#/hooks/use-app-search'
 import { useCities, useCity, useStations } from '#/hooks/use-stations'
 import { useTripActions } from '#/hooks/use-trip'
 import { findCities, isListedCity } from '#/lib/cities'
-import { formatPrice } from '#/lib/format'
+import { PumpPrice } from '#/components/PumpPrice'
 import { distanceKm } from '#/lib/geo'
 import { stationTitle, stationsCount } from '#/lib/i18n'
 import { placesQueryOptions } from '#/lib/trip.query'
@@ -404,7 +404,6 @@ function StationResults({
   onSelect: (station: Station) => void
 }) {
   const { fuel } = useAppSearch()
-  const locale = getLocale()
   if (stations.length === 0) return null
   return (
     <CommandGroup
@@ -427,11 +426,7 @@ function StationResults({
                 {station.address}
               </div>
             </div>
-            {price != null && (
-              <span className="shrink-0 text-sm font-semibold tabular-nums">
-                {formatPrice(price, locale)}
-              </span>
-            )}
+            {price != null && <PumpPrice price={price} className="text-xl" />}
           </CommandItem>
         )
       })}

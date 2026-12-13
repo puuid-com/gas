@@ -2,6 +2,7 @@ import { useSelector } from '@tanstack/react-store'
 import { GEO_MESSAGES } from '#/hooks/use-geo-error-toasts'
 import { IconChevronRight, IconRouteAltLeft, IconX } from '@tabler/icons-react'
 import { DirectionsButton } from '#/components/DirectionsButton'
+import { PriceSign } from '#/components/PumpPrice'
 import { RoadStrip } from '#/components/RoadStrip'
 import { StationRow } from '#/components/StationRow'
 import { StaleTag, useStaleDays } from '#/components/StaleMark'
@@ -9,9 +10,8 @@ import { Button } from '#/components/ui/button'
 import { Skeleton } from '#/components/ui/skeleton'
 import { ToggleGroup, ToggleGroupItem } from '#/components/ui/toggle-group'
 import { useSetSearch } from '#/hooks/use-app-search'
-import { useDriveAhead } from '#/hooks/use-drive'
-import { useTrip, useTripActions, useTripProgress } from '#/hooks/use-trip'
-import { formatCents, formatDollars, formatPrice } from '#/lib/format'
+import { useTripActions, useTripProgress } from '#/hooks/use-trip'
+import { formatCents, formatDollars } from '#/lib/format'
 import { formatDistance } from '#/lib/geo'
 import { stationTitle } from '#/lib/i18n'
 import { cn } from '#/lib/utils'
@@ -24,6 +24,7 @@ import {
 } from '#/stores/location'
 import { getLocale } from '#/paraglide/runtime'
 import { m } from '#/paraglide/messages'
+import type { Trip } from '#/hooks/use-trip'
 import type { DriveView } from '#/hooks/use-drive'
 import type { RatedStop } from '#/lib/pricing'
 import type { AheadRangeKm } from '#/stores/location'
@@ -34,9 +35,15 @@ const TANK_L = 50
 const LISTED = 30
 
 /** Keep the recommendation and directions in view. Put comparisons below. */
-export function DriveCard({ collapsed = false }: { collapsed?: boolean }) {
-  const trip = useTrip()
-  const view = useDriveAhead(trip)
+export function DriveCard({
+  view,
+  trip,
+  collapsed = false,
+}: {
+  view: DriveView | null
+  trip: Trip
+  collapsed?: boolean
+}) {
   const { offRoute } = useTripProgress(trip)
   const { rerouteFromHere } = useTripActions()
   const setSearch = useSetSearch()
@@ -73,7 +80,11 @@ export function DriveCard({ collapsed = false }: { collapsed?: boolean }) {
 
       {view && decision && (
         <>
-          <RecommendedStop stop={decision.pick} onSelect={select} />
+          <RecommendedStop
+            stop={decision.pick}
+            median={view.median}
+            onSelect={select}
+          />
           <div className="px-4">
             <DirectionsButton
               to={decision.pick.station}
@@ -103,6 +114,7 @@ export function DriveCard({ collapsed = false }: { collapsed?: boolean }) {
                 key={stop.station.id}
                 station={stop.station}
                 price={stop.price}
+                median={view.median}
                 tier={stop.tier}
                 star={stop === decision?.pick}
                 distanceKm={stop.distanceKm}
@@ -157,9 +169,11 @@ function verdictText(view: DriveView) {
 
 function RecommendedStop({
   stop,
+  median,
   onSelect,
 }: {
   stop: RatedStop
+  median: number | null
   onSelect: (id: string) => void
 }) {
   const days = useStaleDays(stop.station.id)
@@ -168,35 +182,28 @@ function RecommendedStop({
     <Button
       variant="ghost"
       onClick={() => onSelect(stop.station.id)}
-      className="h-auto w-full flex-col items-stretch gap-2 border-x-0 border-y border-border bg-muted/40 px-4 py-3 text-left mounted:gap-1 mounted:py-2"
+      className="h-auto w-full gap-3 border-x-0 border-y border-border bg-muted/40 px-4 py-3 text-left mounted:gap-2 mounted:py-2"
     >
       <span className="sr-only">{m.drive_recommended()}</span>
-      <span className="flex flex-wrap items-baseline justify-between gap-2 font-semibold tracking-tight tabular-nums">
-        <span className="text-[clamp(1.75rem,8.5vw,2.25rem)] leading-none mounted:text-3xl">
+      <PriceSign
+        price={stop.price}
+        median={median}
+        stale={days != null}
+        className="text-[clamp(2.625rem,13.5vw,3.5rem)] mounted:text-[2.625rem] lg:text-5xl"
+      />
+      <span className="min-w-0 flex-1">
+        <span className="block text-[clamp(1.75rem,8.5vw,2.25rem)] leading-none font-semibold tracking-tight tabular-nums mounted:text-3xl">
           {formatDistance(stop.distanceKm, locale)}
         </span>
-        <span
-          className={cn(
-            'text-[clamp(2rem,10.5vw,2.75rem)] leading-none mounted:text-4xl',
-            days == null ? 'text-tier-0' : 'text-muted-foreground',
-          )}
-        >
-          {formatPrice(stop.price, locale)}{' '}
-          <span className="text-sm font-normal text-muted-foreground">¢/L</span>
+        <span className="mt-1 block truncate text-lg font-semibold">
+          {stationTitle(stop.station)}
         </span>
-      </span>
-      <span className="flex items-center gap-2">
-        <span className="min-w-0 flex-1">
-          <span className="block truncate text-lg font-semibold">
-            {stationTitle(stop.station)}
-          </span>
-          <span className="block truncate text-sm font-normal text-muted-foreground">
-            {stop.station.address}
-          </span>
+        <span className="block truncate text-sm font-normal text-muted-foreground">
+          {stop.station.address}
         </span>
-        <IconChevronRight className="size-5 text-muted-foreground" />
+        {days != null && <StaleTag days={days} />}
       </span>
-      {days != null && <StaleTag days={days} />}
+      <IconChevronRight className="size-5 text-muted-foreground" />
     </Button>
   )
 }
@@ -309,6 +316,7 @@ function DriveComparison({
         <StationRow
           station={decision.other.station}
           price={decision.other.price}
+          median={view.median}
           tier={decision.other.tier}
           distanceKm={decision.other.distanceKm}
           subtitle={

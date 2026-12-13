@@ -4,6 +4,7 @@ import { useCity, useStations } from '#/hooks/use-stations'
 import { useTripProgress } from '#/hooks/use-trip'
 import {
   decideStop,
+  priceRange,
   rateAhead,
   stationsAheadByHeading,
   stationsAheadOnRoute,
@@ -16,6 +17,8 @@ import type { TripRange } from '#/stores/location'
 export interface DriveView {
   /** Stations ahead within range, nearest first, tiered against each other. */
   stops: Array<RatedStop>
+  /** Compare only the stops ahead within the selected range. */
+  median: number | null
   /** Null when nothing is in range. */
   decision: StopDecision<RatedStop> | null
   /** False until a course is known: `stops` are then simply the nearest. */
@@ -59,6 +62,7 @@ export function useDriveAhead(trip: Trip): DriveView | null {
     const stops = rateAhead(stationsAheadOnRoute(along, travelledKm, rangeKm))
     return {
       stops,
+      median: priceRange(stops.map((s) => s.price))?.median ?? null,
       decision: decideStop(stops),
       headingKnown: true,
       onRoute,
@@ -78,6 +82,7 @@ export function useDriveAhead(trip: Trip): DriveView | null {
   )
   return {
     stops,
+    median: priceRange(stops.map((s) => s.price))?.median ?? null,
     decision: decideStop(stops),
     headingKnown: fix.heading != null,
     onRoute,

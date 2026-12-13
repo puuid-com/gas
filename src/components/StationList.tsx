@@ -34,7 +34,7 @@ import { ToggleGroup, ToggleGroupItem } from '#/components/ui/toggle-group'
 import { useAppSearch, useSetSearch } from '#/hooks/use-app-search'
 import { useCity, useFuelStats, useStations } from '#/hooks/use-stations'
 import { PriceRange } from '#/components/PriceRange'
-import { priceRange } from '#/lib/pricing'
+import { medianGap, priceRange } from '#/lib/pricing'
 import { FUELS } from '#/lib/stations'
 import { cn } from '#/lib/utils'
 import { distanceKm } from '#/lib/geo'
@@ -161,6 +161,13 @@ export function StationList() {
     [rows],
   )
 
+  const extent =
+    range &&
+    Math.max(
+      -medianGap(range.min, range.median),
+      medianGap(range.max, range.median),
+    )
+
   const virtualizer = useVirtualizer({
     count: rows.length,
     getScrollElement: () => scrollRef.current,
@@ -174,7 +181,7 @@ export function StationList() {
   )
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div className="flex min-h-0 flex-1 flex-col [--prices:repeat(3,3.5rem)_4rem] 2xl:[--prices:repeat(3,4rem)_5rem]">
       <div className="flex flex-col gap-2.5 border-b p-3 lg:p-4">
         <div className="relative">
           <IconSearch className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -249,33 +256,33 @@ export function StationList() {
         )}
       </div>
       <div className="flex shrink-0 items-center gap-2 border-b bg-muted/40 px-4 py-2.5">
-        <p className="shrink-0 text-xs text-muted-foreground tabular-nums">
-          {stationsCount(rows.length)}
-        </p>
-        {city && (
-          <Button
-            variant="secondary"
-            size="sm"
-            className="min-w-0 shrink px-1.5"
-            onClick={() => setSearch({ city: undefined })}
-          >
-            <span className="truncate">{city.name}</span>
-            <IconX data-icon="inline-end" />
-            <span className="sr-only">{m.city_clear()}</span>
-          </Button>
-        )}
-        <div className="ml-auto hidden shrink-0 grid-cols-3 text-center text-xs text-muted-foreground lg:grid">
+        <div className="flex min-w-0 items-center gap-2 lg:flex-col lg:items-start lg:gap-1">
+          <p className="shrink-0 text-xs text-muted-foreground tabular-nums">
+            {stationsCount(rows.length)}
+          </p>
+          {city && (
+            <Button
+              variant="secondary"
+              size="sm"
+              className="min-w-0 max-w-full shrink px-1.5"
+              onClick={() => setSearch({ city: undefined })}
+            >
+              <span className="truncate">{city.name}</span>
+              <IconX data-icon="inline-end" />
+              <span className="sr-only">{m.city_clear()}</span>
+            </Button>
+          )}
+        </div>
+        <div className="ml-auto hidden shrink-0 grid-cols-(--prices) text-center text-xs text-muted-foreground lg:grid">
           {FUELS.map((f) => (
             <span
               key={f}
-              className={cn(
-                'w-16',
-                fuel === f && 'font-semibold text-foreground',
-              )}
+              className={cn(fuel === f && 'font-semibold text-foreground')}
             >
               {fuelLabel(f)}
             </span>
           ))}
+          <span className="text-right">{m.vs_median()}</span>
         </div>
         <span className="ml-auto text-xs text-muted-foreground lg:hidden">
           ¢/L
@@ -306,6 +313,8 @@ export function StationList() {
                   <StationRow
                     station={row.station}
                     compare={fuel}
+                    median={range?.median}
+                    extent={extent ?? undefined}
                     subtitle={city ? row.station.address : undefined}
                     price={row.price ?? null}
                     tier={stats.ranks.get(row.station.id)?.tier ?? -1}

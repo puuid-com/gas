@@ -23,6 +23,8 @@
   "radius_label": "Radius",
   "below_median": "{value} below median",
   "above_median": "{value} above median",
+  "vs_regional_median": "{amount} vs regional median",
+  "vs_median": "vs med.",
   "at_median": "At the median",
   "no_nearby": "No stations with this fuel within {radius}.",
   "locate_prompt": "Turn on location to see the cheapest stations around you.",

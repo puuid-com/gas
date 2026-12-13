@@ -3,7 +3,7 @@ import { useStaleDays } from '#/components/StaleMark'
 import { Button } from '#/components/ui/button'
 import { RegionStar, TierBar } from '#/components/TierMark'
 import { formatDistance } from '#/lib/geo'
-import { formatPrice } from '#/lib/format'
+import { MedianGap, PumpPrice } from '#/components/PumpPrice'
 import { FUELS } from '#/lib/stations'
 import type { Fuel, Station } from '#/lib/stations'
 import { fuelLabel, stationTitle } from '#/lib/i18n'
@@ -15,6 +15,8 @@ import type { Tier } from '#/lib/pricing'
 interface StationRowProps {
   station: Station
   price: number | null
+  median?: number | null
+  extent?: number
   /** Desktop station list compares every grade, highlighting this one. */
   compare?: Fuel
   tier: Tier | -1
@@ -33,6 +35,8 @@ export function StationRow({
   station,
   compare,
   price,
+  median,
+  extent,
   tier,
   star,
   distanceKm,
@@ -73,9 +77,9 @@ export function StationRow({
           )}
         </div>
         <div className="mt-0.5 truncate text-sm font-normal text-muted-foreground lg:text-xs">
-          {compare && distanceKm != null && (
-            <span className="hidden lg:inline">
-              {formatDistance(distanceKm, locale)} ·{' '}
+          {(meta != null || distanceKm != null) && (
+            <span className="font-medium text-foreground lg:text-muted-foreground">
+              {meta ?? formatDistance(distanceKm!, locale)} ·{' '}
             </span>
           )}
           {subtitle ?? (station.city || station.address)}
@@ -87,6 +91,8 @@ export function StationRow({
           compare={compare}
           stale={stale}
           tier={tier}
+          median={median}
+          extent={extent}
         />
       )}
       <StationPrice
@@ -94,8 +100,7 @@ export function StationRow({
         tier={tier}
         stale={stale}
         compare={compare}
-        meta={meta}
-        distanceKm={distanceKm}
+        median={median}
       />
     </Button>
   )
@@ -106,33 +111,44 @@ function FuelPrices({
   compare,
   stale,
   tier,
-}: Pick<StationRowProps, 'station' | 'tier'> & {
+  median,
+  extent,
+}: Pick<StationRowProps, 'station' | 'tier' | 'median' | 'extent'> & {
   compare: Fuel
   stale: boolean
 }) {
-  const locale = getLocale()
+  const price = station.prices[compare]
   return (
-    <div className="hidden grid-cols-3 items-center text-center text-sm font-normal text-muted-foreground tabular-nums lg:grid">
+    <div className="hidden shrink-0 grid-cols-(--prices) items-center text-center lg:grid">
       {FUELS.map((f) => {
         const amount = station.prices[f]
         return (
           <span
             key={f}
             className={cn(
-              'w-16 py-1.5',
-              f === compare && 'bg-muted font-semibold text-foreground',
+              'flex items-center justify-center py-1 text-lg text-muted-foreground',
+              f === compare && 'text-2xl text-foreground',
               f === compare &&
                 !stale &&
                 tier === 0 &&
-                'bg-tier-0/10 text-tier-0',
+                amount != null &&
+                'bg-foreground text-background',
               stale && 'text-muted-foreground',
             )}
           >
             <span className="sr-only">{fuelLabel(f)} </span>
-            {amount == null ? '—' : formatPrice(amount, locale)}
+            {amount == null ? '—' : <PumpPrice price={amount} />}
           </span>
         )
       })}
+      {price != null && median != null && !stale && (
+        <MedianGap
+          price={price}
+          median={median}
+          extent={extent}
+          className="ml-2"
+        />
+      )}
     </div>
   )
 }
@@ -142,33 +158,37 @@ function StationPrice({
   tier,
   stale,
   compare,
-  meta,
-  distanceKm,
-}: Pick<
-  StationRowProps,
-  'price' | 'tier' | 'compare' | 'distanceKm' | 'meta'
-> & { stale: boolean }) {
-  const locale = getLocale()
+  median,
+}: Pick<StationRowProps, 'price' | 'tier' | 'compare' | 'median'> & {
+  stale: boolean
+}) {
   return (
     <div
-      className={cn('flex shrink-0 flex-col items-end', compare && 'lg:hidden')}
+      className={cn(
+        'flex shrink-0 flex-col items-end gap-1',
+        compare && 'lg:hidden',
+      )}
     >
-      <div
-        className={cn(
-          'text-3xl leading-none lg:text-2xl font-semibold tracking-tight tabular-nums',
-          // The low prices are the ones worth finding: fill them in.
-          !stale && tier === 0 && 'bg-tier-0 px-1.5 py-1 text-tier-0-fg',
-          !stale && tier === 1 && 'bg-tier-1 px-1.5 py-1 text-tier-1-fg',
-          stale && 'text-muted-foreground',
-          price == null && 'text-sm font-normal text-muted-foreground',
-        )}
-      >
-        {price == null ? m.unavailable() : formatPrice(price, locale)}
-      </div>
-      {(meta != null || distanceKm != null) && (
-        <div className="mt-1 text-sm text-muted-foreground tabular-nums">
-          {meta ?? formatDistance(distanceKm!, locale)}
-        </div>
+      {price == null ? (
+        <span className="text-sm font-normal text-muted-foreground">
+          {m.unavailable()}
+        </span>
+      ) : (
+        <>
+          <PumpPrice
+            price={price}
+            className={cn(
+              'text-3xl lg:text-2xl',
+              !stale &&
+                tier === 0 &&
+                'bg-foreground px-1.5 py-1 text-background',
+              stale && 'text-muted-foreground',
+            )}
+          />
+          {median != null && !stale && (
+            <MedianGap price={price} median={median} />
+          )}
+        </>
       )}
     </div>
   )
