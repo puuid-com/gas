@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import type { UseQueryResult } from '@tanstack/react-query'
 import { useQuery } from '@tanstack/react-query'
 import { useSelector } from '@tanstack/react-store'
 import { useDebouncedValue } from '@tanstack/react-pacer'
@@ -52,7 +53,6 @@ export function PlaceField({
 }: PlaceFieldProps) {
   const locale = getLocale()
   const fix = useSelector(locationStore, (s) => s.fix)
-  const hasSaved = useHasSavedPlaces()
   const inputRef = useRef<HTMLInputElement>(null)
   // null while not editing, so the field shows the chosen place.
   const [query, setQuery] = useState<string | null>(null)
@@ -61,15 +61,13 @@ export function PlaceField({
   const places = useQuery(placesQueryOptions(debounced, locale, fix))
 
   useEffect(() => {
-    if (autoFocus) inputRef.current?.focus()
+    // Let both command inputs finish mounting before focusing the requested field.
+    if (!autoFocus) return
+    const frame = requestAnimationFrame(() => inputRef.current?.focus())
+    return () => cancelAnimationFrame(frame)
   }, [autoFocus])
 
   const editing = focused && query != null
-  const searching = (query ?? '').trim().length >= 2
-  const results = searching ? (places.data ?? []) : []
-  const settled = searching && !places.isFetching && debounced === query
-  const open = editing && (allowMyLocation || hasSaved || searching)
-
   const choose = (place: Place | null) => {
     setQuery(null)
     inputRef.current?.blur()
@@ -102,7 +100,9 @@ export function PlaceField({
             if (query != null) return
             setQuery(editValue ?? '')
             const input = e.currentTarget
-            requestAnimationFrame(() => input.select())
+            requestAnimationFrame(() => {
+              if (document.activeElement === input) input.select()
+            })
           }}
           onBlur={() => {
             setFocused(false)
@@ -111,7 +111,7 @@ export function PlaceField({
           onKeyDown={(e) => {
             if (e.key === 'Escape') inputRef.current?.blur()
           }}
-          className="h-full min-w-0 flex-1 truncate bg-transparent pr-2 text-sm outline-none placeholder:text-muted-foreground"
+          className="h-full min-w-0 flex-1 truncate bg-transparent pr-2 text-base outline-none lg:text-sm placeholder:text-muted-foreground"
         />
         {editing && places.isFetching && (
           <InputGroupAddon align="inline-end">
@@ -120,58 +120,92 @@ export function PlaceField({
         )}
       </InputGroup>
 
-      {open && (
-        <CommandList
-          // Keep focus in the input so a tap selects before blur closes the list.
-          onMouseDown={(e) => e.preventDefault()}
-          className="absolute inset-x-0 top-full z-30 max-h-80 border bg-popover shadow-lg shadow-black/10"
-        >
-          {allowMyLocation && !searching && (
-            <CommandItem
-              value={MY_LOCATION}
-              onSelect={() => choose(null)}
-              className="h-11 text-sm"
-            >
-              <IconCurrentLocation className="text-user" />
-              {m.my_location()}
-            </CommandItem>
-          )}
-          {!searching && <SavedPlaces onSelect={choose} />}
-          {results.map((place) => (
-            <CommandItem
-              key={place.id}
-              value={place.id}
-              onSelect={() => choose(place)}
-              className="py-2"
-            >
-              <IconMapPin className="text-muted-foreground" />
-              <div className="min-w-0 flex-1">
-                <div className="truncate text-sm">{place.name}</div>
-                {place.detail && (
-                  <div className="truncate text-xs text-muted-foreground">
-                    {place.detail}
-                  </div>
-                )}
-              </div>
-            </CommandItem>
-          ))}
-          {searching && !settled && results.length === 0 && (
-            <p className="px-3 py-3 text-xs text-muted-foreground">
-              {m.places_searching()}
-            </p>
-          )}
-          {settled && places.isError && (
-            <p className="px-3 py-3 text-xs text-muted-foreground">
-              {m.places_failed()}
-            </p>
-          )}
-          {settled && places.isSuccess && results.length === 0 && (
-            <p className="px-3 py-3 text-xs text-muted-foreground">
-              {m.places_none()}
-            </p>
-          )}
-        </CommandList>
+      {editing && (
+        <PlaceResults
+          allowMyLocation={allowMyLocation}
+          query={query}
+          debounced={debounced}
+          places={places}
+          choose={choose}
+        />
       )}
     </Command>
+  )
+}
+
+function PlaceResults({
+  allowMyLocation,
+  query,
+  debounced,
+  places,
+  choose,
+}: {
+  allowMyLocation?: boolean
+  query: string
+  debounced: string
+  places: UseQueryResult<Array<Place>>
+  choose: (place: Place | null) => void
+}) {
+  const hasSaved = useHasSavedPlaces()
+  const searching = query.trim().length >= 2
+  if (!allowMyLocation && !hasSaved && !searching) return null
+  const results = searching ? (places.data ?? []) : []
+  const settled = searching && !places.isFetching && debounced === query
+  return (
+    <CommandList
+      // Keep focus in the input so a tap selects before blur closes the list.
+      onMouseDown={(e) => e.preventDefault()}
+      className="absolute inset-x-0 top-full z-30 max-h-[min(20rem,40dvh)] border bg-popover shadow-lg shadow-black/10"
+    >
+      {allowMyLocation && !searching && (
+        <CommandItem
+          value={MY_LOCATION}
+          onSelect={() => choose(null)}
+          className="h-11 text-sm"
+        >
+          <IconCurrentLocation className="text-user" />
+          {m.my_location()}
+        </CommandItem>
+      )}
+      {!searching && <SavedPlaces onSelect={choose} />}
+      {results.map((place) => (
+        <CommandItem
+          key={place.id}
+          value={place.id}
+          onSelect={() => choose(place)}
+          className="py-2"
+        >
+          <IconMapPin className="text-muted-foreground" />
+          <div className="min-w-0 flex-1">
+            <div className="truncate text-sm">{place.name}</div>
+            {place.detail && (
+              <div className="truncate text-xs text-muted-foreground">
+                {place.detail}
+              </div>
+            )}
+          </div>
+        </CommandItem>
+      ))}
+      {searching && <PlaceStatus places={places} settled={settled} />}
+    </CommandList>
+  )
+}
+
+function PlaceStatus({
+  places,
+  settled,
+}: {
+  places: UseQueryResult<Array<Place>>
+  settled: boolean
+}) {
+  if (places.data?.length && !(settled && places.isError)) return null
+  return (
+    <p className="px-3 py-3 text-xs text-muted-foreground">
+      {!settled
+        ? m.places_searching()
+        : places.isError
+          ? m.places_failed()
+          : m.places_none()}
+    </p>
   )
 }

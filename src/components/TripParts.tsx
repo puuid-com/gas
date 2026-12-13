@@ -88,7 +88,7 @@ export function CorridorToggle({ value }: { value: CorridorKm }) {
         <ToggleGroupItem
           key={km}
           value={String(km)}
-          className="h-7 px-2 tabular-nums"
+          className="h-11 px-2 text-sm tabular-nums lg:h-8 lg:text-xs"
         >
           {km} km
         </ToggleGroupItem>
@@ -148,7 +148,7 @@ export function TripStatus({
           <Button
             variant="outline"
             size="sm"
-            className="h-8"
+            className="h-11 lg:h-9"
             onClick={onChooseStart}
           >
             {m.trip_from_placeholder()}
@@ -175,7 +175,7 @@ export function TripStatus({
           <Button
             variant="outline"
             size="sm"
-            className="h-8"
+            className="h-11 lg:h-9"
             onClick={() => route.refetch()}
           >
             <IconRefresh />

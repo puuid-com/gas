@@ -11,7 +11,7 @@ export function MapControls() {
 
   return (
     <div className="flex flex-col items-end gap-2">
-      <div className="hidden flex-col divide-y border bg-background shadow-lg shadow-black/10 lg:flex">
+      <div className="hidden flex-col divide-y overflow-hidden border bg-background shadow-lg shadow-black/10 lg:flex">
         <Button
           variant="ghost"
           size="icon"

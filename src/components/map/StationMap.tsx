@@ -91,7 +91,6 @@ export function StationMap() {
         [b.getWest(), b.getSouth()],
         [b.getEast(), b.getNorth()],
       ],
-      zoom: map.getZoom(),
     }))
   }
 
@@ -133,12 +132,7 @@ export function StationMap() {
       ref={mapRef}
       initialViewState={{
         bounds: INITIAL_BOUNDS,
-        // Chrome isn't measured yet on first paint; approximate its footprint.
-        fitBoundsOptions: {
-          padding: matchMedia('(min-width: 1024px)').matches
-            ? mapPadding()
-            : { top: 150, bottom: 190, left: 16, right: 16 },
-        },
+        fitBoundsOptions: { padding: mapPadding() },
       }}
       mapStyle={STYLES[theme]}
       style={{ position: 'absolute', inset: 0 }}
@@ -164,6 +158,11 @@ export function StationMap() {
         syncView(e)
         setLoaded(true)
       }}
+      onResize={({ target }) => {
+        const { clientWidth: width, clientHeight: height } =
+          target.getContainer()
+        mapStore.setState((s) => ({ ...s, size: { width, height } }))
+      }}
       onMoveEnd={syncView}
       // Every touch of the map pushes drive mode's automatic recentre back.
       onMove={(e) => {
@@ -175,7 +174,7 @@ export function StationMap() {
       <AttributionControl compact position="bottom-left" />
       <ScaleControl position="bottom-left" unit="metric" maxWidth={96} />
       <Source id={SOURCE_ID} type="geojson" data={data}>
-        <Layer {...circleLayer(palette)} />
+        <Layer {...circleLayer(palette, driving)} />
         <Layer {...selectedLayer(palette, station)} />
         {pillsFor === theme && (
           <Layer

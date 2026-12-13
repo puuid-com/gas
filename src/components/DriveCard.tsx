@@ -1,8 +1,10 @@
-import { IconCheck, IconRouteAltLeft, IconX } from '@tabler/icons-react'
+import { useSelector } from '@tanstack/react-store'
+import { GEO_MESSAGES } from '#/hooks/use-geo-error-toasts'
+import { IconChevronRight, IconRouteAltLeft, IconX } from '@tabler/icons-react'
 import { DirectionsButton } from '#/components/DirectionsButton'
 import { RoadStrip } from '#/components/RoadStrip'
 import { StationRow } from '#/components/StationRow'
-import { TIER_BG } from '#/components/TierMark'
+import { StaleTag, useStaleDays } from '#/components/StaleMark'
 import { Button } from '#/components/ui/button'
 import { Skeleton } from '#/components/ui/skeleton'
 import { ToggleGroup, ToggleGroupItem } from '#/components/ui/toggle-group'
@@ -15,6 +17,7 @@ import { stationTitle } from '#/lib/i18n'
 import { cn } from '#/lib/utils'
 import {
   AHEAD_RANGES_KM,
+  locationStore,
   setAheadRange,
   setTripRange,
   stopDriving,
@@ -30,14 +33,7 @@ const TANK_L = 50
 /** Rows in the list; the road beyond them is still on the strip. */
 const LISTED = 30
 
-/**
- * Drive mode's card answers one question at a glance: stop at the next station
- * or keep going? The verdict comes first, then the two options side by side in
- * road order (nearer on the left) with the recommended one filled in green,
- * the road ahead as a strip of prices, and one button to go there.
- *
- * `collapsed` (phones only) hides the full list of stations ahead.
- */
+/** Keep the recommendation and directions in view. Put comparisons below. */
 export function DriveCard({ collapsed = false }: { collapsed?: boolean }) {
   const trip = useTrip()
   const view = useDriveAhead(trip)
@@ -45,47 +41,13 @@ export function DriveCard({ collapsed = false }: { collapsed?: boolean }) {
   const { rerouteFromHere } = useTripActions()
   const setSearch = useSetSearch()
   const select = (id: string) => setSearch({ station: id })
-  const verdict = view && verdictText(view)
+
   const decision = view?.decision
+  const error = useSelector(locationStore, (s) => GEO_MESSAGES[s.status])
 
   return (
-    <section className="flex flex-col gap-3 pb-3">
-      <div className="flex items-start gap-3 px-4 pt-1 lg:pt-4">
-        <div className="min-w-0 flex-1" aria-live="polite">
-          {verdict ? (
-            <>
-              <h2 className="text-2xl leading-tight font-semibold tracking-tight text-balance">
-                {verdict.title}
-              </h2>
-              <p className="mt-0.5 text-sm text-muted-foreground tabular-nums">
-                {verdict.detail}
-              </p>
-            </>
-          ) : view ? (
-            <h2 className="text-base leading-snug font-medium text-balance">
-              {view.toDestination
-                ? m.ahead_none_trip()
-                : m.ahead_none({
-                    distance: formatDistance(view.rangeKm, getLocale()),
-                  })}
-            </h2>
-          ) : (
-            <h2 className="text-base leading-snug font-medium">
-              {m.drive_locating()}
-            </h2>
-          )}
-        </div>
-        <Button
-          variant="outline"
-          size="icon"
-          className="size-11 shrink-0"
-          aria-label={m.drive_exit()}
-          onClick={stopDriving}
-        >
-          <IconX />
-        </Button>
-      </div>
-
+    <section className="flex flex-col gap-3 pb-4 mounted:gap-2 mounted:pb-2">
+      <DriveHeading view={view} error={error} />
       {trip.active && offRoute && (
         <div className="flex items-center gap-2 px-4">
           <p className="min-w-0 flex-1 text-sm text-muted-foreground">
@@ -94,7 +56,7 @@ export function DriveCard({ collapsed = false }: { collapsed?: boolean }) {
           <Button
             variant="outline"
             size="sm"
-            className="h-9"
+            className="h-11"
             onClick={rerouteFromHere}
           >
             <IconRouteAltLeft />
@@ -103,54 +65,15 @@ export function DriveCard({ collapsed = false }: { collapsed?: boolean }) {
         </div>
       )}
 
-      {!view && (
-        <div className="grid grid-cols-2 gap-2 px-4" aria-hidden>
-          <Skeleton className="h-24" />
-          <Skeleton className="h-24" />
+      {!view && !error && (
+        <div className="px-4" aria-hidden>
+          <Skeleton className="h-28" />
         </div>
       )}
 
       {view && decision && (
         <>
-          <div
-            className={cn(
-              'grid gap-2 px-4',
-              decision.other ? 'grid-cols-2' : 'grid-cols-1',
-            )}
-          >
-            <StopTile
-              stop={decision.next}
-              label={view.headingKnown ? m.drive_next() : m.drive_nearest()}
-              chosen={decision.verdict === 'stop'}
-              versus={decision.pick}
-              onSelect={select}
-            />
-            {decision.other && (
-              <StopTile
-                stop={
-                  decision.verdict === 'go' ? decision.pick : decision.other
-                }
-                label={
-                  decision.verdict === 'go'
-                    ? m.drive_best()
-                    : m.drive_otherwise()
-                }
-                chosen={decision.verdict === 'go'}
-                versus={decision.pick}
-                onSelect={select}
-              />
-            )}
-          </div>
-
-          <RoadStrip
-            stops={view.stops}
-            rangeKm={view.rangeKm}
-            markKm={decision.pick.distanceKm}
-            startLabel={m.ahead_here()}
-            toDestination={view.toDestination}
-            className="px-4"
-          />
-
+          <RecommendedStop stop={decision.pick} onSelect={select} />
           <div className="px-4">
             <DirectionsButton
               to={decision.pick.station}
@@ -158,6 +81,7 @@ export function DriveCard({ collapsed = false }: { collapsed?: boolean }) {
               size="lg"
             />
           </div>
+          <DriveComparison view={view} collapsed={collapsed} select={select} />
         </>
       )}
 
@@ -169,13 +93,11 @@ export function DriveCard({ collapsed = false }: { collapsed?: boolean }) {
             collapsed && decision && 'max-lg:hidden',
           )}
         >
-          <div className="flex items-center gap-3 px-4 pt-3 pb-1">
-            <h3 className="min-w-0 flex-1 truncate text-sm font-medium">
-              {m.drive_list_title()}
-            </h3>
+          <div className="flex flex-wrap items-center justify-between gap-2 px-4 pt-3 pb-1">
+            <h3 className="text-sm font-medium">{m.drive_list_title()}</h3>
             <RangeToggle view={view} />
           </div>
-          <div className="max-h-[36dvh] overflow-y-auto overscroll-contain lg:max-h-[max(8rem,calc(100dvh-38rem))]">
+          <div className="divide-y">
             {view.stops.slice(0, LISTED).map((stop) => (
               <StationRow
                 key={stop.station.id}
@@ -204,7 +126,6 @@ function verdictText(view: DriveView) {
   if (decision.verdict === 'go') {
     const saved = m.drive_go_sub({
       amount: formatCents(decision.saving, locale),
-      distance: formatDistance(decision.pick.distanceKm, locale),
     })
     const tank = m.drive_tank({
       amount: formatDollars((decision.saving * TANK_L) / 100, locale),
@@ -234,69 +155,48 @@ function verdictText(view: DriveView) {
   }
 }
 
-/**
- * One of the two options. The recommended one is filled in the cheapest
- * tier's green, the other outlined, so the price to go for is the loud one.
- */
-function StopTile({
+function RecommendedStop({
   stop,
-  label,
-  chosen,
-  versus,
   onSelect,
 }: {
   stop: RatedStop
-  label: string
-  chosen: boolean
-  /** The recommended stop, to say how this one's price compares. */
-  versus: RatedStop
   onSelect: (id: string) => void
 }) {
+  const days = useStaleDays(stop.station.id)
   const locale = getLocale()
-  const gap = stop.price - versus.price
-  const delta =
-    chosen || Math.abs(gap) < 0.05
-      ? null
-      : `${gap > 0 ? '+' : '−'}${formatCents(gap, locale)}`
-
   return (
     <Button
-      variant="outline"
+      variant="ghost"
       onClick={() => onSelect(stop.station.id)}
-      className={cn(
-        'h-auto min-w-0 flex-col items-stretch gap-1.5 p-3 text-left whitespace-normal',
-        chosen &&
-          'border-tier-0 bg-tier-0 text-tier-0-fg hover:bg-tier-0/90 hover:text-tier-0-fg dark:border-tier-0 dark:bg-tier-0 dark:hover:bg-tier-0/90',
-      )}
+      className="h-auto w-full flex-col items-stretch gap-2 border-x-0 border-y border-border bg-muted/40 px-4 py-3 text-left mounted:gap-1 mounted:py-2"
     >
-      <span className="flex items-center gap-1.5 text-sm font-medium">
-        {!chosen && (
-          <span
-            aria-hidden
-            className={cn('size-3 shrink-0 rounded-full', TIER_BG[stop.tier])}
-          />
-        )}
-        <span className="min-w-0 flex-1 truncate">{label}</span>
-        {chosen ? (
-          <IconCheck className="size-5" aria-label={m.drive_recommended()} />
-        ) : (
-          delta && (
-            <span className="shrink-0 font-semibold tabular-nums">{delta}</span>
-          )
-        )}
-      </span>
-      {/* As big as two tiles side by side allow on a narrow phone. */}
-      <span className="text-[clamp(2.25rem,11.5vw,3rem)] leading-none font-bold tracking-tight tabular-nums">
-        {formatPrice(stop.price, locale)}
-      </span>
-      <span className="flex items-baseline gap-1.5">
-        <span className="shrink-0 text-xl leading-none font-semibold tabular-nums">
+      <span className="sr-only">{m.drive_recommended()}</span>
+      <span className="flex flex-wrap items-baseline justify-between gap-2 font-semibold tracking-tight tabular-nums">
+        <span className="text-[clamp(1.75rem,8.5vw,2.25rem)] leading-none mounted:text-3xl">
           {formatDistance(stop.distanceKm, locale)}
         </span>
-        <span className="min-w-0 truncate text-xs font-normal opacity-80">
-          {stationTitle(stop.station)}
+        <span
+          className={cn(
+            'text-[clamp(2rem,10.5vw,2.75rem)] leading-none mounted:text-4xl',
+            days == null ? 'text-tier-0' : 'text-muted-foreground',
+          )}
+        >
+          {formatPrice(stop.price, locale)}{' '}
+          <span className="text-sm font-normal text-muted-foreground">¢/L</span>
         </span>
       </span>
+      <span className="flex items-center gap-2">
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-lg font-semibold">
+            {stationTitle(stop.station)}
+          </span>
+          <span className="block truncate text-sm font-normal text-muted-foreground">
+            {stop.station.address}
+          </span>
+        </span>
+        <IconChevronRight className="size-5 text-muted-foreground" />
+      </span>
+      {days != null && <StaleTag days={days} />}
     </Button>
   )
 }
@@ -307,7 +207,7 @@ function StopTile({
  */
 function RangeToggle({ view }: { view: DriveView }) {
   const item =
-    'h-9 px-2.5 tabular-nums data-[state=on]:bg-foreground data-[state=on]:text-background'
+    'h-11 min-w-11 px-2.5 text-sm tabular-nums lg:h-9 lg:min-w-9 data-[state=on]:bg-foreground data-[state=on]:text-background'
 
   return (
     <div className="flex items-center gap-2">
@@ -341,6 +241,94 @@ function RangeToggle({ view }: { view: DriveView }) {
       {!view.onRoute && (
         <span className="text-xs text-muted-foreground">km</span>
       )}
+    </div>
+  )
+}
+
+function DriveHeading({
+  view,
+  error,
+}: {
+  view: DriveView | null
+  error?: () => string
+}) {
+  const verdict = view && verdictText(view)
+  return (
+    <div className="flex items-start gap-3 px-4 lg:pt-5">
+      <div className="min-w-0 flex-1" aria-live="polite">
+        {verdict ? (
+          <>
+            <h2 className="text-[clamp(1.25rem,6vw,1.625rem)] leading-tight font-semibold tracking-tight text-balance mounted:text-xl">
+              {verdict.title}
+            </h2>
+            <p className="mt-1 text-sm text-muted-foreground tabular-nums">
+              {verdict.detail}
+            </p>
+          </>
+        ) : view ? (
+          <h2 className="text-base leading-snug font-medium text-balance">
+            {view.toDestination
+              ? m.ahead_none_trip()
+              : m.ahead_none({
+                  distance: formatDistance(view.rangeKm, getLocale()),
+                })}
+          </h2>
+        ) : (
+          <h2 className="text-base leading-snug font-medium">
+            {error ? error() : m.drive_locating()}
+          </h2>
+        )}
+      </div>
+      <Button
+        variant="outline"
+        size="icon"
+        className="hidden size-12 shrink-0 lg:inline-flex"
+        aria-label={m.drive_exit()}
+        onClick={stopDriving}
+      >
+        <IconX className="size-6" />
+      </Button>
+    </div>
+  )
+}
+
+function DriveComparison({
+  view,
+  collapsed,
+  select,
+}: {
+  view: DriveView
+  collapsed: boolean
+  select: (id: string) => void
+}) {
+  const { decision } = view
+  if (!decision) return null
+  return (
+    <div className={cn('flex flex-col gap-4', collapsed && 'max-lg:hidden')}>
+      {decision.other && (
+        <StationRow
+          station={decision.other.station}
+          price={decision.other.price}
+          tier={decision.other.tier}
+          distanceKm={decision.other.distanceKm}
+          subtitle={
+            decision.verdict === 'stop'
+              ? m.drive_otherwise()
+              : view.headingKnown
+                ? m.drive_next()
+                : m.drive_nearest()
+          }
+          onSelect={select}
+        />
+      )}
+      <RoadStrip
+        stops={view.stops}
+        rangeKm={view.rangeKm}
+        markKm={decision.pick.distanceKm}
+        startLabel={m.ahead_here()}
+        toDestination={view.toDestination}
+        className="px-4"
+      />
     </div>
   )
 }

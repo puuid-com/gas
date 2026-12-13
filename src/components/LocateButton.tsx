@@ -20,7 +20,7 @@ export function LocateButton() {
         className="h-12 px-4 text-sm shadow-lg shadow-black/20"
         onClick={() => setFollow(true)}
       >
-        <IconCurrentLocation />
+        <IconCurrentLocation className="size-6 lg:size-5" />
         {m.recenter()}
       </Button>
     )
@@ -31,7 +31,7 @@ export function LocateButton() {
     <Button
       variant="outline"
       size="icon"
-      className="size-11 bg-background shadow-lg shadow-black/10 lg:size-10 dark:bg-background"
+      className="size-14 bg-background shadow-lg shadow-black/10 lg:size-10 dark:bg-background"
       aria-label={locating ? m.locating() : m.locate()}
       disabled={locating}
       onClick={async () => {
@@ -49,7 +49,7 @@ export function LocateButton() {
       {locating ? (
         <IconLoader2 className="animate-spin" />
       ) : (
-        <IconCurrentLocation />
+        <IconCurrentLocation className="size-6 lg:size-5" />
       )}
     </Button>
   )

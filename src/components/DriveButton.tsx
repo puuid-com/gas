@@ -6,8 +6,11 @@ import { m } from '#/paraglide/messages'
 /** The way into drive mode, from whichever card is showing. */
 export function DriveButton() {
   return (
-    <Button className="h-11 shrink-0 px-4 text-sm" onClick={startDriving}>
-      <IconSteeringWheel />
+    <Button
+      className="h-14 shrink-0 px-5 text-lg lg:h-10 lg:text-sm"
+      onClick={startDriving}
+    >
+      <IconSteeringWheel className="size-6 lg:size-5" />
       {m.drive_start()}
     </Button>
   )

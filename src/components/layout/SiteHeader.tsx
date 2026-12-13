@@ -1,6 +1,6 @@
 import { Link } from '@tanstack/react-router'
 
-import { Logo } from '#/components/AppHeader'
+import { Logo } from '#/components/Logo'
 import { LocaleSwitcher } from '#/components/LocaleSwitcher'
 import { Button } from '#/components/ui/button'
 import { m } from '#/paraglide/messages'

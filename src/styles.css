@@ -6,6 +6,9 @@
 @import '@fontsource-variable/geist-mono';
 @import 'maplibre-gl/dist/maplibre-gl.css';
 
+/* A phone in a landscape mount has room beside the map. */
+@custom-variant mounted (@media (min-width: 36rem) and (max-width: 63.999rem) and (max-height: 34rem));
+
 @custom-variant dark (&:is(.dark *));
 
 :root {
@@ -28,8 +31,7 @@
   --border: oklch(0.922 0 0);
   --input: oklch(0.922 0 0);
   --ring: oklch(0.708 0 0);
-  /* Controls round to 6px, menus to 8px, dialogs to 12px. */
-  --radius: 0.5rem;
+  --radius: 0px;
 
   /* Price tiers, ranked within each region. Hex so MapLibre can read them too.
      The two cheapest are filled in; -fg is the text that reads on that fill. */
@@ -126,10 +128,10 @@
   --color-user: var(--user);
   --color-warning: var(--warning);
   --color-chart-line: var(--chart-line);
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
+  --radius-sm: var(--radius);
+  --radius-md: var(--radius);
   --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
+  --radius-xl: var(--radius);
 }
 
 @layer base {
@@ -153,6 +155,13 @@
   -webkit-backdrop-filter: blur(12px) saturate(1.4);
 }
 
+.maplibregl-ctrl-bottom-left {
+  max-width: calc(100% - 5rem);
+}
+.maplibregl-ctrl-attrib.maplibregl-compact[open] {
+  max-width: 100%;
+  border-radius: 0;
+}
 .maplibregl-ctrl-attrib {
   font-family: var(--font-sans);
   font-size: 10px;
@@ -173,16 +182,6 @@
   font-size: 10px;
 }
 
-/* Keep map controls clear of the bottom sheet, and of the list on wide screens. */
-.maplibregl-ctrl-bottom-left,
-.maplibregl-ctrl-bottom-right {
-  bottom: var(--inset-bottom, 0px);
-}
-@media (width >= 64rem) {
-  .maplibregl-ctrl-bottom-left {
-    left: var(--inset-left, 0px);
-  }
-}
 /* A scale bar is noise on a phone, where the sheet already crowds the map. */
 @media (width < 64rem) {
   .maplibregl-ctrl-scale {

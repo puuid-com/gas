@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.3.0] - 2026-12-13
+
+### Changed
+
+- Drive mode puts one recommended stop, its distance, price and directions up front. Expand the panel to compare alternatives. Turn your phone sideways to put the stop beside the map.
+- The phone map shows the cheapest station in large type and gives the fuel selector and Drive button more room.
+- On desktop, compare all three fuels side by side, see the low, median and high prices for your results, and keep the map visible while checking a station against its region.
+
 ## [1.2.0] - 2026-12-13
 
 ### Added

@@ -36,11 +36,11 @@ export function TripCard({
     <section className="flex flex-col">
       <div className="flex items-center gap-2 px-4 pt-1 lg:pt-3">
         <div className="min-w-0 flex-1">
-          <h2 className="truncate text-sm font-semibold tracking-tight">
+          <h2 className="line-clamp-2 text-base leading-tight font-semibold tracking-tight">
             {m.trip_title({ place: trip.destinationName ?? m.trip_to() })}
           </h2>
           {summary && (
-            <p className="truncate text-xs text-muted-foreground tabular-nums">
+            <p className="truncate text-sm text-muted-foreground tabular-nums">
               {summary}
             </p>
           )}
@@ -50,13 +50,13 @@ export function TripCard({
 
       <div
         className={cn(
-          'flex min-h-8 items-center gap-3 px-4 pt-1.5 pb-1',
+          'flex min-h-8 flex-wrap items-center gap-2 px-4 py-3',
           collapsed && 'max-lg:hidden',
         )}
       >
         <CorridorToggle value={trip.corridorKm} />
         {along && (
-          <p className="truncate text-xs text-muted-foreground tabular-nums">
+          <p className="truncate text-sm text-muted-foreground tabular-nums">
             {corridorSummary(along)}
           </p>
         )}
@@ -98,7 +98,7 @@ export function TripCard({
         <Button
           variant="ghost"
           className={cn(
-            'h-10 justify-start rounded-none border-t px-4 text-xs',
+            'h-12 justify-start rounded-none border-t px-4 text-sm',
             collapsed && 'max-lg:hidden',
           )}
           onClick={onSeeList}

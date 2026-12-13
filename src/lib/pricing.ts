@@ -48,6 +48,17 @@ export function median(sorted: ReadonlyArray<number>) {
   return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2
 }
 
+/** The visible rows can be in distance order and include stations without a price. */
+export function priceRange(values: ReadonlyArray<number | undefined>) {
+  const prices = values.filter((price) => price != null).sort((a, b) => a - b)
+  if (!prices.length) return null
+  return {
+    min: prices[0],
+    median: median(prices),
+    max: prices[prices.length - 1],
+  }
+}
+
 export function tierFor(fractionCheaper: number): Tier {
   if (fractionCheaper < 0.1) return 0
   if (fractionCheaper < 0.3) return 1

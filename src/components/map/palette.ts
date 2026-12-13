@@ -30,10 +30,10 @@ export function readPalette(): MapPalette {
   }
 }
 
-const PILL_RADIUS = 5
+const PILL_EDGE = 5
 
 /**
- * Stretchable rounded "price pill" used behind labels with icon-text-fit.
+ * Stretchable price tag used behind labels with icon-text-fit.
  * The two cheapest tiers are filled, so low prices are the loud ones, and the
  * rest outlined in their tier colour; `pick` is drive mode's recommended
  * station, inverted so it stands apart.
@@ -43,7 +43,7 @@ export function drawPill(
   palette: MapPalette,
   pixelRatio = 2,
 ) {
-  const r = PILL_RADIUS * pixelRatio
+  const r = PILL_EDGE * pixelRatio
   const size = r * 2 + 2
   const canvas = document.createElement('canvas')
   canvas.width = size
@@ -52,7 +52,7 @@ export function drawPill(
   const line = 1.5 * pixelRatio
   const edge = kind === 'pick' ? palette.text : palette.tiers[kind]
   ctx.beginPath()
-  ctx.roundRect(line / 2, line / 2, size - line, size - line, r - line / 2)
+  ctx.rect(line / 2, line / 2, size - line, size - line)
   ctx.fillStyle = kind === 'pick' || kind <= 1 ? edge : palette.halo
   ctx.fill()
   ctx.lineWidth = line

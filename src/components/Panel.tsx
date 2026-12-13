@@ -1,3 +1,4 @@
+import { IconGasStation, IconRoute, IconMap } from '@tabler/icons-react'
 import { RegionList } from '#/components/RegionList'
 import { StationList } from '#/components/StationList'
 import { TripPanel } from '#/components/TripPanel'
@@ -12,7 +13,7 @@ import { Link } from '@tanstack/react-router'
 import { getLocale } from '#/paraglide/runtime'
 import { m } from '#/paraglide/messages'
 
-/** Stations / Trip / Regions: a floating list on desktop, a full screen on phones. */
+/** Stations / Trip / Regions: a sidebar on desktop, a full screen on phones. */
 export function Panel() {
   const { tab } = useAppSearch()
   const setSearch = useSetSearch()
@@ -27,15 +28,18 @@ export function Panel() {
     >
       <TabsList
         variant="line"
-        className="w-full justify-start gap-4 border-b px-3"
+        className="w-full shrink-0 border-b px-3 group-data-horizontal/tabs:h-13"
       >
-        <TabsTrigger value="stations" className="flex-none px-0 text-[13px]">
+        <TabsTrigger value="stations" className="px-0 text-sm">
+          <IconGasStation className="size-4.5" aria-hidden />
           {m.tab_stations()}
         </TabsTrigger>
-        <TabsTrigger value="trip" className="flex-none px-0 text-[13px]">
+        <TabsTrigger value="trip" className="px-0 text-sm">
+          <IconRoute className="size-4.5" aria-hidden />
           {m.tab_trip()}
         </TabsTrigger>
-        <TabsTrigger value="regions" className="flex-none px-0 text-[13px]">
+        <TabsTrigger value="regions" className="px-0 text-sm">
+          <IconMap className="size-4.5" aria-hidden />
           {m.tab_regions()}
         </TabsTrigger>
       </TabsList>
@@ -57,7 +61,7 @@ export function Panel() {
       >
         <RegionList />
       </TabsContent>
-      <footer className="flex flex-wrap gap-x-3 border-t px-3 py-2 pb-[max(env(safe-area-inset-bottom),0.5rem)] text-[11px] text-muted-foreground lg:pb-2">
+      <footer className="flex flex-wrap gap-x-3 border-t mounted:hidden px-4 py-3 pb-[max(env(safe-area-inset-bottom),0.5rem)] text-[11px] text-muted-foreground lg:pb-2">
         <a
           href={new URL('/', SOURCE_URL).href}
           target="_blank"
@@ -66,7 +70,7 @@ export function Panel() {
         >
           {m.source_credit()}
         </a>
-        <span className="ml-auto" title={generatedAt}>
+        <span className="ml-auto max-sm:hidden lg:hidden" title={generatedAt}>
           {m.updated({
             time: formatRelative(new Date(generatedAt), getLocale(), now),
           })}
@@ -74,7 +78,7 @@ export function Panel() {
         <Link
           to="/changelog"
           aria-label={m.app_version_label({ version: appVersion })}
-          className="font-mono tabular-nums hover:text-foreground"
+          className="ml-auto font-mono tabular-nums hover:text-foreground"
         >
           {m.app_version({ version: appVersion })}
         </Link>

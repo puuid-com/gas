@@ -8,11 +8,6 @@ export interface PinnedPlace extends LngLat {
   detail: string
 }
 
-/** Wide-screen chrome: the floating list on the left, the card on the right. */
-const PANEL_WIDTH = 400
-const CARD_WIDTH = 384
-const EDGE = 16
-
 const PANEL_KEY = 'plein:panel'
 
 // Read up front so the first camera fit already knows how much map is free.
@@ -28,38 +23,21 @@ function storedPanelOpen() {
 export const mapStore = createStore<{
   /** Visible map area, updated on move end; drives "cheapest in view". */
   bounds: Bounds | null
-  zoom: number
-  /** Space covered by floating chrome, in px, so camera moves avoid it. */
-  insets: { top: number; bottom: number }
-  /** Wide screens: whether the floating list is open. */
+  /** The drive camera uses the space left after the controls resize. */
+  size: { width: number; height: number }
+  /** Wide screens: whether the station panel is open. */
   panelOpen: boolean
   place: PinnedPlace | null
 }>({
   bounds: null,
-  zoom: 0,
-  insets: { top: 0, bottom: 0 },
+  size: { width: 0, height: 0 },
   panelOpen: storedPanelOpen(),
   place: null,
 })
 
-export const isWide = () =>
-  typeof window !== 'undefined' && matchMedia('(min-width: 1024px)').matches
-
-/** How much of the left edge the open list covers on wide screens, in px. */
-export function panelInset(open = mapStore.state.panelOpen) {
-  return open ? EDGE + PANEL_WIDTH : 0
-}
-
+/** The map has its own viewport. Leave room for the price above each pin. */
 export function mapPadding() {
-  const { top, bottom } = mapStore.state.insets
-  // On wide screens the list and the card float over the map's sides instead.
-  const wide = isWide()
-  return {
-    top: top + 24,
-    bottom: bottom + 24,
-    left: 32 + (wide ? panelInset() : 0),
-    right: wide ? 32 + CARD_WIDTH + EDGE : 32,
-  }
+  return { top: 56, bottom: 32, left: 36, right: 36 }
 }
 
 export function setPanelOpen(panelOpen: boolean) {

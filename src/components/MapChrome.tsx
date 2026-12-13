@@ -1,13 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { useSelector } from '@tanstack/react-store'
-import { IconChartLine, IconRoute, IconX } from '@tabler/icons-react'
-import { Link } from '@tanstack/react-router'
+import { IconChevronUp, IconRoute, IconX } from '@tabler/icons-react'
 import { AppHeader } from '#/components/AppHeader'
-import { AppMenu } from '#/components/AppMenu'
 import { DriveCard } from '#/components/DriveCard'
-import { FuelToggle } from '#/components/FuelToggle'
 import { MapControls } from '#/components/MapControls'
-import { MapSearch } from '#/components/MapSearch'
+import { StationMap } from '#/components/map/StationMap'
 import { NearbyCard } from '#/components/NearbyCard'
 import { Panel } from '#/components/Panel'
 import { StationDetail } from '#/components/StationDetail'
@@ -19,187 +16,125 @@ import { useCity, useStations } from '#/hooks/use-stations'
 import { useTripActions } from '#/hooks/use-trip'
 import { cn } from '#/lib/utils'
 import { locationStore } from '#/stores/location'
-import { isWide, mapStore, setPanelOpen, setPlace } from '#/stores/map'
+import { mapStore, setPanelOpen, setPlace } from '#/stores/map'
 import { m } from '#/paraglide/messages'
-import type { AppSearch } from '#/routes/index'
-
-/** Report how much of the map a floating element covers (0 when hidden). */
-function useInset(
-  ref: React.RefObject<HTMLElement | null>,
-  edge: 'top' | 'bottom',
-) {
-  useEffect(() => {
-    const el = ref.current
-    const parent = el?.offsetParent ?? el?.parentElement
-    if (!el || !parent) return
-    const update = () => {
-      const r = el.getBoundingClientRect()
-      const p = parent.getBoundingClientRect()
-      // On wide screens the sheet is a corner card, not a band across the map.
-      const visible =
-        !(edge === 'bottom' && isWide()) &&
-        el.offsetParent !== null &&
-        r.height > 0
-      const value = !visible
-        ? 0
-        : edge === 'top'
-          ? r.bottom - p.top
-          : p.bottom - r.top
-      mapStore.setState((s) => ({
-        ...s,
-        insets: { ...s.insets, [edge]: Math.max(0, value) },
-      }))
-    }
-    const ro = new ResizeObserver(update)
-    ro.observe(el)
-    window.addEventListener('resize', update)
-    return () => {
-      ro.disconnect()
-      window.removeEventListener('resize', update)
-    }
-  }, [ref, edge])
-}
 
 const CHIP =
-  'h-9 min-w-0 bg-background px-3 text-[13px] shadow-md shadow-black/10 dark:bg-background'
+  'h-11 min-w-0 bg-background px-3 text-sm shadow-md shadow-black/10 lg:h-9 dark:bg-background'
 
-/**
- * Everything that floats over the map, laid out like a map site: the search
- * bar and filter chips along the top, the map's own buttons bottom right, the
- * list down the left on wide screens and a sheet (a corner card on wide
- * screens) for whatever is in focus. Drive mode on a phone strips it down to
- * the menu and the drive card.
- */
 export function MapChrome() {
-  const { station: selected, view, fuel } = useAppSearch()
+  const { station: selected, view, to } = useAppSearch()
   const { byId } = useStations()
-  // A stale link, or a station the preferences now hide, selects nothing.
   const station = selected && byId.has(selected) ? selected : undefined
   const setSearch = useSetSearch()
   const driving = useSelector(locationStore, (s) => s.driving)
   const panelOpen = useSelector(mapStore, (s) => s.panelOpen)
-  const [expanded, setExpanded] = useState(false)
-  const swipe = useSheetSwipe(setExpanded)
-  const headerRef = useRef<HTMLDivElement>(null)
-  const sheetRef = useRef<HTMLDivElement>(null)
-  useInset(headerRef, 'top')
-  useInset(sheetRef, 'bottom')
+  const nearby = !station && !driving && !to
   useGeoErrorToasts()
 
-  const openList = (tab?: AppSearch['tab']) => {
+  const openTrip = () => {
     setPanelOpen(true)
-    setSearch({ view: 'list', ...(tab && { tab }) }, { push: true })
+    setSearch({ view: 'list', tab: 'trip' }, { push: true })
   }
 
   return (
-    <div className="pointer-events-none absolute inset-0 z-10 flex flex-col gap-2 p-3 pt-[max(env(safe-area-inset-top),0.75rem)] pb-[max(env(safe-area-inset-bottom),0.75rem)] lg:p-4">
-      <div
-        ref={headerRef}
-        className="flex flex-col gap-2 lg:flex-row lg:items-start lg:gap-4"
-      >
-        <MapSearch
-          onOpenList={() => openList()}
+    <main className="flex h-dvh flex-col overflow-hidden bg-background pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)] [--panel:clamp(24rem,32vw,32rem)]">
+      <AppHeader onPlanTrip={openTrip} />
+      <div className="relative flex min-h-0 flex-1">
+        <aside
           className={cn(
-            'pointer-events-auto lg:w-[400px] lg:shrink-0',
-            driving && 'max-lg:hidden',
+            'flex-col border-r bg-background max-lg:absolute max-lg:inset-0 max-lg:z-20 lg:w-(--panel) lg:shrink-0',
+            view === 'list' ? 'max-lg:flex' : 'max-lg:hidden',
+            panelOpen ? 'lg:flex' : 'lg:hidden',
           )}
-        />
-        <div className="flex min-w-0 items-start gap-2 lg:min-h-12 lg:flex-1 lg:items-center">
-          <div className="pointer-events-auto flex min-w-0 flex-wrap items-center gap-2">
-            <FuelToggle
-              className={cn(
-                'w-auto shadow-md shadow-black/10',
-                driving && 'max-lg:hidden',
-              )}
-              itemClassName="flex-none bg-background px-3 dark:bg-background"
-            />
-            <Button
-              variant="outline"
-              className={cn(CHIP, driving && 'max-lg:hidden')}
-              asChild
-            >
-              <Link to="/history" search={{ fuel }}>
-                <IconChartLine data-icon="inline-start" />
-                {m.price_history()}
-              </Link>
-            </Button>
-            <ActiveChips />
-          </div>
-          {driving && (
-            <div className="pointer-events-auto ml-auto border bg-background shadow-md shadow-black/10 lg:hidden">
-              <AppMenu
-                className="size-11"
-                onPlanTrip={() => openList('trip')}
-              />
+        >
+          <Panel />
+        </aside>
+        <div
+          className={cn(
+            'flex min-w-0 flex-1 flex-col mounted:flex-row',
+            !nearby && 'lg:flex-row',
+            view === 'list' && 'max-lg:invisible',
+          )}
+        >
+          <div className="relative min-h-0 min-w-0 flex-1 overflow-hidden bg-muted">
+            <StationMap />
+            <div className="pointer-events-none absolute inset-x-3 top-3 flex flex-wrap gap-2 *:pointer-events-auto lg:inset-x-5 lg:top-5">
+              <ActiveChips />
             </div>
+            <div className="absolute right-3 bottom-3 z-10 lg:right-5 lg:bottom-5">
+              <MapControls />
+            </div>
+          </div>
+          {station ? (
+            <div className={SIDE}>
+              <StationDetail id={station} />
+            </div>
+          ) : (
+            <Sheet
+              key={driving ? 'drive' : to ? 'trip' : 'nearby'}
+              driving={driving}
+              trip={!!to}
+              onSeeList={openTrip}
+            />
           )}
         </div>
       </div>
-
-      <div className="pointer-events-auto mt-auto self-end">
-        <MapControls />
-      </div>
-
-      <div
-        ref={sheetRef}
-        className={cn(
-          'pointer-events-auto w-full border bg-background shadow-xl shadow-black/10 lg:absolute lg:top-[4.75rem] lg:right-4 lg:w-96',
-          !station && 'max-lg:touch-none',
-        )}
-        {...(station ? {} : swipe)}
-      >
-        {station ? (
-          <StationDetail id={station} />
-        ) : (
-          <>
-            <button
-              type="button"
-              aria-expanded={expanded}
-              aria-label={expanded ? m.sheet_collapse() : m.sheet_expand()}
-              className="flex h-6 w-full items-center justify-center outline-none lg:hidden"
-              onClick={() => setExpanded(!expanded)}
-            >
-              <span className="h-1 w-9 rounded-full bg-muted-foreground/40" />
-            </button>
-            <SheetCard
-              collapsed={!expanded}
-              onSeeList={() => openList('trip')}
-            />
-          </>
-        )}
-      </div>
-
-      <aside
-        className={cn(
-          'pointer-events-auto flex-col bg-background',
-          // Phones: the list takes the whole screen.
-          'max-lg:absolute max-lg:inset-0 max-lg:z-20',
-          view === 'list' ? 'max-lg:flex' : 'max-lg:hidden',
-          // Wide screens: it floats under the search bar.
-          'lg:absolute lg:top-[4.75rem] lg:bottom-4 lg:left-4 lg:w-[400px] lg:border lg:shadow-xl lg:shadow-black/10',
-          panelOpen ? 'lg:flex' : 'lg:hidden',
-        )}
-      >
-        <AppHeader className="border-b p-3 pt-[max(env(safe-area-inset-top),0.75rem)] lg:hidden" />
-        <Panel />
-      </aside>
-    </div>
+    </main>
   )
 }
 
-/** The road ahead, the trip, or the cheapest stations around. */
-function SheetCard({
-  collapsed,
+const SHEET =
+  'shrink-0 overflow-y-auto overscroll-contain border-t bg-background pb-[env(safe-area-inset-bottom)] max-lg:max-h-[65%] mounted:w-[min(50vw,24rem)] mounted:max-h-full mounted:border-t-0 mounted:border-l'
+const SIDE = cn(
+  SHEET,
+  'lg:w-[clamp(21rem,27vw,26rem)] lg:border-t-0 lg:border-l',
+)
+
+function Sheet({
+  driving,
+  trip,
   onSeeList,
 }: {
-  collapsed: boolean
+  driving: boolean
+  trip: boolean
   onSeeList: () => void
 }) {
-  const { to } = useAppSearch()
-  const driving = useSelector(locationStore, (s) => s.driving)
-  if (driving) return <DriveCard collapsed={collapsed} />
-  if (to) return <TripCard collapsed={collapsed} onSeeList={onSeeList} />
-  return <NearbyCard collapsed={collapsed} />
+  const [expanded, setExpanded] = useState(false)
+  const swipe = useSheetSwipe(setExpanded)
+  return (
+    <div
+      className={cn(
+        driving || trip ? SIDE : SHEET,
+        !expanded && 'max-lg:[touch-action:pan-down] mounted:touch-pan-y',
+      )}
+      {...(!expanded && swipe)}
+    >
+      <Button
+        variant="ghost"
+        type="button"
+        aria-expanded={expanded}
+        aria-label={expanded ? m.sheet_collapse() : m.sheet_expand()}
+        className="sticky top-0 z-10 flex h-11 mounted:h-9 w-full touch-none rounded-none bg-background lg:hidden"
+        onClick={() => setExpanded(!expanded)}
+        {...(expanded && swipe)}
+      >
+        <IconChevronUp
+          className={cn(
+            'size-6 text-muted-foreground',
+            expanded && 'rotate-180',
+          )}
+        />
+      </Button>
+      {driving ? (
+        <DriveCard collapsed={!expanded} />
+      ) : trip ? (
+        <TripCard collapsed={!expanded} onSeeList={onSeeList} />
+      ) : (
+        <NearbyCard collapsed={!expanded} />
+      )}
+    </div>
+  )
 }
 
 /** What the map is narrowed to, each with its way out, and the trip on offer. */
@@ -261,7 +196,7 @@ function ActiveChips() {
   )
 }
 
-/** Swipe up/down anywhere on the phone sheet to expand or collapse it. */
+/** Swipe up on the collapsed sheet. Keep the expanded list scrollable. */
 function useSheetSwipe(onChange: (expanded: boolean) => void) {
   const startY = useRef<number | null>(null)
   const swiped = useRef(false)
@@ -278,7 +213,10 @@ function useSheetSwipe(onChange: (expanded: boolean) => void) {
     },
     // A swipe that ends on a station row must not also select it.
     onClickCapture: (e: React.MouseEvent) => {
-      if (swiped.current) e.stopPropagation()
+      if (swiped.current) {
+        e.preventDefault()
+        e.stopPropagation()
+      }
       swiped.current = false
     },
     onPointerCancel: () => {

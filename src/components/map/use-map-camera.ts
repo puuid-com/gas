@@ -14,7 +14,7 @@ import type { Fix } from '#/stores/location'
 
 /** Drive mode tilts the map so more of the road ahead fits on screen. */
 const DRIVE_PITCH = 45
-const DRIVE_ZOOM = { min: 9.5, max: 15.5, idle: 13 }
+const DRIVE_ZOOM = { min: 5, max: 15.5, idle: 13 }
 
 type Padding = ReturnType<typeof mapPadding>
 
@@ -33,6 +33,7 @@ function driveZoom(
   { clientWidth: width, clientHeight: height }: HTMLElement,
   fix: Fix,
   target: LngLat | null,
+  bearing: number,
 ) {
   if (!target) return DRIVE_ZOOM.idle
   const pad = drivePadding(height)
@@ -40,22 +41,16 @@ function driveZoom(
   // Room around the car, less what a price pill needs to stay on screen.
   const ahead = Math.max(60, carY - mapPadding().top - 64)
   const behind = Math.max(60, height - pad.bottom - carY)
-  const side = Math.max(60, (width - pad.left - pad.right) / 2 - 40)
+  const side = Math.max(32, (width - pad.left - pad.right) / 2 - 40)
 
   const metres = distanceKm(fix, target) * 1000
-  let metresPerPx: number
-  if (fix.heading == null) {
-    // North-up: the station could be anywhere around the car.
-    metresPerPx = metres / Math.min(ahead, behind, side)
-  } else {
-    const off =
-      (angleDiff(fix.heading, bearingDeg(fix, target)) * Math.PI) / 180
-    metresPerPx = Math.max(
-      (metres * Math.cos(off)) / ahead,
-      (metres * -Math.cos(off)) / behind,
-      (metres * Math.sin(off)) / side,
-    )
-  }
+  // Fit the actual direction of the stop, including before a GPS heading is known.
+  const off = (angleDiff(bearing, bearingDeg(fix, target)) * Math.PI) / 180
+  const metresPerPx = Math.max(
+    (metres * Math.cos(off)) / ahead,
+    (metres * -Math.cos(off)) / behind,
+    (metres * Math.sin(off)) / side,
+  )
   // MapLibre's zoom 0 fits the world in 512 px.
   const zoom = Math.log2(
     (78271.517 * Math.cos((fix.lat * Math.PI) / 180)) /
@@ -168,7 +163,7 @@ export function useDriveCamera({
   const driving = useSelector(locationStore, (s) => s.driving)
   const follow = useSelector(locationStore, (s) => s.follow)
   // The card resizing (collapsed, expanded, a station opened) moves the car.
-  const insetBottom = useSelector(mapStore, (s) => s.insets.bottom)
+  const size = useSelector(mapStore, (s) => s.size)
   const followingRef = useRef(false)
   const lastFixRef = useRef(0)
   const pickLng = pick?.lng
@@ -190,16 +185,17 @@ export function useDriveCamera({
     const gap = fix.ts - lastFixRef.current
     lastFixRef.current = fix.ts
     const glide = gap > 0 ? Math.min(2500, Math.max(600, gap)) : 1000
+    const bearing = fix.heading ?? map.getBearing()
     map.easeTo({
       center: [fix.lng, fix.lat],
-      zoom: driveZoom(container, fix, target),
-      bearing: fix.heading ?? map.getBearing(),
+      zoom: driveZoom(container, fix, target, bearing),
+      bearing,
       pitch: fix.heading == null ? 0 : DRIVE_PITCH,
       padding: drivePadding(container.clientHeight),
       essential: true,
       ...(started ? { duration: 1200 } : { duration: glide, easing: linear }),
     })
-  }, [mapRef, loaded, driving, follow, fix, pickLng, pickLat, insetBottom])
+  }, [mapRef, loaded, driving, follow, fix, pickLng, pickLat, size])
 
   useDriveReset(mapRef, loaded, driving)
 }

@@ -9,14 +9,12 @@ import { useMap } from 'react-map-gl/maplibre'
 import {
   IconBuildingCommunity,
   IconGasStation,
-  IconLayoutSidebar,
-  IconList,
+  IconSearch,
   IconLoader2,
   IconMapPin,
   IconX,
 } from '@tabler/icons-react'
-import { Logo } from '#/components/AppHeader'
-import { AppMenu } from '#/components/AppMenu'
+import { Logo } from '#/components/Logo'
 import { MAP_ID } from '#/components/map/StationMap'
 import { frameCity } from '#/components/map/use-map-camera'
 import { SavedPlaces, useHasSavedPlaces } from '#/components/SavedPlaces'
@@ -37,7 +35,7 @@ import { stationTitle, stationsCount } from '#/lib/i18n'
 import { placesQueryOptions } from '#/lib/trip.query'
 import { cn } from '#/lib/utils'
 import { locationStore, setFollow } from '#/stores/location'
-import { mapPadding, mapStore, setPanelOpen, setPlace } from '#/stores/map'
+import { mapPadding, mapStore, setPlace } from '#/stores/map'
 import { getLocale } from '#/paraglide/runtime'
 import { m } from '#/paraglide/messages'
 import type { City } from '#/lib/cities'
@@ -81,17 +79,9 @@ function findStations(
 /**
  * The map's search bar: pick a city to see only its stations, an address to
  * move the map there, or a station to open it. Before anything is typed it
- * offers the addresses navigated to before, one tap from a trip. Also carries
- * the list toggle and the menu.
+ * offers the addresses navigated to before, one tap from a trip.
  */
-export function MapSearch({
-  onOpenList,
-  className,
-}: {
-  /** Phones: open the full-screen list. */
-  onOpenList: () => void
-  className?: string
-}) {
+export function MapSearch({ className }: { className?: string }) {
   const map = useMap()[MAP_ID]
   const setSearch = useSetSearch()
   const { setDestination } = useTripActions()
@@ -185,8 +175,14 @@ export function MapSearch({
         className,
       )}
     >
-      <div className="flex h-12 items-center border bg-background pr-1 pl-3 shadow-lg shadow-black/10 focus-within:border-ring">
-        <Logo />
+      <div className="flex h-12 items-center border border-transparent bg-muted pr-1 pl-3 focus-within:border-ring lg:h-10 lg:border-input lg:bg-background">
+        <span className="lg:hidden">
+          <Logo />
+        </span>
+        <IconSearch
+          aria-hidden
+          className="hidden size-4 shrink-0 text-muted-foreground lg:block"
+        />
         <CommandPrimitive.Input
           ref={inputRef}
           aria-label={m.search_map_placeholder()}
@@ -199,7 +195,9 @@ export function MapSearch({
             if (query != null) return
             setQuery(current)
             const input = e.currentTarget
-            requestAnimationFrame(() => input.select())
+            requestAnimationFrame(() => {
+              if (document.activeElement === input) input.select()
+            })
           }}
           onBlur={() => {
             setFocused(false)
@@ -208,7 +206,7 @@ export function MapSearch({
           onKeyDown={(e) => {
             if (e.key === 'Escape') inputRef.current?.blur()
           }}
-          className="h-full min-w-0 flex-1 truncate bg-transparent px-3 text-sm outline-none placeholder:text-muted-foreground"
+          className="h-full min-w-0 flex-1 truncate bg-transparent px-2.5 text-base outline-none lg:text-sm placeholder:text-muted-foreground"
         />
         {focused && places.isFetching && (
           <IconLoader2 className="mx-2 size-4 shrink-0 animate-spin text-muted-foreground" />
@@ -217,7 +215,7 @@ export function MapSearch({
           <Button
             variant="ghost"
             size="icon"
-            className="size-10"
+            className="size-11 lg:size-9"
             aria-label={m.search_clear()}
             // Keep focus in the field so clearing doesn't close the keyboard.
             onMouseDown={(e) => e.preventDefault()}
@@ -230,17 +228,6 @@ export function MapSearch({
             <IconX />
           </Button>
         )}
-        <Button
-          variant="ghost"
-          size="icon"
-          className="size-10 lg:hidden"
-          aria-label={m.view_list()}
-          onClick={onOpenList}
-        >
-          <IconList />
-        </Button>
-        <PanelToggle />
-        <AppMenu className="size-10" />
       </div>
 
       {focused && !searching && <SavedResults onSelect={tripTo} />}
@@ -257,23 +244,6 @@ export function MapSearch({
         />
       )}
     </Command>
-  )
-}
-
-/** Wide screens: show or hide the floating list. */
-function PanelToggle() {
-  const panelOpen = useSelector(mapStore, (s) => s.panelOpen)
-  return (
-    <Button
-      variant="ghost"
-      size="icon"
-      className="hidden size-10 lg:inline-flex"
-      aria-label={panelOpen ? m.panel_hide() : m.panel_show()}
-      aria-pressed={panelOpen}
-      onClick={() => setPanelOpen(!panelOpen)}
-    >
-      <IconLayoutSidebar />
-    </Button>
   )
 }
 

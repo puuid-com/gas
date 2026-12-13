@@ -5,6 +5,7 @@ import {
   cheapestNear,
   computeFuelStats,
   median,
+  priceRange,
   decideStop,
   rateAhead,
   roadBlockCount,
@@ -40,6 +41,21 @@ describe('median', () => {
   it('handles odd and even lengths', () => {
     expect(median([1, 2, 3])).toBe(2)
     expect(median([1, 2, 3, 4])).toBe(2.5)
+  })
+})
+
+describe('priceRange', () => {
+  it('compares only posted prices regardless of display order', () => {
+    expect(priceRange([162, undefined, 141, 153, 149])).toEqual({
+      min: 141,
+      median: 151,
+      max: 162,
+    })
+  })
+
+  it('omits the summary if no matching station has a price', () => {
+    expect(priceRange([])).toBeNull()
+    expect(priceRange([undefined])).toBeNull()
   })
 })
 

@@ -11,7 +11,7 @@ import type { LngLat } from '#/lib/geo'
 const SIZES = {
   default: { button: 'h-10 text-[13px]', icon: 'size-4' },
   lg: { button: 'h-14 gap-2.5 text-base', icon: 'size-5' },
-  xl: { button: 'h-16 gap-3 text-lg', icon: 'size-6' },
+  xl: { button: 'h-16 gap-3 text-lg mounted:h-14', icon: 'size-6' },
 }
 
 /**
@@ -34,7 +34,10 @@ export function DirectionsButton({
   const asStop = then != null && supportsStops(app)
 
   return (
-    <Button asChild className={cn('w-full', SIZES[size].button, className)}>
+    <Button
+      asChild
+      className={cn('w-full min-w-0', SIZES[size].button, className)}
+    >
       <a
         href={directionsUrl(app, to, then)}
         target="_blank"
@@ -42,7 +45,7 @@ export function DirectionsButton({
       >
         <IconNavigation className={SIZES[size].icon} />
         {asStop ? m.directions_stop() : m.directions()}
-        <span className="font-normal opacity-70">
+        <span className="truncate font-normal opacity-70">
           · {navAppLabel(app, getLocale())}
         </span>
       </a>

@@ -4,7 +4,7 @@ import { locationStore } from '#/stores/location'
 import { m } from '#/paraglide/messages'
 import type { GeoStatus } from '#/stores/location'
 
-const MESSAGES: Partial<Record<GeoStatus, () => string>> = {
+export const GEO_MESSAGES: Partial<Record<GeoStatus, () => string>> = {
   denied: m.geo_denied,
   unavailable: m.geo_unavailable,
   timeout: m.geo_timeout,
@@ -16,7 +16,7 @@ export function useGeoErrorToasts() {
   useEffect(() => {
     let previous = locationStore.state.status
     const sub = locationStore.subscribe(({ status, fix }) => {
-      const message = MESSAGES[status]
+      const message = GEO_MESSAGES[status]
       // Once located, a brief GPS dropout isn't worth a toast.
       if (status !== previous && message && !(fix && status !== 'denied')) {
         toast.error(message(), { id: 'geo' })

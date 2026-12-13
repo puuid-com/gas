@@ -1,6 +1,9 @@
 import type { ComponentType } from 'react'
 
 import { BeforeAfter, Chip, Figure, Footer, Header, Shot } from './kit'
+import { formatPrice } from '#/lib/format'
+import { formatDistance } from '#/lib/geo'
+import { getLocale } from '#/paraglide/runtime'
 import { fuelLabel } from '#/lib/i18n'
 import { FUELS } from '#/lib/stations'
 import { cn } from '#/lib/utils'
@@ -12,6 +15,55 @@ import { m } from '#/paraglide/messages'
 // and reuse the `m.*` labels the real UI shows. Tooling, docs and refactor
 // releases get none. `previews.test.ts` checks every key is a real release.
 export const previews: Record<string, ComponentType> = {
+  '1.3.0': () => (
+    <Figure>
+      <BeforeAfter
+        className="flex flex-col p-3 gap-3"
+        before={
+          <>
+            <span className="text-base font-semibold tracking-tight">
+              {m.drive_go()}
+            </span>
+            <div className="grid grid-cols-2 gap-2">
+              <div className="grid gap-1 border p-2">
+                <span>{m.drive_next()}</span>
+                <strong className="text-xl">
+                  {formatPrice(157.9, getLocale())}
+                </strong>
+                {formatDistance(1, getLocale())}
+              </div>
+              <div className="grid gap-1 bg-tier-0 p-2 text-tier-0-fg">
+                <span>{m.drive_best()}</span>
+                <strong className="text-xl">
+                  {formatPrice(149.9, getLocale())}
+                </strong>
+                {formatDistance(7, getLocale())}
+              </div>
+            </div>
+          </>
+        }
+        after={
+          <>
+            <span className="text-base font-semibold tracking-tight">
+              {m.drive_go()}
+            </span>
+            <div className="flex items-baseline justify-between border-y py-2 text-2xl font-semibold tracking-tight tabular-nums">
+              {formatDistance(7, getLocale())}
+              <span className="text-3xl text-tier-0">
+                {formatPrice(149.9, getLocale())}{' '}
+                <span className="text-xs font-normal text-muted-foreground">
+                  ¢/L
+                </span>
+              </span>
+            </div>
+            <span className="bg-primary p-2 text-center font-medium text-primary-foreground">
+              {m.directions()}
+            </span>
+          </>
+        }
+      />
+    </Figure>
+  ),
   '1.2.0': () => (
     <Figure>
       <Shot>

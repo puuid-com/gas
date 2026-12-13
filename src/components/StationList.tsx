@@ -33,8 +33,12 @@ import {
 import { ToggleGroup, ToggleGroupItem } from '#/components/ui/toggle-group'
 import { useAppSearch, useSetSearch } from '#/hooks/use-app-search'
 import { useCity, useFuelStats, useStations } from '#/hooks/use-stations'
+import { PriceRange } from '#/components/PriceRange'
+import { priceRange } from '#/lib/pricing'
+import { FUELS } from '#/lib/stations'
+import { cn } from '#/lib/utils'
 import { distanceKm } from '#/lib/geo'
-import { stationTitle, stationsCount } from '#/lib/i18n'
+import { fuelLabel, stationTitle, stationsCount } from '#/lib/i18n'
 import { locateOnce, locationStore } from '#/stores/location'
 import { getLocale } from '#/paraglide/runtime'
 import { m } from '#/paraglide/messages'
@@ -98,7 +102,7 @@ const SORTS: Record<SortKey, SortingState> = {
 }
 
 const ALL = '__all'
-const ROW_HEIGHT = 61
+const ROW_HEIGHT = 65
 
 export function StationList() {
   // Table reads go through builder methods on a stable instance; opt this
@@ -152,6 +156,10 @@ export function StationList() {
     getRowId: (row) => row.station.id,
   })
   const rows = table.getRowModel().rows
+  const range = useMemo(
+    () => priceRange(rows.map((row) => row.original.price)),
+    [rows],
+  )
 
   const virtualizer = useVirtualizer({
     count: rows.length,
@@ -167,7 +175,7 @@ export function StationList() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex flex-col gap-2 border-b p-3">
+      <div className="flex flex-col gap-2.5 border-b p-3 lg:p-4">
         <div className="relative">
           <IconSearch className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
@@ -177,7 +185,7 @@ export function StationList() {
             onChange={(e) => setQuery(e.target.value)}
             placeholder={m.search_placeholder()}
             aria-label={m.search_placeholder()}
-            className="h-9 pl-8 text-sm"
+            className="h-11 pl-8 text-base lg:h-9 md:text-sm"
           />
         </div>
         <div className="flex items-center gap-2">
@@ -194,10 +202,16 @@ export function StationList() {
               setSort(value as SortKey)
             }}
           >
-            <ToggleGroupItem value="price" className="h-8 px-3">
+            <ToggleGroupItem
+              value="price"
+              className="h-11 px-3 text-sm lg:h-9 lg:text-[13px] data-[state=on]:bg-foreground data-[state=on]:text-background"
+            >
               {m.sort_price()}
             </ToggleGroupItem>
-            <ToggleGroupItem value="distance" className="h-8 px-3">
+            <ToggleGroupItem
+              value="distance"
+              className="h-11 px-3 text-sm lg:h-9 lg:text-[13px] data-[state=on]:bg-foreground data-[state=on]:text-background"
+            >
               {m.sort_distance()}
             </ToggleGroupItem>
           </ToggleGroup>
@@ -210,7 +224,11 @@ export function StationList() {
               })
             }
           >
-            <SelectTrigger size="sm" className="h-8 min-w-0 flex-1">
+            <SelectTrigger
+              size="sm"
+              aria-label={m.history_region()}
+              className="min-w-0 flex-1 text-sm data-[size=sm]:h-11 lg:text-[13px] lg:data-[size=sm]:h-9"
+            >
               <SelectValue />
             </SelectTrigger>
             <SelectContent position="popper" align="end">
@@ -223,23 +241,45 @@ export function StationList() {
             </SelectContent>
           </Select>
         </div>
-        <div className="flex items-center gap-2">
-          <p className="text-xs text-muted-foreground tabular-nums">
-            {stationsCount(rows.length)}
-          </p>
-          {city && (
-            <Button
-              variant="secondary"
-              size="sm"
-              className="ml-auto min-w-0"
-              onClick={() => setSearch({ city: undefined })}
+        {range && (
+          <PriceRange
+            range={range}
+            className="mt-1 hidden divide-x lg:grid [&>div:not(:first-child)]:pl-4"
+          />
+        )}
+      </div>
+      <div className="flex shrink-0 items-center gap-2 border-b bg-muted/40 px-4 py-2.5">
+        <p className="shrink-0 text-xs text-muted-foreground tabular-nums">
+          {stationsCount(rows.length)}
+        </p>
+        {city && (
+          <Button
+            variant="secondary"
+            size="sm"
+            className="min-w-0 shrink px-1.5"
+            onClick={() => setSearch({ city: undefined })}
+          >
+            <span className="truncate">{city.name}</span>
+            <IconX data-icon="inline-end" />
+            <span className="sr-only">{m.city_clear()}</span>
+          </Button>
+        )}
+        <div className="ml-auto hidden shrink-0 grid-cols-3 text-center text-xs text-muted-foreground lg:grid">
+          {FUELS.map((f) => (
+            <span
+              key={f}
+              className={cn(
+                'w-16',
+                fuel === f && 'font-semibold text-foreground',
+              )}
             >
-              <span className="truncate">{city.name}</span>
-              <IconX data-icon="inline-end" />
-              <span className="sr-only">{m.city_clear()}</span>
-            </Button>
-          )}
+              {fuelLabel(f)}
+            </span>
+          ))}
         </div>
+        <span className="ml-auto text-xs text-muted-foreground lg:hidden">
+          ¢/L
+        </span>
       </div>
 
       <div
@@ -265,6 +305,8 @@ export function StationList() {
                 >
                   <StationRow
                     station={row.station}
+                    compare={fuel}
+                    subtitle={city ? row.station.address : undefined}
                     price={row.price ?? null}
                     tier={stats.ranks.get(row.station.id)?.tier ?? -1}
                     star={stats.ranks.get(row.station.id)?.regionCheapest}

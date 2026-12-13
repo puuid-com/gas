@@ -1,3 +1,4 @@
+import { PriceRange } from '#/components/PriceRange'
 import { IconX } from '@tabler/icons-react'
 import { DirectionsButton } from '#/components/DirectionsButton'
 import { StaleTag, useStaleDays } from '#/components/StaleMark'
@@ -13,103 +14,32 @@ import { formatCents, formatPrice } from '#/lib/format'
 import { distanceKm, formatDistance } from '#/lib/geo'
 import { locationStore } from '#/stores/location'
 import { fuelLabel, stationSubtitle, stationTitle } from '#/lib/i18n'
+import type { Station } from '#/lib/stations'
+import type { LngLat } from '#/lib/geo'
 import { FUELS } from '#/lib/stations'
 import { cn } from '#/lib/utils'
 import { getLocale } from '#/paraglide/runtime'
 import { m } from '#/paraglide/messages'
 
-export function StationDetail({
-  id,
-  children,
-}: {
-  id: string
-  children?: React.ReactNode
-}) {
+export function StationDetail({ id }: { id: string }) {
   const { byId } = useStations()
   const { fuel } = useAppSearch()
   const setSearch = useSetSearch()
-  const stats = useFuelStats(fuel)
   const locale = getLocale()
   const fix = useSelector(locationStore, (s) => s.fix)
   const driving = useSelector(locationStore, (s) => s.driving)
   const trip = useTrip()
-  const staleDays = useStaleDays(id)
 
   const station = byId.get(id)
   // Its place on the trip, when it's in the corridor.
   const stop = trip.along?.candidates.find((c) => c.station.id === id)
   if (!station) return null
 
-  const price = station.prices[fuel]
-  const rank = stats.ranks.get(id)
-  const region = stats.byRegion.get(station.region)
   const subtitle = stationSubtitle(station)
-  const delta = price != null && region ? price - region.median : null
-
+  const then = stop ? (trip.destination ?? undefined) : undefined
   const compactDetail = (
-    <section
-      aria-label={stationTitle(station)}
-      className={cn('flex flex-col gap-4 p-4', !driving && 'lg:hidden')}
-    >
-      <div className="flex items-start gap-3">
-        <div className="min-w-0 flex-1">
-          <h2 className="text-lg font-semibold break-words">
-            {stationTitle(station)}
-          </h2>
-          <p className="text-sm text-muted-foreground break-words">
-            {station.address}
-          </p>
-        </div>
-        <Button
-          variant="ghost"
-          size="icon"
-          className="size-11 shrink-0"
-          aria-label={m.close()}
-          onClick={() => setSearch({ station: undefined })}
-        >
-          <IconX />
-        </Button>
-      </div>
-      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
-        <div>
-          <p className="text-sm text-muted-foreground">
-            {m.sort_distance()}
-            {fix && <> · {m.straight_line()}</>}
-          </p>
-          <p
-            className={cn(
-              'font-bold tabular-nums tracking-tight',
-              fix == null ? 'text-2xl' : 'text-5xl leading-tight',
-            )}
-          >
-            {fix == null
-              ? m.unavailable()
-              : formatDistance(distanceKm(fix, station), locale)}
-          </p>
-        </div>
-        <div>
-          <p className="text-sm text-muted-foreground">
-            {fuelLabel(fuel)} · ¢/L
-          </p>
-          <p
-            className={cn(
-              'text-3xl font-semibold tabular-nums tracking-tight',
-              staleDays != null && 'text-muted-foreground',
-            )}
-          >
-            {price == null ? m.unavailable() : formatPrice(price, locale)}
-          </p>
-          {staleDays != null && <StaleTag days={staleDays} />}
-        </div>
-      </div>
-      <DirectionsButton
-        to={station}
-        then={stop ? (trip.destination ?? undefined) : undefined}
-        size="xl"
-      />
-    </section>
+    <CompactDetail station={station} then={then} driving={driving} />
   )
-
   if (driving) return compactDetail
 
   return (
@@ -121,15 +51,15 @@ export function StationDetail({
       >
         <div className="flex items-start gap-3 px-4 pt-4 pb-3">
           <div className="min-w-0 flex-1">
-            <h2 className="truncate text-base font-semibold tracking-tight">
+            <h2 className="truncate text-xl font-semibold tracking-tight">
               {stationTitle(station)}
             </h2>
             {subtitle && (
-              <p className="truncate text-xs text-muted-foreground">
+              <p className="truncate text-sm text-muted-foreground">
                 {subtitle}
               </p>
             )}
-            <p className="text-xs text-muted-foreground">
+            <p className="text-sm text-muted-foreground">
               {station.address}
               {stop ? (
                 <span className="tabular-nums">
@@ -155,7 +85,7 @@ export function StationDetail({
             aria-label={m.close()}
             onClick={() => setSearch({ station: undefined })}
           >
-            <IconX />
+            <IconX className="size-5" />
           </Button>
         </div>
 
@@ -173,16 +103,14 @@ export function StationDetail({
                 aria-pressed={f === fuel}
                 onClick={() => setSearch({ fuel: f })}
                 className={cn(
-                  'border-r px-4 py-2.5 text-left transition-colors last:border-r-0 hover:bg-muted/60',
+                  'border-r px-3 py-3 text-left transition-colors last:border-r-0 hover:bg-muted/60',
                   f === fuel ? 'bg-muted' : 'text-muted-foreground',
                 )}
               >
-                <div className="text-[11px] tracking-wide uppercase">
-                  {fuelLabel(f)}
-                </div>
+                <div className="text-xs">{fuelLabel(f)}</div>
                 <div
                   className={cn(
-                    'text-xl font-semibold tabular-nums tracking-tight',
+                    'text-2xl font-semibold tabular-nums tracking-tight',
                     f === fuel && 'text-foreground',
                     p == null && 'text-base font-normal',
                   )}
@@ -194,44 +122,129 @@ export function StationDetail({
           })}
         </div>
 
-        <div className="flex flex-col gap-3 p-4">
-          {rank && region && (
-            <div className="flex items-stretch gap-2.5 text-xs">
-              <TierBar tier={rank.tier} />
-              <div className="flex flex-col gap-0.5">
-                <span className="flex items-center gap-1.5 font-medium">
-                  {rank.regionCheapest && <RegionStar />}
-                  {rank.rank === 1
-                    ? m.rank_first({
-                        region: station.region,
-                        total: rank.total,
-                      })
-                    : m.rank_nth({
-                        region: station.region,
-                        rank: rank.rank,
-                        total: rank.total,
-                      })}
-                </span>
-                {delta != null && (
-                  <span className="text-muted-foreground">
-                    {Math.abs(delta) < 0.05
-                      ? m.at_median()
-                      : delta < 0
-                        ? m.below_median({ value: formatCents(delta, locale) })
-                        : m.above_median({ value: formatCents(delta, locale) })}
-                  </span>
-                )}
-              </div>
-            </div>
-          )}
+        <div className="flex flex-col gap-5 p-4">
+          <RegionalPrice station={station} />
           <StationFreshness id={id} fuel={fuel} />
-          {children}
-          <DirectionsButton
-            to={station}
-            then={stop ? (trip.destination ?? undefined) : undefined}
-          />
+          <DirectionsButton size="lg" to={station} then={then} />
         </div>
       </section>
     </>
+  )
+}
+
+function CompactDetail({
+  station,
+  then,
+  driving,
+}: {
+  station: Station
+  then?: LngLat
+  driving: boolean
+}) {
+  const { fuel } = useAppSearch()
+  const setSearch = useSetSearch()
+  const staleDays = useStaleDays(station.id)
+  const fix = useSelector(locationStore, (s) => s.fix)
+  const price = station.prices[fuel]
+  const locale = getLocale()
+  return (
+    <section
+      aria-label={stationTitle(station)}
+      className={cn('flex flex-col gap-4 p-4', !driving && 'lg:hidden')}
+    >
+      <div className="flex items-start gap-3">
+        <div className="min-w-0 flex-1">
+          <h2 className="text-xl font-semibold tracking-tight break-words">
+            {stationTitle(station)}
+          </h2>
+          <p className="text-sm text-muted-foreground break-words">
+            {station.address}
+          </p>
+        </div>
+        <Button
+          variant="ghost"
+          size="icon"
+          className="size-12 shrink-0"
+          aria-label={m.close()}
+          onClick={() => setSearch({ station: undefined })}
+        >
+          <IconX className="size-5" />
+        </Button>
+      </div>
+      <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
+        {fix && (
+          <div>
+            <p className="text-sm text-muted-foreground">
+              {m.sort_distance()} · {m.straight_line()}
+            </p>
+            <p className="font-bold tabular-nums tracking-tight text-[clamp(1.875rem,9vw,2.5rem)] leading-tight">
+              {formatDistance(distanceKm(fix, station), locale)}
+            </p>
+          </div>
+        )}
+        <div>
+          <p className="text-sm text-muted-foreground">
+            {fuelLabel(fuel)} · ¢/L
+          </p>
+          <p
+            className={cn(
+              'text-[clamp(2rem,10vw,2.75rem)] leading-tight font-semibold tabular-nums tracking-tight',
+              staleDays != null && 'text-muted-foreground',
+              price == null && 'text-xl',
+            )}
+          >
+            {price == null ? m.unavailable() : formatPrice(price, locale)}
+          </p>
+          {staleDays != null && <StaleTag days={staleDays} />}
+        </div>
+      </div>
+      <DirectionsButton to={station} then={then} size="xl" />
+    </section>
+  )
+}
+
+function RegionalPrice({ station }: { station: Station }) {
+  const { fuel } = useAppSearch()
+  const stats = useFuelStats(fuel)
+  const locale = getLocale()
+  const price = station.prices[fuel]
+  const rank = stats.ranks.get(station.id)
+  const region = stats.byRegion.get(station.region)
+  if (price == null || !rank || !region) return null
+  const delta = price - region.median
+  return (
+    <div className="grid gap-4">
+      <div className="flex items-stretch gap-2.5 text-sm">
+        <TierBar tier={rank.tier} />
+        <div className="flex flex-col gap-0.5">
+          <span className="flex items-center gap-1.5 font-medium">
+            {rank.regionCheapest && <RegionStar />}
+            {rank.rank === 1
+              ? m.rank_first({
+                  region: station.region,
+                  total: rank.total,
+                })
+              : m.rank_nth({
+                  region: station.region,
+                  rank: rank.rank,
+                  total: rank.total,
+                })}
+          </span>
+
+          <span className="text-muted-foreground">
+            {Math.abs(delta) < 0.05
+              ? m.at_median()
+              : delta < 0
+                ? m.below_median({ value: formatCents(delta, locale) })
+                : m.above_median({ value: formatCents(delta, locale) })}
+          </span>
+        </div>
+      </div>
+
+      <PriceRange
+        range={region}
+        className="border-y bg-muted/30 py-3 text-center"
+      />
+    </div>
   )
 }

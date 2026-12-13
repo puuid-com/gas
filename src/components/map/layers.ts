@@ -40,7 +40,11 @@ const notPick = (id: string | undefined): ExpressionSpecification => [
   id ?? '',
 ]
 
-export function circleLayer(p: MapPalette): Circle {
+export function circleLayer(p: MapPalette, driving: boolean): Circle {
+  // Leave the road visible through clusters of expensive alternatives.
+  const opacity: ExpressionSpecification = driving
+    ? ['case', ['!', focused], 0.08, ['<=', tier, 1], 0.9, 0.3]
+    : ['case', focused, 1, 0.18]
   return {
     id: 'stations-circle',
     type: 'circle',
@@ -64,17 +68,19 @@ export function circleLayer(p: MapPalette): Circle {
         p.tiers[4],
         p.none,
       ],
-      'circle-radius': [
-        'interpolate',
-        ['linear'],
-        ['zoom'],
-        4,
-        ['case', priced, ['case', ['==', tier, 0], 3.5, 2.5], 1.5],
-        9,
-        ['case', priced, ['case', ['<=', tier, 1], 6, 5], 3],
-        13,
-        ['case', priced, ['case', ['<=', tier, 1], 9, 7], 4],
-      ],
+      'circle-radius': driving
+        ? ['interpolate', ['linear'], ['zoom'], 5, 2, 10, 3, 15, 7]
+        : [
+            'interpolate',
+            ['linear'],
+            ['zoom'],
+            4,
+            ['case', priced, ['case', ['==', tier, 0], 3.5, 2.5], 1.5],
+            9,
+            ['case', priced, ['case', ['<=', tier, 1], 6, 5], 3],
+            13,
+            ['case', priced, ['case', ['<=', tier, 1], 9, 7], 4],
+          ],
       'circle-stroke-color': p.halo,
       'circle-stroke-width': [
         'interpolate',
@@ -85,8 +91,8 @@ export function circleLayer(p: MapPalette): Circle {
         10,
         1.5,
       ],
-      'circle-opacity': ['case', focused, 1, 0.18],
-      'circle-stroke-opacity': ['case', focused, 1, 0.18],
+      'circle-opacity': opacity,
+      'circle-stroke-opacity': opacity,
     },
   }
 }
@@ -154,6 +160,7 @@ export function starLayer(
   const size = LABEL_SIZE[driving ? 'drive' : 'map']
   return {
     id: 'stations-star',
+    minzoom: driving ? LABEL_MINZOOM : 0,
     type: 'symbol',
     filter: ['all', ['get', 'star'], focused, notPick(pickId)],
     layout: {
