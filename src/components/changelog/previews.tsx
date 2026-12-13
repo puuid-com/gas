@@ -1,6 +1,6 @@
 import type { ComponentType } from 'react'
 
-import { BeforeAfter, Chip, Figure, Footer, Header } from './kit'
+import { BeforeAfter, Chip, Figure, Footer, Header, Shot } from './kit'
 import { fuelLabel } from '#/lib/i18n'
 import { FUELS } from '#/lib/stations'
 import { cn } from '#/lib/utils'
@@ -12,6 +12,31 @@ import { m } from '#/paraglide/messages'
 // and reuse the `m.*` labels the real UI shows. Tooling, docs and refactor
 // releases get none. `previews.test.ts` checks every key is a real release.
 export const previews: Record<string, ComponentType> = {
+  '1.2.0': () => (
+    <Figure>
+      <Shot>
+        <div className="flex items-center gap-2 border-b px-3 py-2">
+          <Mark />
+          <span className="flex-1 font-medium">Sherbrooke</span>
+          <span className="text-muted-foreground">×</span>
+        </div>
+        <p className="px-3 pt-3 font-semibold">
+          {m.city_title({ city: 'Sherbrooke' })}
+        </p>
+        <ul className="grid gap-2 p-3">
+          {['Rue King Ouest', 'Boulevard de Portland', 'Rue Belvédère Sud'].map(
+            (street) => (
+              <li key={street} className="flex items-center gap-2">
+                <span className="h-4 w-1 rounded-sm bg-tier-0" />
+                <span className="flex-1 truncate">{street}</span>
+                <span className="h-2 w-8 rounded-sm bg-muted" />
+              </li>
+            ),
+          )}
+        </ul>
+      </Shot>
+    </Figure>
+  ),
   '1.1.0': () => (
     <Figure>
       <BeforeAfter

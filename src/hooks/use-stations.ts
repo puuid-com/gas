@@ -1,8 +1,11 @@
 import { useSuspenseQuery } from '@tanstack/react-query'
 import { useSelector } from '@tanstack/react-store'
+import { useAppSearch } from '#/hooks/use-app-search'
+import { groupCities } from '#/lib/cities'
 import { stationsQueryOptions } from '#/lib/stations.query'
 import { computeFuelStats } from '#/lib/pricing'
 import { prefsStore } from '#/stores/prefs'
+import type { City } from '#/lib/cities'
 import type { FuelStats } from '#/lib/pricing'
 import type { Fuel, Station, StationsData } from '#/lib/stations'
 
@@ -46,4 +49,24 @@ export function getFuelStats(stations: ReadonlyArray<Station>, fuel: Fuel) {
 
 export function useFuelStats(fuel: Fuel) {
   return getFuelStats(useStations().stations, fuel)
+}
+
+const citiesCache = new WeakMap<ReadonlyArray<Station>, Map<string, City>>()
+
+/** Every city with a station, by id. */
+export function useCities() {
+  const { stations } = useStations()
+  let cities = citiesCache.get(stations)
+  if (!cities) citiesCache.set(stations, (cities = groupCities(stations)))
+  return cities
+}
+
+/**
+ * The city everything is narrowed to, if any. A trip crosses cities, so it
+ * takes over; a stale link narrows nothing.
+ */
+export function useCity() {
+  const { city, to } = useAppSearch()
+  const cities = useCities()
+  return (city && !to && cities.get(city)) || null
 }

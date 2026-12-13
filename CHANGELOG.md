@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.2.0] - 2026-12-13
+
+### Added
+
+- Search for a city in the bar at the top of the map and pick it to see only that city's stations: on the map, in the list and in the cheapest-prices card. Clear the search to see every station again.
+- The chosen city is part of the address, so you can bookmark or share a link to your city's prices.
+
 ## [1.1.1] - 2026-12-05
 
 ### Changed

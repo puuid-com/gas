@@ -13,7 +13,7 @@ import {
 } from '@tanstack/react-table'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { rankItem, rankings } from '@tanstack/match-sorter-utils'
-import { IconSearch } from '@tabler/icons-react'
+import { IconSearch, IconX } from '@tabler/icons-react'
 import type {
   ColumnFiltersState,
   FilterFn,
@@ -21,6 +21,7 @@ import type {
 } from '@tanstack/react-table'
 
 import { StationRow } from '#/components/StationRow'
+import { Button } from '#/components/ui/button'
 import { Input } from '#/components/ui/input'
 import {
   Select,
@@ -31,7 +32,7 @@ import {
 } from '#/components/ui/select'
 import { ToggleGroup, ToggleGroupItem } from '#/components/ui/toggle-group'
 import { useAppSearch, useSetSearch } from '#/hooks/use-app-search'
-import { useFuelStats, useStations } from '#/hooks/use-stations'
+import { useCity, useFuelStats, useStations } from '#/hooks/use-stations'
 import { distanceKm } from '#/lib/geo'
 import { stationTitle, stationsCount } from '#/lib/i18n'
 import { locateOnce, locationStore } from '#/stores/location'
@@ -105,6 +106,7 @@ export function StationList() {
   'use no memo'
   const { stations } = useStations()
   const { fuel, region, station: selected, view } = useAppSearch()
+  const city = useCity()
   const setSearch = useSetSearch()
   const stats = useFuelStats(fuel)
   const fix = useSelector(locationStore, (s) => s.fix)
@@ -120,19 +122,19 @@ export function StationList() {
 
   const data = useMemo<Array<ListRow>>(
     () =>
-      stations.map((s) => ({
+      (city?.stations ?? stations).map((s) => ({
         station: s,
         price: s.prices[fuel] ?? undefined,
         distance: fix ? distanceKm(fix, s) : undefined,
         region: s.region,
         search: `${stationTitle(s)} ${s.name} ${s.address} ${s.postalCode}`,
       })),
-    [stations, fuel, fix],
+    [city, stations, fuel, fix],
   )
 
   const columnFilters = useMemo<ColumnFiltersState>(
-    () => (region ? [{ id: 'region', value: region }] : []),
-    [region],
+    () => (region && !city ? [{ id: 'region', value: region }] : []),
+    [region, city],
   )
 
   const effectiveSort: SortKey =
@@ -202,7 +204,10 @@ export function StationList() {
           <Select
             value={region ?? ALL}
             onValueChange={(value) =>
-              setSearch({ region: value === ALL ? undefined : value })
+              setSearch({
+                region: value === ALL ? undefined : value,
+                city: undefined,
+              })
             }
           >
             <SelectTrigger size="sm" className="h-8 min-w-0 flex-1">
@@ -218,9 +223,23 @@ export function StationList() {
             </SelectContent>
           </Select>
         </div>
-        <p className="text-xs text-muted-foreground tabular-nums">
-          {stationsCount(rows.length)}
-        </p>
+        <div className="flex items-center gap-2">
+          <p className="text-xs text-muted-foreground tabular-nums">
+            {stationsCount(rows.length)}
+          </p>
+          {city && (
+            <Button
+              variant="secondary"
+              size="sm"
+              className="ml-auto min-w-0"
+              onClick={() => setSearch({ city: undefined })}
+            >
+              <span className="truncate">{city.name}</span>
+              <IconX data-icon="inline-end" />
+              <span className="sr-only">{m.city_clear()}</span>
+            </Button>
+          )}
+        </div>
       </div>
 
       <div

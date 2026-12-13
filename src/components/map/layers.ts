@@ -107,12 +107,14 @@ export function labelLayer(
   theme: string,
   driving = false,
   pickId?: string,
+  /** Few stations on the map (one city): price them however far out it is. */
+  everyZoom = false,
 ): Symbol {
   const size = LABEL_SIZE[driving ? 'drive' : 'map']
   return {
     id: 'stations-label',
     type: 'symbol',
-    minzoom: LABEL_MINZOOM,
+    minzoom: everyZoom ? 0 : LABEL_MINZOOM,
     filter: [
       'all',
       priced,

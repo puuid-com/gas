@@ -141,6 +141,7 @@ export function useTripActions() {
           toName: place.name,
           station: undefined,
           region: undefined,
+          city: undefined,
           view: 'map',
         },
         { push: true },

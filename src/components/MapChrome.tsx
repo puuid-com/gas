@@ -15,7 +15,7 @@ import { TripCard } from '#/components/TripCard'
 import { Button } from '#/components/ui/button'
 import { useAppSearch, useSetSearch } from '#/hooks/use-app-search'
 import { useGeoErrorToasts } from '#/hooks/use-geo-error-toasts'
-import { useStations } from '#/hooks/use-stations'
+import { useCity, useStations } from '#/hooks/use-stations'
 import { useTripActions } from '#/hooks/use-trip'
 import { cn } from '#/lib/utils'
 import { locationStore } from '#/stores/location'
@@ -71,15 +71,13 @@ const CHIP =
  * the menu and the drive card.
  */
 export function MapChrome() {
-  const { station: selected, region, to, toName, view, fuel } = useAppSearch()
+  const { station: selected, view, fuel } = useAppSearch()
   const { byId } = useStations()
   // A stale link, or a station the preferences now hide, selects nothing.
   const station = selected && byId.has(selected) ? selected : undefined
   const setSearch = useSetSearch()
-  const { clear: clearTrip, setDestination } = useTripActions()
   const driving = useSelector(locationStore, (s) => s.driving)
   const panelOpen = useSelector(mapStore, (s) => s.panelOpen)
-  const place = useSelector(mapStore, (s) => s.place)
   const [expanded, setExpanded] = useState(false)
   const swipe = useSheetSwipe(setExpanded)
   const headerRef = useRef<HTMLDivElement>(null)
@@ -125,39 +123,7 @@ export function MapChrome() {
                 {m.price_history()}
               </Link>
             </Button>
-            {region && (
-              <Button
-                variant="outline"
-                className={CHIP}
-                onClick={() => setSearch({ region: undefined })}
-              >
-                <span className="truncate">{region}</span>
-                <IconX data-icon="inline-end" />
-                <span className="sr-only">{m.whole_province()}</span>
-              </Button>
-            )}
-            {to && (
-              <Button variant="outline" className={CHIP} onClick={clearTrip}>
-                <IconRoute data-icon="inline-start" />
-                <span className="truncate">{toName ?? m.trip_to()}</span>
-                <IconX data-icon="inline-end" />
-                <span className="sr-only">{m.trip_clear()}</span>
-              </Button>
-            )}
-            {place && !to && (
-              <Button
-                className={cn(CHIP, 'bg-primary dark:bg-primary')}
-                onClick={() => {
-                  setDestination({ ...place, id: place.name })
-                  setPlace(null)
-                }}
-              >
-                <IconRoute data-icon="inline-start" />
-                <span className="truncate">
-                  {m.search_trip_here({ place: place.name })}
-                </span>
-              </Button>
-            )}
+            <ActiveChips />
           </div>
           {driving && (
             <div className="pointer-events-auto ml-auto border bg-background shadow-md shadow-black/10 lg:hidden">
@@ -195,16 +161,10 @@ export function MapChrome() {
             >
               <span className="h-1 w-9 rounded-full bg-muted-foreground/40" />
             </button>
-            {driving ? (
-              <DriveCard collapsed={!expanded} />
-            ) : to ? (
-              <TripCard
-                collapsed={!expanded}
-                onSeeList={() => openList('trip')}
-              />
-            ) : (
-              <NearbyCard collapsed={!expanded} />
-            )}
+            <SheetCard
+              collapsed={!expanded}
+              onSeeList={() => openList('trip')}
+            />
           </>
         )}
       </div>
@@ -224,6 +184,80 @@ export function MapChrome() {
         <Panel />
       </aside>
     </div>
+  )
+}
+
+/** The road ahead, the trip, or the cheapest stations around. */
+function SheetCard({
+  collapsed,
+  onSeeList,
+}: {
+  collapsed: boolean
+  onSeeList: () => void
+}) {
+  const { to } = useAppSearch()
+  const driving = useSelector(locationStore, (s) => s.driving)
+  if (driving) return <DriveCard collapsed={collapsed} />
+  if (to) return <TripCard collapsed={collapsed} onSeeList={onSeeList} />
+  return <NearbyCard collapsed={collapsed} />
+}
+
+/** What the map is narrowed to, each with its way out, and the trip on offer. */
+function ActiveChips() {
+  const { region, to, toName } = useAppSearch()
+  const city = useCity()
+  const setSearch = useSetSearch()
+  const { clear: clearTrip, setDestination } = useTripActions()
+  const driving = useSelector(locationStore, (s) => s.driving)
+  const place = useSelector(mapStore, (s) => s.place)
+  return (
+    <>
+      {/* The search bar names the city, but phones hide it while driving. */}
+      {city && driving && (
+        <Button
+          variant="outline"
+          className={cn(CHIP, 'lg:hidden')}
+          onClick={() => setSearch({ city: undefined })}
+        >
+          <span className="truncate">{city.name}</span>
+          <IconX data-icon="inline-end" />
+          <span className="sr-only">{m.city_clear()}</span>
+        </Button>
+      )}
+      {region && !city && (
+        <Button
+          variant="outline"
+          className={CHIP}
+          onClick={() => setSearch({ region: undefined })}
+        >
+          <span className="truncate">{region}</span>
+          <IconX data-icon="inline-end" />
+          <span className="sr-only">{m.whole_province()}</span>
+        </Button>
+      )}
+      {to && (
+        <Button variant="outline" className={CHIP} onClick={clearTrip}>
+          <IconRoute data-icon="inline-start" />
+          <span className="truncate">{toName ?? m.trip_to()}</span>
+          <IconX data-icon="inline-end" />
+          <span className="sr-only">{m.trip_clear()}</span>
+        </Button>
+      )}
+      {place && !to && (
+        <Button
+          className={cn(CHIP, 'bg-primary dark:bg-primary')}
+          onClick={() => {
+            setDestination({ ...place, id: place.name })
+            setPlace(null)
+          }}
+        >
+          <IconRoute data-icon="inline-start" />
+          <span className="truncate">
+            {m.search_trip_here({ place: place.name })}
+          </span>
+        </Button>
+      )}
+    </>
   )
 }
 

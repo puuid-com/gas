@@ -67,7 +67,7 @@ export function parsePrice(raw: string | null | undefined): number | null {
   return Number.isFinite(value) && value > 0 ? value : null
 }
 
-function slugify(value: string) {
+export function slugify(value: string) {
   return value
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '')

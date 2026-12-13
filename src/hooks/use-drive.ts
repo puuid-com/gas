@@ -1,6 +1,6 @@
 import { useSelector } from '@tanstack/react-store'
 import { useAppSearch } from '#/hooks/use-app-search'
-import { useStations } from '#/hooks/use-stations'
+import { useCity, useStations } from '#/hooks/use-stations'
 import { useTripProgress } from '#/hooks/use-trip'
 import {
   decideStop,
@@ -39,6 +39,7 @@ export interface DriveView {
 export function useDriveAhead(trip: Trip): DriveView | null {
   const { stations } = useStations()
   const { fuel, region } = useAppSearch()
+  const city = useCity()
   const driving = useSelector(locationStore, (s) => s.driving)
   const fix = useSelector(locationStore, (s) => s.fix)
   const aheadKm = useSelector(locationStore, (s) => s.aheadKm)
@@ -67,8 +68,9 @@ export function useDriveAhead(trip: Trip): DriveView | null {
     }
   }
 
-  const pool =
-    region && !trip.active
+  const pool = city
+    ? city.stations
+    : region && !trip.active
       ? stations.filter((s) => s.region === region)
       : stations
   const stops = rateAhead(

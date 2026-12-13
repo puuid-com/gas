@@ -115,7 +115,7 @@
   "drive_list_title": "Stations devant",
   "drive_locating": "Recherche de votre position…",
   "drive_recommended": "Recommandé",
-  "search_map_placeholder": "Chercher un lieu ou une station",
+  "search_map_placeholder": "Ville, adresse ou station",
   "search_places": "Lieux",
   "search_clear": "Effacer la recherche",
   "zoom_in": "Zoom avant",
@@ -197,5 +197,8 @@
   "changelog_latest": "Dernière version",
   "changelog_show_all": "Afficher les {count} changements",
   "changelog_show_fewer": "Afficher moins",
-  "open_map": "Ouvrir la carte"
+  "open_map": "Ouvrir la carte",
+  "search_cities": "Villes",
+  "city_title": "Moins cher : {city}",
+  "city_clear": "Afficher toutes les villes"
 }

@@ -115,7 +115,7 @@
   "drive_list_title": "Stations ahead",
   "drive_locating": "Finding your position…",
   "drive_recommended": "Recommended",
-  "search_map_placeholder": "Search a place or station",
+  "search_map_placeholder": "City, address or station",
   "search_places": "Places",
   "search_clear": "Clear search",
   "zoom_in": "Zoom in",
@@ -197,5 +197,8 @@
   "changelog_latest": "Latest",
   "changelog_show_all": "Show all {count} changes",
   "changelog_show_fewer": "Show fewer",
-  "open_map": "Open the map"
+  "open_map": "Open the map",
+  "search_cities": "Cities",
+  "city_title": "Cheapest in {city}",
+  "city_clear": "Show every city"
 }

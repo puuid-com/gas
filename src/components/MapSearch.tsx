@@ -1,11 +1,13 @@
 import { useMemo, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import type { UseQueryResult } from '@tanstack/react-query'
 import { useSelector } from '@tanstack/react-store'
 import { useDebouncedValue } from '@tanstack/react-pacer'
 import { rankItem, rankings } from '@tanstack/match-sorter-utils'
 import { Command as CommandPrimitive } from 'cmdk'
 import { useMap } from 'react-map-gl/maplibre'
 import {
+  IconBuildingCommunity,
   IconGasStation,
   IconLayoutSidebar,
   IconList,
@@ -16,6 +18,7 @@ import {
 import { Logo } from '#/components/AppHeader'
 import { AppMenu } from '#/components/AppMenu'
 import { MAP_ID } from '#/components/map/StationMap'
+import { frameCity } from '#/components/map/use-map-camera'
 import { SavedPlaces, useHasSavedPlaces } from '#/components/SavedPlaces'
 import { Button } from '#/components/ui/button'
 import {
@@ -25,22 +28,25 @@ import {
   CommandList,
 } from '#/components/ui/command'
 import { useAppSearch, useSetSearch } from '#/hooks/use-app-search'
-import { useStations } from '#/hooks/use-stations'
+import { useCities, useCity, useStations } from '#/hooks/use-stations'
 import { useTripActions } from '#/hooks/use-trip'
+import { findCities, isListedCity } from '#/lib/cities'
 import { formatPrice } from '#/lib/format'
 import { distanceKm } from '#/lib/geo'
-import { stationTitle } from '#/lib/i18n'
+import { stationTitle, stationsCount } from '#/lib/i18n'
 import { placesQueryOptions } from '#/lib/trip.query'
 import { cn } from '#/lib/utils'
 import { locationStore, setFollow } from '#/stores/location'
 import { mapPadding, mapStore, setPanelOpen, setPlace } from '#/stores/map'
 import { getLocale } from '#/paraglide/runtime'
 import { m } from '#/paraglide/messages'
+import type { City } from '#/lib/cities'
 import type { LngLat } from '#/lib/geo'
 import type { Place } from '#/lib/places'
 import type { Station } from '#/lib/stations'
 
 const STATIONS_SHOWN = 4
+const CITIES_SHOWN = 4
 /** Close enough to read a town's stations, far enough to see them all. */
 const PLACE_ZOOM = 12
 
@@ -73,10 +79,10 @@ function findStations(
 }
 
 /**
- * The map's search bar: type a town or an address to move the map there, or a
- * station to open it. Before anything is typed it offers the addresses
- * navigated to before, one tap from a trip. Also carries the list toggle and
- * the menu.
+ * The map's search bar: pick a city to see only its stations, an address to
+ * move the map there, or a station to open it. Before anything is typed it
+ * offers the addresses navigated to before, one tap from a trip. Also carries
+ * the list toggle and the menu.
  */
 export function MapSearch({
   onOpenList,
@@ -86,38 +92,48 @@ export function MapSearch({
   onOpenList: () => void
   className?: string
 }) {
-  const locale = getLocale()
   const map = useMap()[MAP_ID]
-  const { stations } = useStations()
-  const { fuel } = useAppSearch()
   const setSearch = useSetSearch()
   const { setDestination } = useTripActions()
-  const hasSaved = useHasSavedPlaces()
+  const city = useCity()
   const fix = useSelector(locationStore, (s) => s.fix)
   const place = useSelector(mapStore, (s) => s.place)
-  const panelOpen = useSelector(mapStore, (s) => s.panelOpen)
   const inputRef = useRef<HTMLInputElement>(null)
   // null while not editing, so the bar shows the place it went to.
   const [query, setQuery] = useState<string | null>(null)
   const [focused, setFocused] = useState(false)
   const [debounced] = useDebouncedValue(query ?? '', { wait: 250 })
-  const places = useQuery(placesQueryOptions(debounced, locale, fix))
+  const places = useQuery(placesQueryOptions(debounced, getLocale(), fix))
 
   const text = (query ?? '').trim()
   const searching = text.length >= 2
-  const found = useMemo(() => {
-    if (!searching) return null
-    const center = map?.getCenter()
-    return findStations(stations, text, fix ?? center ?? null)
-  }, [searching, stations, text, fix, map])
-  const stationHits = found?.hits ?? []
-  const placeHits = searching ? (places.data ?? []) : []
-  const settled = searching && !places.isFetching && debounced === query
-  const empty = stationHits.length === 0 && placeHits.length === 0
+  /** What the bar shows when it isn't being edited. */
+  const current = city?.name ?? place?.name ?? ''
 
   const done = () => {
     setQuery(null)
     inputRef.current?.blur()
+  }
+
+  const showCity = (target: City) => {
+    done()
+    // Picking the same city again brings the map back to it.
+    if (map && target.id === city?.id) frameCity(map, target)
+    setPlace(null)
+    setFollow(false)
+    setSearch(
+      {
+        city: target.id,
+        region: undefined,
+        station: undefined,
+        to: undefined,
+        toName: undefined,
+        from: undefined,
+        fromName: undefined,
+        view: 'map',
+      },
+      { push: true },
+    )
   }
 
   const goToPlace = (target: Place) => {
@@ -129,7 +145,12 @@ export function MapSearch({
       detail: target.detail,
     })
     setFollow(false)
-    setSearch({ station: undefined, region: undefined, view: 'map' })
+    setSearch({
+      station: undefined,
+      region: undefined,
+      city: undefined,
+      view: 'map',
+    })
     map?.flyTo({
       center: [target.lng, target.lat],
       zoom: PLACE_ZOOM,
@@ -140,7 +161,12 @@ export function MapSearch({
 
   const openStation = (station: Station) => {
     done()
-    setSearch({ station: station.id, view: 'map' })
+    setSearch({
+      station: station.id,
+      view: 'map',
+      // Elsewhere, the station would open without its pin on the map.
+      ...(city && !city.stations.includes(station) && { city: undefined }),
+    })
   }
 
   /** A saved address is somewhere to drive to: go straight to the trip. */
@@ -165,13 +191,13 @@ export function MapSearch({
           ref={inputRef}
           aria-label={m.search_map_placeholder()}
           placeholder={m.search_map_placeholder()}
-          value={query ?? place?.name ?? ''}
+          value={query ?? current}
           onValueChange={setQuery}
           onFocus={(e) => {
             setFocused(true)
             // Coming back to the window refocuses the field: keep the draft.
             if (query != null) return
-            setQuery(place?.name ?? '')
+            setQuery(current)
             const input = e.currentTarget
             requestAnimationFrame(() => input.select())
           }}
@@ -187,7 +213,7 @@ export function MapSearch({
         {focused && places.isFetching && (
           <IconLoader2 className="mx-2 size-4 shrink-0 animate-spin text-muted-foreground" />
         )}
-        {(place || text) && (
+        {(current || text) && (
           <Button
             variant="ghost"
             size="icon"
@@ -197,6 +223,7 @@ export function MapSearch({
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => {
               setPlace(null)
+              if (city) setSearch({ city: undefined })
               setQuery(focused ? '' : null)
             }}
           >
@@ -212,103 +239,232 @@ export function MapSearch({
         >
           <IconList />
         </Button>
-        <Button
-          variant="ghost"
-          size="icon"
-          className="hidden size-10 lg:inline-flex"
-          aria-label={panelOpen ? m.panel_hide() : m.panel_show()}
-          aria-pressed={panelOpen}
-          onClick={() => setPanelOpen(!panelOpen)}
-        >
-          <IconLayoutSidebar />
-        </Button>
+        <PanelToggle />
         <AppMenu className="size-10" />
       </div>
 
-      {focused && !searching && hasSaved && (
-        <CommandList
-          onMouseDown={(e) => e.preventDefault()}
-          className="absolute inset-x-0 top-full z-30 mt-1 max-h-[min(26rem,60dvh)] border bg-popover shadow-lg shadow-black/10"
-        >
-          <CommandGroup heading={m.search_saved()}>
-            <SavedPlaces onSelect={tripTo} />
-          </CommandGroup>
-        </CommandList>
-      )}
+      {focused && !searching && <SavedResults onSelect={tripTo} />}
 
       {focused && searching && (
-        <CommandList
-          // Keep focus in the input so a tap selects before blur closes the list.
-          onMouseDown={(e) => e.preventDefault()}
-          className="absolute inset-x-0 top-full z-30 mt-1 max-h-[min(26rem,60dvh)] border bg-popover shadow-lg shadow-black/10 **:[[cmdk-list-sizer]]:flex **:[[cmdk-list-sizer]]:flex-col"
-        >
-          {placeHits.length > 0 && (
-            <CommandGroup heading={m.search_places()}>
-              {placeHits.map((hit) => (
-                <CommandItem
-                  key={hit.id}
-                  value={`place:${hit.id}`}
-                  onSelect={() => goToPlace(hit)}
-                  className="py-2"
-                >
-                  <IconMapPin className="text-muted-foreground" />
-                  <div className="min-w-0 flex-1">
-                    <div className="truncate text-sm">{hit.name}</div>
-                    {hit.detail && (
-                      <div className="truncate text-xs text-muted-foreground">
-                        {hit.detail}
-                      </div>
-                    )}
-                  </div>
-                </CommandItem>
-              ))}
-            </CommandGroup>
-          )}
-          {stationHits.length > 0 && (
-            <CommandGroup
-              heading={m.tab_stations()}
-              className={found?.byName ? 'order-first' : undefined}
-            >
-              {stationHits.map((station) => {
-                const price = station.prices[fuel]
-                return (
-                  <CommandItem
-                    key={station.id}
-                    value={`station:${station.id}`}
-                    onSelect={() => openStation(station)}
-                    className="py-2"
-                  >
-                    <IconGasStation className="text-muted-foreground" />
-                    <div className="min-w-0 flex-1">
-                      <div className="truncate text-sm">
-                        {stationTitle(station)}
-                      </div>
-                      <div className="truncate text-xs text-muted-foreground">
-                        {station.address}
-                      </div>
-                    </div>
-                    {price != null && (
-                      <span className="shrink-0 text-sm font-semibold tabular-nums">
-                        {formatPrice(price, locale)}
-                      </span>
-                    )}
-                  </CommandItem>
-                )
-              })}
-            </CommandGroup>
-          )}
-          {empty && !settled && (
-            <p className="px-3 py-3 text-xs text-muted-foreground">
-              {m.places_searching()}
-            </p>
-          )}
-          {empty && settled && (
-            <p className="px-3 py-3 text-xs text-muted-foreground">
-              {places.isError ? m.places_failed() : m.no_results()}
-            </p>
-          )}
-        </CommandList>
+        <SearchResults
+          text={text}
+          draft={query ?? ''}
+          debounced={debounced}
+          places={places}
+          onCity={showCity}
+          onPlace={goToPlace}
+          onStation={openStation}
+        />
       )}
     </Command>
+  )
+}
+
+/** Wide screens: show or hide the floating list. */
+function PanelToggle() {
+  const panelOpen = useSelector(mapStore, (s) => s.panelOpen)
+  return (
+    <Button
+      variant="ghost"
+      size="icon"
+      className="hidden size-10 lg:inline-flex"
+      aria-label={panelOpen ? m.panel_hide() : m.panel_show()}
+      aria-pressed={panelOpen}
+      onClick={() => setPanelOpen(!panelOpen)}
+    >
+      <IconLayoutSidebar />
+    </Button>
+  )
+}
+
+function SavedResults({ onSelect }: { onSelect: (place: Place) => void }) {
+  const hasSaved = useHasSavedPlaces()
+  if (!hasSaved) return null
+  return (
+    <CommandList
+      onMouseDown={(e) => e.preventDefault()}
+      className="absolute inset-x-0 top-full z-30 mt-1 max-h-[min(26rem,60dvh)] border bg-popover shadow-lg shadow-black/10"
+    >
+      <CommandGroup heading={m.search_saved()}>
+        <SavedPlaces onSelect={onSelect} />
+      </CommandGroup>
+    </CommandList>
+  )
+}
+
+/** Cities, places and stations matching the search, as the bar's dropdown. */
+function SearchResults({
+  text,
+  draft,
+  debounced,
+  places,
+  onCity,
+  onPlace,
+  onStation,
+}: {
+  text: string
+  /** The field as typed, and as last sent to the place search. */
+  draft: string
+  debounced: string
+  places: UseQueryResult<Array<Place>>
+  onCity: (city: City) => void
+  onPlace: (place: Place) => void
+  onStation: (station: Station) => void
+}) {
+  const map = useMap()[MAP_ID]
+  const { stations } = useStations()
+  const cities = useCities()
+  const fix = useSelector(locationStore, (s) => s.fix)
+  const found = useMemo(() => {
+    const center = map?.getCenter()
+    return findStations(stations, text, fix ?? center ?? null)
+  }, [stations, text, fix, map])
+  const stationHits = found.hits
+  const cityHits = useMemo(
+    () => findCities(cities.values(), text, CITIES_SHOWN),
+    [cities, text],
+  )
+  const placeHits = (places.data ?? []).filter(
+    (hit) => !isListedCity(hit, cityHits),
+  )
+  const settled = !places.isFetching && draft === debounced
+  const empty =
+    cityHits.length === 0 && stationHits.length === 0 && placeHits.length === 0
+
+  return (
+    <CommandList
+      // Keep focus in the input so a tap selects before blur closes the list.
+      onMouseDown={(e) => e.preventDefault()}
+      className="absolute inset-x-0 top-full z-30 mt-1 max-h-[min(26rem,60dvh)] border bg-popover shadow-lg shadow-black/10 **:[[cmdk-list-sizer]]:flex **:[[cmdk-list-sizer]]:flex-col"
+    >
+      <CityResults cities={cityHits} onSelect={onCity} />
+      <PlaceResults places={placeHits} onSelect={onPlace} />
+      <StationResults
+        stations={stationHits}
+        first={found.byName && cityHits.length === 0}
+        onSelect={onStation}
+      />
+      {empty && !settled && (
+        <p className="px-3 py-3 text-xs text-muted-foreground">
+          {m.places_searching()}
+        </p>
+      )}
+      {empty && settled && (
+        <p className="px-3 py-3 text-xs text-muted-foreground">
+          {places.isError ? m.places_failed() : m.no_results()}
+        </p>
+      )}
+    </CommandList>
+  )
+}
+
+function CityResults({
+  cities,
+  onSelect,
+}: {
+  cities: Array<City>
+  onSelect: (city: City) => void
+}) {
+  if (cities.length === 0) return null
+  return (
+    <CommandGroup heading={m.search_cities()}>
+      {cities.map((hit) => (
+        <CommandItem
+          key={hit.id}
+          value={`city:${hit.id}`}
+          onSelect={() => onSelect(hit)}
+          className="py-2"
+        >
+          <IconBuildingCommunity className="text-muted-foreground" />
+          <div className="min-w-0 flex-1">
+            <div className="truncate text-sm">{hit.name}</div>
+            <div className="truncate text-xs text-muted-foreground">
+              {hit.region}
+            </div>
+          </div>
+          <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+            {stationsCount(hit.stations.length)}
+          </span>
+        </CommandItem>
+      ))}
+    </CommandGroup>
+  )
+}
+
+function PlaceResults({
+  places,
+  onSelect,
+}: {
+  places: Array<Place>
+  onSelect: (place: Place) => void
+}) {
+  if (places.length === 0) return null
+  return (
+    <CommandGroup heading={m.search_places()}>
+      {places.map((hit) => (
+        <CommandItem
+          key={hit.id}
+          value={`place:${hit.id}`}
+          onSelect={() => onSelect(hit)}
+          className="py-2"
+        >
+          <IconMapPin className="text-muted-foreground" />
+          <div className="min-w-0 flex-1">
+            <div className="truncate text-sm">{hit.name}</div>
+            {hit.detail && (
+              <div className="truncate text-xs text-muted-foreground">
+                {hit.detail}
+              </div>
+            )}
+          </div>
+        </CommandItem>
+      ))}
+    </CommandGroup>
+  )
+}
+
+function StationResults({
+  stations,
+  first,
+  onSelect,
+}: {
+  stations: Array<Station>
+  /** Above the places: the search names a station, not somewhere to go. */
+  first: boolean
+  onSelect: (station: Station) => void
+}) {
+  const { fuel } = useAppSearch()
+  const locale = getLocale()
+  if (stations.length === 0) return null
+  return (
+    <CommandGroup
+      heading={m.tab_stations()}
+      className={first ? 'order-first' : undefined}
+    >
+      {stations.map((station) => {
+        const price = station.prices[fuel]
+        return (
+          <CommandItem
+            key={station.id}
+            value={`station:${station.id}`}
+            onSelect={() => onSelect(station)}
+            className="py-2"
+          >
+            <IconGasStation className="text-muted-foreground" />
+            <div className="min-w-0 flex-1">
+              <div className="truncate text-sm">{stationTitle(station)}</div>
+              <div className="truncate text-xs text-muted-foreground">
+                {station.address}
+              </div>
+            </div>
+            {price != null && (
+              <span className="shrink-0 text-sm font-semibold tabular-nums">
+                {formatPrice(price, locale)}
+              </span>
+            )}
+          </CommandItem>
+        )
+      })}
+    </CommandGroup>
   )
 }

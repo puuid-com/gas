@@ -45,7 +45,12 @@ export function RegionList() {
               locale={locale}
               onSelect={() =>
                 setSearch(
-                  { region: r.region, station: undefined, view: 'map' },
+                  {
+                    region: r.region,
+                    city: undefined,
+                    station: undefined,
+                    view: 'map',
+                  },
                   { push: true },
                 )
               }

@@ -46,6 +46,8 @@ const searchSchema = z.object({
     .default(searchDefaults.tab)
     .catch(searchDefaults.tab),
   region: z.string().optional().catch(undefined),
+  /** City id (src/lib/cities.ts): only its stations show. */
+  city: z.string().optional().catch(undefined),
   station: z.string().optional().catch(undefined),
   /** Trip destination as "lat,lng", with its display name. */
   to: latLng,

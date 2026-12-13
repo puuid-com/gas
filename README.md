@@ -20,6 +20,9 @@ refreshed every few minutes).
   the map turns to face the way you're going, keeps the screen on, and labels
   only the low prices _ahead_ of you. Pan to look around; it recentres on its
   own after a few seconds of driving, or tap Recenter.
+- **City** — pick a city in the search bar and only its stations show, on the
+  map, in the list and on the cheapest-prices card. Cities come from the feed's
+  addresses, with their spellings merged (`src/lib/cities.ts`).
 - **List** — every station sorted by price or distance, with search and a
   region filter.
 - **Trip** — pick a destination (and optionally a start other than your
@@ -51,7 +54,7 @@ refreshed every few minutes).
 - French (default) and English, light and dark themes, installable to the home
   screen.
 
-Fuel, view, tab, region, selected station and trip endpoints live in the URL, so
+Fuel, view, tab, region, city, selected station and trip endpoints live in the URL, so
 any view can be shared or bookmarked. A trip from "your location" keeps that
 position out of the URL.
 
