@@ -1,6 +1,6 @@
 {
   "$schema": "https://inlang.com/schema/inlang-message-format",
-  "app_name": "Plein",
+  "app_name": "Gas",
   "app_description": "Prix de l'essence en temps réel au Québec, près de vous.",
   "fuel_regular": "Régulier",
   "fuel_super": "Super",

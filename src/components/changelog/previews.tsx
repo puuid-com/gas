@@ -1,6 +1,7 @@
 import type { ComponentType } from 'react'
 
 import { BeforeAfter, Chip, Figure, Footer, Header, Shot } from './kit'
+import { Logo } from '#/components/Logo'
 import { PriceSign } from '#/components/PumpPrice'
 import { formatPrice } from '#/lib/format'
 import { formatDistance } from '#/lib/geo'
@@ -16,6 +17,20 @@ import { m } from '#/paraglide/messages'
 // and reuse the `m.*` labels the real UI shows. Tooling, docs and refactor
 // releases get none. `previews.test.ts` checks every key is a real release.
 export const previews: Record<string, ComponentType> = {
+  '1.5.0': () => (
+    <Figure>
+      <BeforeAfter
+        className="flex items-center gap-2 p-4 text-xl font-semibold tracking-tight"
+        before="Plein"
+        after={
+          <>
+            <Logo />
+            {m.app_name()}
+          </>
+        }
+      />
+    </Figure>
+  ),
   '1.4.0': () => (
     <Figure>
       <BeforeAfter
@@ -182,7 +197,7 @@ export const previews: Record<string, ComponentType> = {
   ),
 }
 
-// Plein's mark, as the header shows it.
+// The site's mark, as the header shows it.
 function Mark() {
   return <span aria-hidden className="size-3 shrink-0 bg-foreground" />
 }

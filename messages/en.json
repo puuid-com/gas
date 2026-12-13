@@ -1,6 +1,6 @@
 {
   "$schema": "https://inlang.com/schema/inlang-message-format",
-  "app_name": "Plein",
+  "app_name": "Gas",
   "app_description": "Live Quebec gas prices, near you.",
   "fuel_regular": "Regular",
   "fuel_super": "Premium",

@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.5.0] - 2026-12-13
+
+### Changed
+
+- Plein is now called Gas, matching its address, with a new G icon. Your settings, saved places and links work as before.
+
 ## [1.4.0] - 2026-12-13
 
 ### Changed

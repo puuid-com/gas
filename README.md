@@ -1,4 +1,4 @@
-# Plein
+# Gas
 
 Live Quebec gas prices on a map, built for checking from the car.
 
