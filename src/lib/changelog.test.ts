@@ -25,6 +25,16 @@ describe('parseChangelog', () => {
     expect(new Set(entries.map((entry) => entry.id)).size).toBe(entries.length)
   })
 
+  it('continues a folded ordered list that starts at zero', () => {
+    const list = Array.from(
+      { length: FOLD_OVER + 1 },
+      (_, i) => `${i}. Item ${i}`,
+    ).join('\n')
+    const [entry] = parseChangelog(`## [1.0.0] - 2026-12-18\n\n${list}`)
+    expect(entry.html).toContain('<ol start="0">')
+    expect(entry.more?.html).toContain(`<ol start="${FOLD_KEEP}">`)
+  })
+
   it('folds long releases after their first bullets, splitting a list', () => {
     const bullets = (from: number, count: number) =>
       Array.from({ length: count }, (_, i) => `- Change ${from + i}.`).join(

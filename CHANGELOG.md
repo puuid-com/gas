@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.5.1] - 2026-12-18
+
+### Fixed
+
+- Drive mode now recommends driving on when a station ahead saves at least 2¢/L, even if a closer station saves only 1¢/L.
+- Expanding a numbered changelog list that starts at zero now continues with the correct number.
+
 ## [1.5.0] - 2026-12-13
 
 ### Changed

@@ -450,8 +450,10 @@ export function decideStop<T extends AheadStop>(
     return pool.find((s) => s.price <= min + NEAR_ENOUGH_CENTS) ?? null
   }
 
-  const best = nearestWithin(stops)!
-  if (best !== next && next.price - best.price >= WORTH_CENTS) {
+  const best = nearestWithin(
+    rest.filter((s) => next.price - s.price >= WORTH_CENTS),
+  )
+  if (best) {
     return {
       verdict: 'go',
       next,

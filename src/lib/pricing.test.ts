@@ -289,6 +289,13 @@ describe('decideStop', () => {
     expect(decision.saving).toBe(7)
   })
 
+  it('looks past a marginal saving when a later station saves enough', () => {
+    const decision = decideStop([at(170, 1), at(169, 5), at(168, 9)])!
+    expect(decision.verdict).toBe('go')
+    expect(decision.pick.distanceKm).toBe(9)
+    expect(decision.saving).toBe(2)
+  })
+
   it('prefers the nearest of the stations about as cheap as the best', () => {
     const decision = decideStop([at(170, 1), at(163.9, 9), at(163, 40)])!
     expect(decision.pick.distanceKm).toBe(9)
