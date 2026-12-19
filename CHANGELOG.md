@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.7.0] - 2026-12-19
+
+### Changed
+
+- Read a station’s pump price on its own, or switch to its difference from the regional median at each reading. See how often the station was cheaper during the selected period.
+
 ## [1.6.0] - 2026-12-19
 
 ### Added

@@ -210,5 +210,12 @@
   "history_no_observations": "No prices recorded for this fuel in this period.",
   "history_station_range": "Station price range",
   "history_low_median": "Lowest median",
-  "history_high_median": "Highest median"
+  "history_high_median": "Highest median",
+  "history_pump_price": "Pump price",
+  "history_median_gap": "Gap to median",
+  "history_gap_title": "Difference from the {region} median",
+  "history_below_count": "Below the {region} median in {below} of {total} readings",
+  "history_below_region": "{amount}/L below the median in {region}",
+  "history_above_region": "{amount}/L above the median in {region}",
+  "history_equal_region": "At the median in {region}"
 }

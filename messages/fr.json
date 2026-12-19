@@ -210,5 +210,12 @@
   "history_no_observations": "Aucun prix relevé pour ce carburant pendant cette période.",
   "history_station_range": "Fourchette des prix en station",
   "history_low_median": "Médiane la plus basse",
-  "history_high_median": "Médiane la plus haute"
+  "history_high_median": "Médiane la plus haute",
+  "history_pump_price": "Prix à la pompe",
+  "history_median_gap": "Écart à la médiane",
+  "history_gap_title": "Écart avec la médiane · {region}",
+  "history_below_count": "Sous la médiane ({region}) lors de {below} relevés sur {total}",
+  "history_below_region": "{amount}/L sous la médiane ({region})",
+  "history_above_region": "{amount}/L au-dessus de la médiane ({region})",
+  "history_equal_region": "Au prix médian ({region})"
 }

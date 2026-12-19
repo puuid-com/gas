@@ -12,7 +12,10 @@ import {
   DistributionChart,
   PriceChart,
   RegionChart,
+  StationChart,
 } from '#/components/history/lazy-charts'
+import { PumpPrice } from '#/components/PumpPrice'
+import { medianGap } from '#/lib/pricing'
 import { StaleNotice, StaleTag } from '#/components/StaleMark'
 import { Button } from '#/components/ui/button'
 import { Skeleton } from '#/components/ui/skeleton'
@@ -39,6 +42,7 @@ import {
 import { useSetHistorySearch } from '#/hooks/use-history-search'
 import { useNow } from '#/hooks/use-now'
 import {
+  formatCents,
   formatDay,
   formatDayTime,
   formatPrice,
@@ -458,6 +462,99 @@ export function StationSection({
   )
 }
 
+function stationGapLabel(
+  price: number,
+  median: number,
+  region: string,
+  locale: string,
+) {
+  const gap = medianGap(price, median)
+  const amount = formatCents(gap, locale)
+  if (gap === 0) return m.history_equal_region({ region })
+  return gap < 0
+    ? m.history_below_region({ amount, region })
+    : m.history_above_region({ amount, region })
+}
+
+function StationHeading({
+  station,
+  fuel,
+  currentMedian,
+  first,
+  gone,
+}: {
+  station: StationRecord
+  fuel: Fuel
+  currentMedian?: { at: number; median: number }
+  first: number
+  gone: boolean
+}) {
+  const price = station.prices[fuel]
+  const now = useNow()
+  const locale = getLocale()
+  return (
+    <header className="flex flex-wrap items-start justify-between gap-x-8 gap-y-3">
+      <div className="min-w-0">
+        <h3 className="text-3xl font-semibold tracking-tight break-words">
+          {title(station)}
+        </h3>
+        <p className="mt-1 text-sm text-muted-foreground">{station.address}</p>
+        <div className="mt-2">
+          {' '}
+          {gone ? (
+            <p className="text-sm text-muted-foreground">
+              {m.history_station_gone()}
+            </p>
+          ) : isStale(station.changedAt, station.seenAt) ? (
+            <StaleNotice
+              changedAt={station.changedAt}
+              seenAt={station.seenAt}
+              trackedSince={first}
+            />
+          ) : (
+            <p className="text-sm text-muted-foreground">
+              {(station.changedAt <= first
+                ? m.prices_unchanged_since_start
+                : m.prices_changed)({
+                time: formatRelative(
+                  new Date(station.changedAt * 1000),
+                  locale,
+                  now,
+                ),
+              })}
+            </p>
+          )}
+        </div>
+      </div>
+      <div className="flex flex-col items-start gap-1.5 sm:items-end">
+        <p className="text-xs font-medium text-muted-foreground">
+          {fuelLabel(fuel)}
+        </p>
+        {price != null ? (
+          <PumpPrice price={price} unit className="text-5xl" />
+        ) : (
+          '—'
+        )}
+        {price != null && currentMedian?.at === station.seenAt && (
+          <span
+            className={cn(
+              'text-xs font-medium tabular-nums',
+              price < currentMedian.median && 'text-price-saving',
+            )}
+          >
+            {stationGapLabel(
+              price,
+              currentMedian.median,
+              station.region,
+              locale,
+            )}
+          </span>
+        )}
+      </div>
+    </header>
+  )
+}
+
 function StationHistoryView({
   id,
   fuel,
@@ -471,7 +568,6 @@ function StationHistoryView({
     stationHistoryQueryOptions({ id, fuel, range }),
   )
   const locale = getLocale()
-  const now = useNow()
   if (!data) {
     return (
       <p className="border p-4 text-sm text-muted-foreground">
@@ -481,8 +577,6 @@ function StationHistoryView({
   }
 
   const { station, before, medians, first, last } = data
-  const price = station.prices[fuel]
-  const gone = station.seenAt < last
   // Its prices going into the range, then each change within it.
   const changes = before ? [before, ...data.changes] : data.changes
 
@@ -507,77 +601,20 @@ function StationHistoryView({
     .reverse()
 
   return (
-    <article className="flex flex-col gap-4 border p-4 sm:p-6">
-      <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
-        <div className="min-w-0">
-          <h3 className="text-xl font-semibold tracking-tight break-words">
-            {title(station)}
-          </h3>
-          <p className="text-sm text-muted-foreground break-words">
-            {station.address} · {station.region}
-          </p>
-        </div>
-        <div className="text-right">
-          <p className="text-sm text-muted-foreground">
-            {fuelLabel(fuel)} · ¢/L
-          </p>
-          <p
-            className={cn(
-              'text-3xl font-semibold tracking-tight tabular-nums',
-              isStale(station.changedAt, station.seenAt) &&
-                'text-muted-foreground',
-            )}
-          >
-            {price == null ? '—' : formatPrice(price, locale)}
-          </p>
-        </div>
-      </header>
-
-      {gone ? (
-        <p className="text-sm text-muted-foreground">
-          {m.history_station_gone()}
-        </p>
-      ) : isStale(station.changedAt, station.seenAt) ? (
-        <StaleNotice
-          changedAt={station.changedAt}
-          seenAt={station.seenAt}
-          trackedSince={first}
-        />
-      ) : (
-        <p className="text-sm text-muted-foreground">
-          {(station.changedAt <= first
-            ? m.prices_unchanged_since_start
-            : m.prices_changed)({
-            time: formatRelative(
-              new Date(station.changedAt * 1000),
-              locale,
-              now,
-            ),
-          })}
-        </p>
-      )}
-
+    <article className="flex min-w-0 flex-col gap-5 border-t pt-5">
+      <StationHeading
+        station={station}
+        fuel={fuel}
+        currentMedian={medians.at(-1)}
+        first={first}
+        gone={station.seenAt < last}
+      />
       {!sold ? (
         <p className="text-sm text-muted-foreground">
           {m.history_not_sold({ fuel: fuelLabel(fuel).toLowerCase() })}
         </p>
       ) : points.length > 0 ? (
-        <PriceChart
-          data={points}
-          series={[
-            {
-              key: 'price',
-              label: m.history_this_station(),
-              role: 'subject',
-              step: true,
-            },
-            {
-              key: 'median',
-              label: m.history_region_median({ region: station.region }),
-              role: 'reference',
-            },
-          ]}
-        />
+        <StationChart data={points} region={station.region} />
       ) : (
         <p className="text-sm text-muted-foreground">{m.history_short()}</p>
       )}

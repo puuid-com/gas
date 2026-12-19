@@ -17,6 +17,52 @@ import { m } from '#/paraglide/messages'
 // and reuse the `m.*` labels the real UI shows. Tooling, docs and refactor
 // releases get none. `previews.test.ts` checks every key is a real release.
 export const previews: Record<string, ComponentType> = {
+  '1.7.0': () => (
+    <Figure>
+      <BeforeAfter
+        className="p-3"
+        before={
+          <>
+            <strong>
+              {m.history_this_station()} ·{' '}
+              {m.history_region_median({ region: 'Laval' })}
+            </strong>
+            <svg viewBox="0 0 200 48" className="mt-2 w-full" aria-hidden>
+              <path
+                d="M1 12 L19 32 L37 10 L55 38 L73 16 L91 31 L109 5 L127 29 L145 10 L163 26 L181 7 L199 31"
+                fill="none"
+                strokeDasharray="3 3"
+                className="stroke-muted-foreground"
+              />
+              <path
+                d="M1 30 H36 V35 H72 V27 H108 V19 H144 V35 H180 V24 H199"
+                fill="none"
+                className="stroke-chart-line"
+              />
+            </svg>
+          </>
+        }
+        after={
+          <>
+            <strong>{m.history_gap_title({ region: 'Laval' })}</strong>
+            <svg viewBox="0 0 200 48" className="mt-2 w-full" aria-hidden>
+              <path d="M0 10 H200" className="stroke-muted-foreground" />
+              {[16, 5, 20, 0, 9, 0, 23, 2, 25, 11, 30, 4].map((depth, i) => (
+                <rect
+                  key={i}
+                  x={i * 17}
+                  y={10}
+                  width={10}
+                  height={depth}
+                  className="fill-price-saving"
+                />
+              ))}
+            </svg>
+          </>
+        }
+      />
+    </Figure>
+  ),
   '1.6.0': () => (
     <Figure>
       <Shot className="p-4">

@@ -9,3 +9,7 @@ export const RegionChart = lazy(() =>
 export const DistributionChart = lazy(() =>
   import('./charts').then((charts) => ({ default: charts.DistributionChart })),
 )
+
+export const StationChart = lazy(() =>
+  import('./charts').then((charts) => ({ default: charts.StationChart })),
+)
