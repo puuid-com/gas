@@ -10,6 +10,7 @@ import {
   StationSection,
   TrendSection,
 } from '#/components/history/sections'
+import { CitySection } from '#/components/history/city-section'
 import { Button } from '#/components/ui/button'
 import {
   Select,
@@ -26,6 +27,7 @@ import {
 } from '#/hooks/use-history-search'
 import { RANGES } from '#/lib/history'
 import {
+  cityHistoryQueryOptions,
   priceHistoryQueryOptions,
   staleListQueryOptions,
   stationHistoryQueryOptions,
@@ -43,6 +45,7 @@ const searchSchema = z.object({
     .default(searchDefaults.range)
     .catch(searchDefaults.range),
   region: z.string().max(100).optional().catch(undefined),
+  city: z.string().min(1).max(200).optional().catch(undefined),
   station: z.string().max(200).optional().catch(undefined),
 })
 
@@ -64,6 +67,14 @@ export const Route = createFileRoute('/_site/history')({
         }),
       ),
       queryClient.ensureQueryData(staleListQueryOptions(deps.region)),
+      deps.city &&
+        queryClient.ensureQueryData(
+          cityHistoryQueryOptions({
+            city: deps.city,
+            fuel: deps.fuel,
+            range: deps.range,
+          }),
+        ),
       deps.station &&
         queryClient.ensureQueryData(
           stationHistoryQueryOptions({
@@ -112,7 +123,7 @@ function Shell({ children }: { children: React.ReactNode }) {
 }
 
 function HistoryPage() {
-  const { fuel, range, region, station } = useHistorySearch()
+  const { fuel, range, region, station, city } = useHistorySearch()
   const setSearch = useSetHistorySearch()
   const { data: history } = useSuspenseQuery(
     priceHistoryQueryOptions({ fuel, region, range }),
@@ -175,6 +186,7 @@ function HistoryPage() {
           </Select>
         </div>
 
+        <CitySection city={city} fuel={fuel} range={range} />
         {station ? (
           <StationSection id={station} fuel={fuel} range={range} />
         ) : (

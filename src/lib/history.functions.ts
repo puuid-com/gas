@@ -2,6 +2,7 @@ import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
 import { getDb } from '#/server/db.server'
 import {
+  getCityHistory,
   getPriceHistory,
   getStaleStations,
   getStation,
@@ -19,6 +20,10 @@ export const fetchPriceHistory = createServerFn({ method: 'GET' })
   .handler(({ data }) => getPriceHistory(getDb(), data))
 
 const id = z.string().min(1).max(200)
+
+export const fetchCityHistory = createServerFn({ method: 'GET' })
+  .validator(z.object({ city: id, fuel: z.enum(FUELS), range: z.enum(RANGES) }))
+  .handler(({ data }) => getCityHistory(getDb(), data))
 
 export const fetchStation = createServerFn({ method: 'GET' })
   .validator(z.object({ id }))

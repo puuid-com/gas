@@ -202,5 +202,13 @@
   "open_map": "Open the map",
   "search_cities": "Cities",
   "city_title": "Cheapest in {city}",
-  "city_clear": "Show every city"
+  "city_clear": "Show every city",
+  "history_city": "City price history",
+  "history_city_search": "Find a city…",
+  "history_city_empty": "No city snapshots for this fuel in this period.",
+  "history_latest": "Latest",
+  "history_no_observations": "No prices recorded for this fuel in this period.",
+  "history_station_range": "Station price range",
+  "history_low_median": "Lowest median",
+  "history_high_median": "Highest median"
 }

@@ -26,7 +26,7 @@ import { m } from '#/paraglide/messages'
 
 export function AppHeader({ onPlanTrip }: { onPlanTrip: () => void }) {
   const { generatedAt } = useStations()
-  const { view, fuel } = useAppSearch()
+  const { view, fuel, city, to } = useAppSearch()
   const setSearch = useSetSearch()
   const now = useNow()
   const open = useSelector(mapStore, (s) => s.panelOpen)
@@ -109,7 +109,7 @@ export function AppHeader({ onPlanTrip }: { onPlanTrip: () => void }) {
         className={cn('ml-auto h-11 text-sm lg:h-10', !list && 'max-lg:hidden')}
         asChild
       >
-        <Link to="/history" search={{ fuel }}>
+        <Link to="/history" search={{ fuel, city: to ? undefined : city }}>
           <IconChartLine className="size-5" />
           <span className="max-sm:sr-only lg:max-xl:sr-only mounted:sr-only">
             {m.price_history()}

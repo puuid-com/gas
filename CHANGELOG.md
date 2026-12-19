@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.6.0] - 2026-12-19
+
+### Added
+
+- Find a city in Price history to compare its median with Quebec’s. City history starts with the first twice-daily snapshot after this release.
+- Show the range from the cheapest to the most expensive station at each snapshot for a city, region or all of Quebec.
+
+### Changed
+
+- Station and median charts now mark the latest observation and list the period’s low and high with their dates.
+
 ## [1.5.1] - 2026-12-18
 
 ### Fixed

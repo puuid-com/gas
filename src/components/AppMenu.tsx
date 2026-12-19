@@ -42,7 +42,7 @@ export function AppMenu({
   /** Sizes the trigger to the bar it sits in. */
   className?: string
 }) {
-  const { fuel } = useAppSearch()
+  const { fuel, city, to } = useAppSearch()
   const setSearch = useSetSearch()
   const preference = useSelector(themeStore, (s) => s.preference)
   const costco = useSelector(prefsStore, (s) => s.costco)
@@ -88,7 +88,7 @@ export function AppMenu({
           </DropdownMenuItem>
         )}
         <DropdownMenuItem asChild>
-          <Link to="/history" search={{ fuel }}>
+          <Link to="/history" search={{ fuel, city: to ? undefined : city }}>
             {m.price_history()}
           </Link>
         </DropdownMenuItem>

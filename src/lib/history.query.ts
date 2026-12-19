@@ -1,6 +1,7 @@
 import { keepPreviousData, queryOptions } from '@tanstack/react-query'
 import {
   fetchPriceHistory,
+  fetchCityHistory,
   fetchStaleList,
   fetchStaleStations,
   fetchStation,
@@ -21,6 +22,17 @@ export const priceHistoryQueryOptions = (input: {
   queryOptions({
     queryKey: ['history', 'prices', input],
     queryFn: () => fetchPriceHistory({ data: input }),
+    staleTime,
+  })
+
+export const cityHistoryQueryOptions = (input: {
+  city: string
+  fuel: Fuel
+  range: Range
+}) =>
+  queryOptions({
+    queryKey: ['history', 'city', input],
+    queryFn: () => fetchCityHistory({ data: input }),
     staleTime,
   })
 

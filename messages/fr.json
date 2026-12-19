@@ -202,5 +202,13 @@
   "open_map": "Ouvrir la carte",
   "search_cities": "Villes",
   "city_title": "Moins cher : {city}",
-  "city_clear": "Afficher toutes les villes"
+  "city_clear": "Afficher toutes les villes",
+  "history_city": "Historique par ville",
+  "history_city_search": "Rechercher une ville…",
+  "history_city_empty": "Aucun relevé pour cette ville et ce carburant pendant cette période.",
+  "history_latest": "Dernier relevé",
+  "history_no_observations": "Aucun prix relevé pour ce carburant pendant cette période.",
+  "history_station_range": "Fourchette des prix en station",
+  "history_low_median": "Médiane la plus basse",
+  "history_high_median": "Médiane la plus haute"
 }

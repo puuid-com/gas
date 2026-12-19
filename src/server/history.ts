@@ -16,6 +16,9 @@ import type {
   StationRecord,
   StationSummary,
 } from '#/lib/history'
+import { groupCities } from '#/lib/cities'
+import { median } from '#/lib/pricing'
+import { FUELS } from '#/lib/stations'
 import type { Fuel, StationsData } from '#/lib/stations'
 
 // D1 access for the price history. Takes the database as an argument so the
@@ -137,6 +140,25 @@ export async function takeSnapshot(
     .filter((e) => e.changed)
     .map(({ station: s }) => ({ id: s.id, ...s.prices }))
 
+  const cityStats = []
+  for (const city of groupCities(data.stations).values()) {
+    for (const fuel of FUELS) {
+      const prices = city.stations
+        .map((s) => s.prices[fuel])
+        .filter((p): p is number => p != null)
+        .sort((a, b) => a - b)
+      if (prices.length)
+        cityStats.push({
+          city: city.id,
+          name: city.name,
+          fuel,
+          median: median(prices),
+          min: prices[0],
+          max: prices[prices.length - 1],
+        })
+    }
+  }
+
   await db.batch([
     db
       .prepare(
@@ -152,6 +174,15 @@ export async function takeSnapshot(
     db
       .prepare(INSERT_STATS)
       .bind(JSON.stringify(computeRegionStats(entries, at)), at),
+    ...chunk(cityStats).map((c) =>
+      db
+        .prepare(
+          `INSERT INTO city_stats (city, name, fuel, at, median, min, max)
+       SELECT value ->> 'city', value ->> 'name', value ->> 'fuel', ?2,
+         value ->> 'median', value ->> 'min', value ->> 'max' FROM json_each(?1)`,
+        )
+        .bind(JSON.stringify(c), at),
+    ),
     db.prepare(UPDATE_META).bind(at),
   ])
 
@@ -258,6 +289,31 @@ export async function getPriceHistory(
       stale: row.stale,
     })),
   }
+}
+
+export async function getCityHistory(
+  db: D1Database,
+  { city, fuel, range }: { city: string; fuel: Fuel; range: Range },
+) {
+  const { last } = await snapshotRange(db)
+  if (last == null) return []
+  const rows = await db
+    .prepare(
+      `SELECT c.at, c.name, c.median, c.min, c.max, q.median AS quebec
+     FROM city_stats c LEFT JOIN region_stats q
+     ON q.region = '' AND q.fuel = c.fuel AND q.at = c.at
+     WHERE c.city = ?1 AND c.fuel = ?2 AND c.at >= ?3 ORDER BY c.at`,
+    )
+    .bind(city, fuel, rangeStart(range, last))
+    .all<{
+      at: number
+      name: string
+      median: number
+      min: number
+      max: number
+      quebec: number | null
+    }>()
+  return rows.results
 }
 
 /** A station's current prices and how long snapshots go back: two rows. */

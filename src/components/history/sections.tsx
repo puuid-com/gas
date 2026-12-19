@@ -12,7 +12,7 @@ import {
   DistributionChart,
   PriceChart,
   RegionChart,
-} from '#/components/history/charts'
+} from '#/components/history/lazy-charts'
 import { StaleNotice, StaleTag } from '#/components/StaleMark'
 import { Button } from '#/components/ui/button'
 import { Skeleton } from '#/components/ui/skeleton'
@@ -149,12 +149,14 @@ export function TrendSection({
           </p>
         )}
       </div>
-      {trend ? (
+      {latest ? (
         <figure className="flex flex-col gap-2">
           <PriceChart
             data={points.map((p) => ({
               at: p.at,
               median: p.median,
+              min: p.min,
+              max: p.max,
               quebec: p.quebec,
             }))}
             series={[
@@ -559,7 +561,7 @@ function StationHistoryView({
         <p className="text-sm text-muted-foreground">
           {m.history_not_sold({ fuel: fuelLabel(fuel).toLowerCase() })}
         </p>
-      ) : points.length > 1 ? (
+      ) : points.length > 0 ? (
         <PriceChart
           data={points}
           series={[

@@ -17,6 +17,47 @@ import { m } from '#/paraglide/messages'
 // and reuse the `m.*` labels the real UI shows. Tooling, docs and refactor
 // releases get none. `previews.test.ts` checks every key is a real release.
 export const previews: Record<string, ComponentType> = {
+  '1.6.0': () => (
+    <Figure>
+      <Shot className="p-4">
+        <div className="flex justify-between font-medium">
+          <span>{m.history_region_median({ region: 'Sherbrooke' })}</span>
+          <span>¢/L</span>
+        </div>
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 400 80"
+          preserveAspectRatio="none"
+          className="my-2 h-20 w-full"
+        >
+          <path
+            d="M1 24 L80 18 L165 26 L240 13 L320 24 L399 20 L399 60 L320 64 L240 48 L165 70 L80 58 L1 65 Z"
+            className="fill-chart-line/15"
+          />
+          <path
+            d="M1 39 L80 38 L165 43 L240 32 L320 37 L399 33"
+            fill="none"
+            strokeDasharray="5 4"
+            className="stroke-muted-foreground"
+          />
+          <path
+            d="M1 49 L80 41 L165 52 L240 30 L320 45 L399 42"
+            fill="none"
+            strokeWidth="2.5"
+            className="stroke-chart-line"
+          />
+        </svg>
+        <div className="flex justify-between border-t pt-2">
+          <span>
+            {m.history_low_median()} · {formatPrice(155.9, getLocale())}
+          </span>
+          <span>
+            {m.history_high_median()} · {formatPrice(161.9, getLocale())}
+          </span>
+        </div>
+      </Shot>
+    </Figure>
+  ),
   '1.5.1': () => (
     <Figure>
       <BeforeAfter

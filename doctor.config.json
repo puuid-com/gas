@@ -2,6 +2,10 @@
   "ignore": {
     "overrides": [
       {
+        "files": ["src/components/history/charts.tsx"],
+        "rules": ["react-doctor/prefer-dynamic-import"]
+      },
+      {
         "files": ["src/routes/_site/changelog.tsx"],
         "rules": ["react-doctor/dangerous-html-sink"]
       },
