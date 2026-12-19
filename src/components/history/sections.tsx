@@ -2,35 +2,26 @@ import { useState } from 'react'
 import {
   IconArrowDownRight,
   IconArrowUpRight,
+  IconChevronsLeft,
+  IconChevronsRight,
   IconMapPin,
-  IconSearch,
 } from '@tabler/icons-react'
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
-import { useDebouncedValue } from '@tanstack/react-pacer'
 import {
-  DistributionChart,
-  PriceChart,
-  RegionChart,
-  StationChart,
+  GapChart,
+  SpreadChart,
+  TrendChart,
 } from '#/components/history/lazy-charts'
 import { PumpPrice } from '#/components/PumpPrice'
-import { medianGap } from '#/lib/pricing'
 import { StaleNotice, StaleTag } from '#/components/StaleMark'
 import { Button } from '#/components/ui/button'
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from '#/components/ui/collapsible'
 import { Skeleton } from '#/components/ui/skeleton'
-import {
-  Command,
-  CommandEmpty,
-  CommandInput,
-  CommandItem,
-  CommandList,
-} from '#/components/ui/command'
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from '#/components/ui/popover'
 import {
   Table,
   TableBody,
@@ -39,625 +30,841 @@ import {
   TableHeader,
   TableRow,
 } from '#/components/ui/table'
-import { useSetHistorySearch } from '#/hooks/use-history-search'
+import { usePickPlace } from '#/hooks/use-history-search'
 import { useNow } from '#/hooks/use-now'
+import { groupCities } from '#/lib/cities'
 import {
   formatCents,
   formatDay,
   formatDayTime,
+  formatDollars,
   formatPrice,
   formatRelative,
   formatSignedCents,
+  formatWeekday,
 } from '#/lib/format'
-import { STALE_DAYS, isStale, unchangedDays } from '#/lib/history'
+import { QUEBEC, STALE_DAYS, isStale, unchangedDays } from '#/lib/history'
+import { staleListQueryOptions } from '#/lib/history.query'
+import { fuelLabel, stationsCount } from '#/lib/i18n'
 import {
-  staleListQueryOptions,
-  stationHistoryQueryOptions,
-  stationSearchQueryOptions,
-} from '#/lib/history.query'
-import { fuelLabel } from '#/lib/i18n'
+  SLOTS,
+  dailyPrices,
+  eveningDrop,
+  latestStanding,
+  priceSpread,
+  priceTicks,
+  weekPattern,
+} from '#/lib/price-patterns'
+import { medianGap } from '#/lib/pricing'
+import { stationsQueryOptions } from '#/lib/stations.query'
 import { cn } from '#/lib/utils'
 import { getLocale } from '#/paraglide/runtime'
 import { m } from '#/paraglide/messages'
-import type { PriceHistory, Range, StationRecord } from '#/lib/history'
-import { stationsQueryOptions } from '#/lib/stations.query'
+import type {
+  PricePoint,
+  RegionSummary,
+  StationRecord,
+  StationSummary,
+} from '#/lib/history'
+import type { DayPrices, PatternCell, Slot } from '#/lib/price-patterns'
 import type { Fuel } from '#/lib/stations'
 
-const title = (s: Pick<StationRecord, 'brand' | 'name'>) => s.brand ?? s.name
+const TANK_LITRES = 50
+
+/** What a difference in ¢/L comes to on a fill-up. */
+const tankDollars = (cents: number, locale: string) =>
+  m.history_tank({
+    amount: formatDollars((Math.abs(cents) * TANK_LITRES) / 100, locale),
+  })
+
+const slotLabel = (slot: Slot) =>
+  slot === 'day' ? m.history_reading_day() : m.history_reading_evening()
 
 /** A price move, coloured like the map: green when cheaper, red when pricier. */
-function Delta({ cents, className }: { cents: number; className?: string }) {
-  const flat = Math.abs(cents) < 0.05
+function Delta({ cents }: { cents: number }) {
+  // Half a cent is a rounding of the median, not a move.
+  const flat = Math.abs(cents) < 0.5
   const Icon = cents < 0 ? IconArrowDownRight : IconArrowUpRight
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-0.5 font-medium tabular-nums',
+        'inline-flex items-center gap-0.5 align-middle tabular-nums',
         flat
           ? 'text-muted-foreground'
           : cents < 0
-            ? 'text-tier-0'
+            ? 'text-price-saving'
             : 'text-destructive',
-        className,
       )}
     >
-      {!flat && <Icon aria-hidden className="size-4" />}
+      {!flat && <Icon aria-hidden className="size-[1.1em]" />}
       {formatSignedCents(cents, getLocale())}
     </span>
   )
 }
 
-function SectionHeading({
-  children,
+function Section({
+  title,
   caption,
+  children,
 }: {
-  children: React.ReactNode
+  title: string
   caption?: React.ReactNode
+  children: React.ReactNode
 }) {
   return (
-    <div className="flex flex-col gap-1">
-      <h2 className="text-lg font-semibold tracking-tight">{children}</h2>
-      {caption && <p className="text-sm text-muted-foreground">{caption}</p>}
+    <section className="flex min-w-0 flex-col gap-4">
+      <div className="flex flex-col gap-1">
+        <h2 className="text-lg font-semibold tracking-tight">{title}</h2>
+        {caption && <p className="text-sm text-muted-foreground">{caption}</p>}
+      </div>
+      {children}
+    </section>
+  )
+}
+
+/** A station's address, how fresh its prices are, and the way to the map. */
+export function StationDetails({
+  station,
+  first,
+  last,
+  fuel,
+}: StationSummary & { fuel: Fuel }) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+      <div className="flex min-w-0 flex-col gap-1 text-sm text-muted-foreground">
+        <p>{station.address}</p>
+        <StationUpdated station={station} first={first} last={last} />
+      </div>
+      <Button variant="outline" size="sm" asChild>
+        <Link to="/" search={{ station: station.id, fuel }}>
+          <IconMapPin data-icon="inline-start" />
+          {m.history_open_station()}
+        </Link>
+      </Button>
     </div>
   )
 }
 
-/** The median for the chosen region (or Quebec) over the period. */
-export function TrendSection({
-  history,
+function StationUpdated({ station, first, last }: StationSummary) {
+  const now = useNow()
+  if (station.seenAt < last) return <p>{m.history_station_gone()}</p>
+  if (isStale(station.changedAt, station.seenAt))
+    return (
+      <StaleNotice
+        changedAt={station.changedAt}
+        seenAt={station.seenAt}
+        trackedSince={first}
+      />
+    )
+  const time = formatRelative(
+    new Date(station.changedAt * 1000),
+    getLocale(),
+    now,
+  )
+  return (
+    <p>
+      {station.changedAt <= first
+        ? m.prices_unchanged_since_start({ time })
+        : m.prices_changed({ time })}
+    </p>
+  )
+}
+
+/** The latest price, whether that's low or high, and the period in numbers. */
+export function Summary({
+  points,
+  place,
   fuel,
-  region,
+  priceLabel,
 }: {
-  history: PriceHistory
+  points: ReadonlyArray<PricePoint>
+  place: string
   fuel: Fuel
-  region?: string
+  priceLabel: string
 }) {
   const locale = getLocale()
-  const { points } = history
-  const latest = points.at(-1)
-  const first = points[0]
-  const trend = points.length > 1
-
-  if (history.snapshots === 0) {
-    return (
-      <section className="flex flex-col gap-2 border p-6">
-        <p className="text-sm text-muted-foreground">{m.history_empty()}</p>
-      </section>
-    )
-  }
+  const standing = latestStanding(points)
+  if (!standing) return null
+  const { latest, slot, first, higher, total, level } = standing
+  const drop = eveningDrop(dailyPrices(points))
+  const low = points.reduce((a, b) => (b.price <= a.price ? b : a))
+  const high = points.reduce((a, b) => (b.price >= a.price ? b : a))
 
   return (
-    <section className="flex flex-col gap-4" aria-label={m.history_title()}>
-      <div className="flex flex-col gap-1">
-        <p className="text-sm text-muted-foreground">
-          {m.history_median({ fuel: fuelLabel(fuel) })} ·{' '}
-          {region ?? m.whole_province()}
-        </p>
-        <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-          <span className="text-5xl font-semibold tracking-tight tabular-nums">
-            {latest ? formatPrice(latest.median, locale) : '—'}
-          </span>
-          {trend && latest && (
-            <span className="text-sm text-muted-foreground">
-              <Delta cents={latest.median - first.median} />{' '}
-              {m.history_since({ date: formatDay(first.at, locale) })}
-            </span>
-          )}
+    <div className="grid border lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+      <div className="flex flex-col gap-3 p-5">
+        <div className="text-sm">
+          <h2 className="font-semibold">
+            {place} · {fuelLabel(fuel)}
+          </h2>
+          <p className="text-muted-foreground">
+            {priceLabel} · {formatDayTime(latest.at, locale)}
+          </p>
         </div>
-        {history.first != null && (
-          <p className="text-xs text-muted-foreground">
-            {m.history_tracking({
-              date: formatDay(history.first, locale),
-              count: history.snapshots,
+        <PumpPrice price={latest.price} unit className="text-6xl" />
+        {level && (
+          <p className="text-sm text-muted-foreground">
+            <strong
+              className={cn(
+                'block font-semibold text-foreground',
+                level === 'low' && 'text-price-saving',
+                level === 'high' && 'text-destructive',
+              )}
+            >
+              {level === 'low'
+                ? m.history_level_low()
+                : level === 'high'
+                  ? m.history_level_high()
+                  : m.history_level_usual()}
+            </strong>
+            {m.history_standing({
+              count: higher,
+              total,
+              time: slotLabel(slot),
             })}
           </p>
         )}
       </div>
-      {latest ? (
-        <figure className="flex flex-col gap-2">
-          <PriceChart
-            data={points.map((p) => ({
-              at: p.at,
-              median: p.median,
-              min: p.min,
-              max: p.max,
-              quebec: p.quebec,
-            }))}
-            series={[
-              {
-                key: 'median',
-                label: region
-                  ? m.history_region_median({ region })
-                  : m.quebec_median(),
-                role: 'subject',
-              },
-              ...(region
-                ? [
-                    {
-                      key: 'quebec',
-                      label: m.quebec_median(),
-                      role: 'reference' as const,
-                    },
-                  ]
-                : []),
-            ]}
-          />
-          <figcaption className="text-xs text-muted-foreground">
-            {region ? m.history_caption_region() : m.history_caption()}
-          </figcaption>
-        </figure>
-      ) : (
-        <p className="text-sm text-muted-foreground">{m.history_short()}</p>
-      )}
-    </section>
-  )
-}
-
-/** Every region's median now, its move over the period and its stale count. */
-export function RegionTable({
-  history,
-  region,
-}: {
-  history: PriceHistory
-  region?: string
-}) {
-  const setSearch = useSetHistorySearch()
-  const locale = getLocale()
-  if (!history.regions.length) return null
-
-  return (
-    <section className="flex flex-col gap-3">
-      <SectionHeading caption={m.history_regions_caption()}>
-        {m.history_regions()}
-      </SectionHeading>
-      <RegionChart
-        regions={history.regions}
-        selected={region}
-        label={m.history_col_median()}
-        onSelect={(r) => setSearch({ region: r === region ? undefined : r })}
-      />
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>{m.history_region()}</TableHead>
-            <TableHead className="text-right">
-              {m.history_col_median()}
-            </TableHead>
-            <TableHead className="text-right">
-              {m.history_col_change()}
-            </TableHead>
-            <TableHead
-              className="text-right"
-              title={m.stale_list_caption({ days: STALE_DAYS })}
-            >
-              {m.history_col_stale()}
-            </TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {history.regions.map((r) => {
-            const selected = r.region === region
-            return (
-              <TableRow
-                key={r.region}
-                data-state={selected ? 'selected' : undefined}
-                className="cursor-pointer"
-                onClick={() =>
-                  setSearch({ region: selected ? undefined : r.region })
-                }
-              >
-                <TableCell className="max-w-48 truncate font-medium">
-                  <button
-                    type="button"
-                    aria-pressed={selected}
-                    className="truncate text-left outline-none focus-visible:underline"
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      setSearch({ region: selected ? undefined : r.region })
-                    }}
-                  >
-                    {r.region}
-                  </button>
-                </TableCell>
-                <TableCell className="text-right tabular-nums">
-                  {formatPrice(r.median, locale)}
-                </TableCell>
-                <TableCell className="text-right">
-                  {r.startMedian == null ? (
-                    '—'
-                  ) : (
-                    <Delta cents={r.median - r.startMedian} />
-                  )}
-                </TableCell>
-                <TableCell className="text-right text-muted-foreground tabular-nums">
-                  {r.stale > 0 ? (
-                    <span className="text-warning">{r.stale}</span>
-                  ) : (
-                    0
-                  )}
-                  <span className="opacity-70"> / {r.count}</span>
-                </TableCell>
-              </TableRow>
-            )
+      <dl className="grid divide-y border-t sm:grid-cols-3 sm:divide-x sm:divide-y-0 lg:border-t-0 lg:border-l">
+        {first && (
+          <Stat
+            label={m.history_change_since({
+              date: formatDay(first.at, locale),
+            })}
+            value={<Delta cents={medianGap(latest.price, first.price)} />}
+          >
+            {m.history_change_detail({
+              price: formatPrice(first.price, locale),
+              time: slotLabel(slot),
+            })}
+          </Stat>
+        )}
+        {drop && (
+          <Stat
+            label={m.history_evening_gap()}
+            value={<Delta cents={drop.typical} />}
+          >
+            {m.history_evening_detail({ lower: drop.lower, total: drop.total })}
+            {drop.typical <= -0.5 && (
+              <>
+                <br />
+                {tankDollars(drop.typical, locale)}
+              </>
+            )}
+          </Stat>
+        )}
+        <Stat
+          label={m.history_period_range()}
+          value={`${formatPrice(low.price, locale)} – ${formatPrice(high.price, locale)}`}
+        >
+          {m.history_period_dates({
+            low: formatDay(low.at, locale),
+            high: formatDay(high.at, locale),
           })}
-        </TableBody>
-      </Table>
-    </section>
+        </Stat>
+      </dl>
+    </div>
   )
 }
+
+function Stat({
+  label,
+  value,
+  children,
+}: {
+  label: string
+  value: React.ReactNode
+  children: React.ReactNode
+}) {
+  return (
+    <div className="flex min-w-0 flex-col gap-1 p-5">
+      <dt className="text-sm text-muted-foreground">{label}</dt>
+      <dd className="text-xl font-semibold tracking-tight whitespace-nowrap">
+        {value}
+      </dd>
+      <dd className="text-xs text-muted-foreground">{children}</dd>
+    </div>
+  )
+}
+
+const SLOT_MARK = { day: 'bg-foreground', evening: 'bg-chart-line' } as const
+
+/** Which colour is which reading, here and in the regions table. */
+function SlotKey() {
+  return (
+    <div className="flex gap-5 text-sm">
+      {SLOTS.map((slot) => (
+        <span key={slot} className="flex items-center gap-2">
+          <span aria-hidden className={cn('h-0.5 w-4', SLOT_MARK[slot])} />
+          {slotLabel(slot)}
+        </span>
+      ))}
+      <span className="ml-auto text-muted-foreground">¢/L</span>
+    </div>
+  )
+}
+
+/** The price day by day, with the same numbers as a table. */
+export function TrendSection({
+  points,
+  place,
+}: {
+  points: ReadonlyArray<PricePoint>
+  place: string
+}) {
+  const [open, setOpen] = useState(false)
+  const days = dailyPrices(points)
+  return (
+    <Section title={m.history_trend()}>
+      <SlotKey />
+      <TrendChart days={days} label={`${m.history_trend()}: ${place}`} />
+      <Collapsible open={open} onOpenChange={setOpen}>
+        <CollapsibleTrigger asChild>
+          <Button variant="outline" size="sm">
+            {open ? m.history_numbers_hide() : m.history_numbers_show()}
+          </Button>
+        </CollapsibleTrigger>
+        <CollapsibleContent className="mt-3 max-h-96 overflow-y-auto border">
+          <DayTable days={days} />
+        </CollapsibleContent>
+      </Collapsible>
+    </Section>
+  )
+}
+
+function DayTable({ days }: { days: ReadonlyArray<DayPrices> }) {
+  const locale = getLocale()
+  return (
+    <Table>
+      <TableHeader>
+        <TableRow>
+          <TableHead>{m.history_col_date()}</TableHead>
+          {SLOTS.map((slot) => (
+            <TableHead key={slot} className="text-right">
+              {slotLabel(slot)}
+            </TableHead>
+          ))}
+          <TableHead className="text-right">
+            {m.history_col_difference()}
+          </TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {[...days].reverse().map((d) => (
+          <TableRow key={d.at}>
+            <TableCell>{formatDay(d.at, locale)}</TableCell>
+            {SLOTS.map((slot) => (
+              <TableCell key={slot} className="text-right tabular-nums">
+                {d[slot] == null ? '—' : formatPrice(d[slot], locale)}
+              </TableCell>
+            ))}
+            <TableCell className="text-right">
+              {d.day == null || d.evening == null ? (
+                '—'
+              ) : (
+                <Delta cents={medianGap(d.evening, d.day)} />
+              )}
+            </TableCell>
+          </TableRow>
+        ))}
+      </TableBody>
+    </Table>
+  )
+}
+
+/** A moment this far below its week's average, this often, is worth the wait. */
+const WORTH_CENTS = 1
+const RELIABLE = 0.75
+
+/** How each reading of the week usually compares, and the one to wait for. */
+export function WeekSection({ points }: { points: ReadonlyArray<PricePoint> }) {
+  const pattern = weekPattern(points)
+  if (!pattern)
+    return (
+      <Section title={m.history_week()} caption={m.history_week_short()}>
+        {null}
+      </Section>
+    )
+  const best = pattern.reduce((a, b) => (b.average < a.average ? b : a))
+  const worst = pattern.reduce((a, b) => (b.average > a.average ? b : a))
+  const reliable =
+    best.average <= -WORTH_CENTS && best.below >= best.weeks * RELIABLE
+  return (
+    <Section
+      title={m.history_week()}
+      caption={m.history_week_caption({
+        weeks: Math.max(...pattern.map((c) => c.weeks)),
+      })}
+    >
+      {reliable ? (
+        <div className="grid grid-cols-2 gap-4">
+          <Moment title={m.history_week_best()} cell={best}>
+            {m.history_week_count_below({
+              count: best.below,
+              total: best.weeks,
+            })}
+          </Moment>
+          <Moment title={m.history_week_worst()} cell={worst}>
+            {m.history_week_count_above({
+              count: worst.above,
+              total: worst.weeks,
+            })}
+          </Moment>
+        </div>
+      ) : (
+        <p className="text-sm">{m.history_week_flat()}</p>
+      )}
+      <WeekGrid pattern={pattern} />
+    </Section>
+  )
+}
+
+function Moment({
+  title,
+  cell,
+  children,
+}: {
+  title: string
+  cell: PatternCell
+  children: React.ReactNode
+}) {
+  const locale = getLocale()
+  const day = formatWeekday(cell.weekday, locale)
+  return (
+    <div className="flex min-w-0 flex-col gap-0.5 text-sm">
+      <p className="text-muted-foreground">{title}</p>
+      <p className="font-semibold">
+        {m.history_week_moment({
+          day: day[0].toUpperCase() + day.slice(1),
+          time: slotLabel(cell.slot),
+        })}
+      </p>
+      <p>
+        <Delta cents={cell.average} />
+      </p>
+      <p className="text-xs text-muted-foreground">{children}</p>
+    </div>
+  )
+}
+
+function WeekGrid({ pattern }: { pattern: ReadonlyArray<PatternCell> }) {
+  const locale = getLocale()
+  // Below a cent either way the colour stays faint, however flat the week.
+  const extent = Math.max(3, ...pattern.map((c) => Math.abs(c.average)))
+  return (
+    <table className="w-full table-fixed border-separate border-spacing-0.5 text-center text-xs tabular-nums">
+      <thead>
+        <tr>
+          <td className="w-12" />
+          {Array.from({ length: 7 }, (_, weekday) => (
+            <th
+              key={weekday}
+              scope="col"
+              className="pb-1 font-medium text-muted-foreground"
+            >
+              {formatWeekday(weekday, locale, 'short')}
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {SLOTS.map((slot) => (
+          <tr key={slot}>
+            <th
+              scope="row"
+              className="text-left font-medium whitespace-nowrap text-muted-foreground"
+            >
+              {slotLabel(slot)}
+            </th>
+            {pattern
+              .filter((c) => c.slot === slot)
+              .map((c) => (
+                <td
+                  key={c.weekday}
+                  className="h-12 font-medium"
+                  style={{
+                    background: `color-mix(in oklab, var(${c.average < 0 ? '--tier-0' : '--tier-4'}) ${Math.round((Math.abs(c.average) / extent) * 45)}%, var(--muted))`,
+                  }}
+                >
+                  {formatSignedCents(c.average, locale).replace(/\s?¢$/, '')}
+                </td>
+              ))}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  )
+}
+
+/** The place against Quebec, or a station against its region, day by day. */
+export function CompareSection({
+  points,
+  reference,
+}: {
+  points: ReadonlyArray<PricePoint>
+  reference: string
+}) {
+  const days = dailyPrices(points)
+  const gaps = days.flatMap((d) => d.gap ?? [])
+  if (!gaps.length) return null
+  const average =
+    Math.round((gaps.reduce((a, b) => a + b, 0) / gaps.length) * 10) / 10
+  const title = m.history_compare({ place: reference })
+  const counts = {
+    below: gaps.filter((g) => g < -0.04).length,
+    total: gaps.length,
+  }
+  const amount = formatCents(average, getLocale())
+  return (
+    <Section
+      title={title}
+      caption={
+        average === 0
+          ? m.history_compare_same(counts)
+          : average < 0
+            ? m.history_compare_below({ amount, ...counts })
+            : m.history_compare_above({ amount, ...counts })
+      }
+    >
+      <GapChart days={days} label={title} />
+    </Section>
+  )
+}
+
+/** Too few stations for a shape: their range says it all. */
+const SPREAD_STATIONS = 12
 
 /** How today's prices spread across stations, from the live feed. */
 export function SpreadSection({
   fuel,
   region,
+  city,
+  price,
 }: {
   fuel: Fuel
   region?: string
+  city?: string
+  /** The station being shown, marked among its region's. */
+  price?: number
 }) {
+  const locale = getLocale()
+  // A station's page is about the station, but this is about its region.
+  const title =
+    price != null && region
+      ? `${m.history_spread()} · ${region}`
+      : m.history_spread()
   const { data, isPending } = useQuery(stationsQueryOptions)
-  const prices = data?.stations
-    .filter((s) => !region || s.region === region)
-    .map((s) => s.prices[fuel])
-    .filter((p): p is number => p != null)
-    .sort((a, b) => a - b)
+  if (isPending)
+    return (
+      <Section title={title}>
+        <Skeleton className="h-52 w-full" />
+      </Section>
+    )
+  const stations = city
+    ? groupCities(data?.stations ?? []).get(city)?.stations
+    : data?.stations.filter((s) => !region || s.region === region)
+  const prices = stations?.flatMap((s) => s.prices[fuel] ?? []) ?? []
+  if (!prices.length)
+    return (
+      <Section title={title} caption={m.error_loading()}>
+        {null}
+      </Section>
+    )
+
+  const spread = priceSpread(prices)
+  if (prices.length < SPREAD_STATIONS)
+    return (
+      <Section
+        title={title}
+        caption={m.history_spread_few({
+          low: formatPrice(spread.min, locale),
+          high: formatPrice(spread.max, locale),
+          count: stationsCount(prices.length),
+        })}
+      >
+        {null}
+      </Section>
+    )
+  const saving = medianGap(spread.median, spread.cheap)
+  const counts = {
+    count: spread.cheapCount,
+    total: spread.total,
+    price: formatPrice(spread.cheap, locale),
+  }
+  const caption =
+    saving > 0
+      ? `${m.history_spread_cheap({ ...counts, amount: formatCents(saving, locale) })} ${tankDollars(saving, locale)}.`
+      : m.history_spread_same(counts)
+  return (
+    <Section title={title} caption={caption}>
+      <SpreadChart spread={spread} price={price} label={title} />
+      <p className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted-foreground">
+        <span className="flex items-center gap-1.5">
+          <span aria-hidden className="size-2.5 bg-price-saving" />
+          {m.history_spread_key({ price: formatPrice(spread.cheap, locale) })}
+        </span>
+        {price != null && (
+          <span className="flex items-center gap-1.5">
+            <span aria-hidden className="size-2.5 bg-chart-line" />
+            {m.history_this_station()}
+          </span>
+        )}
+        <span className="flex items-center gap-1.5">
+          <span
+            aria-hidden
+            className="h-3 border-l-[1.5px] border-dashed border-foreground"
+          />
+          {m.history_spread_median({
+            price: formatPrice(spread.median, locale),
+          })}
+        </span>
+        {spread.outside > 0 && (
+          <span>
+            {m.history_spread_outside({ count: stationsCount(spread.outside) })}
+          </span>
+        )}
+      </p>
+    </Section>
+  )
+}
+
+/** A median of fewer stations can sit far off and flatten everyone else's scale. */
+const SCALE_STATIONS = 40
+
+/** Every region on one scale: morning, evening, and its move over the period. */
+export function RegionSection({
+  regions,
+  selected,
+}: {
+  regions: ReadonlyArray<RegionSummary>
+  selected?: string
+}) {
+  const locale = getLocale()
+  const pickPlace = usePickPlace()
+  if (!regions.some((r) => r.count >= SCALE_STATIONS)) return null
+  const ticks = priceTicks(
+    regions
+      .filter((r) => r.count >= SCALE_STATIONS)
+      .flatMap((r) => [r.day ?? [], r.evening ?? []].flat()),
+  )
+  const from = ticks[0]
+  const to = ticks[ticks.length - 1]
+  const x = (price: number) => `${((price - from) / (to - from)) * 100}%`
+  const pick = (region: string) =>
+    pickPlace({ region: region === QUEBEC ? undefined : region })
 
   return (
-    <section className="flex flex-col gap-3">
-      <SectionHeading caption={m.history_spread_caption()}>
-        {m.history_spread()}
-        <span className="ml-2 font-normal text-muted-foreground">
-          {fuelLabel(fuel)} · {region ?? m.whole_province()}
-        </span>
-      </SectionHeading>
-      {isPending ? (
-        <Skeleton className="h-48 w-full sm:h-56" />
-      ) : prices && prices.length > 0 ? (
-        <DistributionChart prices={prices} label={m.history_stations_unit()} />
-      ) : (
-        <p className="text-sm text-muted-foreground">{m.error_loading()}</p>
+    <Section title={m.history_regions()} caption={m.history_regions_readings()}>
+      <SlotKey />
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>{m.history_region()}</TableHead>
+            <TableHead aria-hidden className="hidden w-1/2 px-4 md:table-cell">
+              <div className="relative h-4">
+                {ticks.map((tick) => (
+                  <span
+                    key={tick}
+                    className="absolute -translate-x-1/2 font-normal text-muted-foreground tabular-nums"
+                    style={{ left: x(tick) }}
+                  >
+                    {tick}
+                  </span>
+                ))}
+              </div>
+            </TableHead>
+            {SLOTS.map((slot) => (
+              <TableHead key={slot} className="text-right">
+                {slotLabel(slot)}
+              </TableHead>
+            ))}
+            <TableHead className="text-right">
+              {m.history_col_change()}
+            </TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {regions.map((r) => (
+            <TableRow
+              key={r.region}
+              data-state={r.region === selected ? 'selected' : undefined}
+              className="cursor-pointer"
+              onClick={() => void pick(r.region)}
+            >
+              <TableCell className="max-w-32 sm:max-w-52">
+                <button
+                  type="button"
+                  aria-pressed={r.region === selected}
+                  className={cn(
+                    'block w-full truncate text-left outline-none focus-visible:underline',
+                    r.region === QUEBEC ? 'font-semibold' : 'font-medium',
+                  )}
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    void pick(r.region)
+                  }}
+                >
+                  {r.region || m.whole_province()}
+                </button>
+              </TableCell>
+              <TableCell aria-hidden className="hidden px-4 py-0 md:table-cell">
+                <Dumbbell day={r.day} evening={r.evening} ticks={ticks} x={x} />
+              </TableCell>
+              {SLOTS.map((slot) => (
+                <TableCell key={slot} className="text-right tabular-nums">
+                  {r[slot] == null ? '—' : formatPrice(r[slot], locale)}
+                </TableCell>
+              ))}
+              <TableCell className="text-right">
+                {r.start == null ? (
+                  '—'
+                ) : (
+                  <Delta cents={medianGap(r.median, r.start)} />
+                )}
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </Section>
+  )
+}
+
+function Dumbbell({
+  day,
+  evening,
+  ticks,
+  x,
+}: {
+  day: number | null
+  evening: number | null
+  ticks: ReadonlyArray<number>
+  x: (price: number) => string
+}) {
+  const same = day != null && evening != null && medianGap(day, evening) === 0
+  const highest = Math.max(day ?? 0, evening ?? 0)
+  const lowest = Math.min(day ?? Infinity, evening ?? Infinity)
+  const above = highest > ticks[ticks.length - 1]
+  if (above || lowest < ticks[0])
+    return (
+      <div className="flex h-9 items-center text-muted-foreground">
+        {above ? (
+          <IconChevronsRight className="ml-auto size-4" />
+        ) : (
+          <IconChevronsLeft className="size-4" />
+        )}
+      </div>
+    )
+  return (
+    <div className="relative h-9">
+      {ticks.map((tick) => (
+        <span
+          key={tick}
+          className="absolute inset-y-0 w-px bg-border"
+          style={{ left: x(tick) }}
+        />
+      ))}
+      {day != null && evening != null && (
+        <span
+          className="absolute top-1/2 h-0.5 -translate-y-1/2 bg-muted-foreground/50"
+          style={{
+            left: x(Math.min(day, evening)),
+            right: `calc(100% - ${x(Math.max(day, evening))})`,
+          }}
+        />
       )}
-    </section>
+      {day != null && (
+        <span
+          className="absolute top-1/2 size-3 -translate-1/2 rounded-full bg-foreground"
+          style={{ left: x(day) }}
+        />
+      )}
+      {evening != null && (
+        <span
+          className={cn(
+            'absolute top-1/2 -translate-1/2 rounded-full bg-chart-line',
+            // Unchanged since the morning: both colours stay visible.
+            same ? 'size-1.5' : 'size-3',
+          )}
+          style={{ left: x(evening) }}
+        />
+      )}
+    </div>
   )
 }
 
 /** Stations whose prices sat unchanged for STALE_DAYS or more. */
 export function StaleList({ fuel, region }: { fuel: Fuel; region?: string }) {
   const { data } = useSuspenseQuery(staleListQueryOptions(region))
-  const setSearch = useSetHistorySearch()
-  const locale = getLocale()
+  if (data.total === 0) return null
 
   return (
-    <section className="flex flex-col gap-3">
-      <SectionHeading caption={m.stale_list_caption({ days: STALE_DAYS })}>
-        {m.stale_title()}
-        {data.total > 0 && (
-          <span className="ml-2 font-normal text-muted-foreground tabular-nums">
-            {data.total}
+    <Collapsible className="border-t pt-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm">
+          <strong className="font-semibold">
+            {m.history_stale_count({ count: stationsCount(data.total) })}
+          </strong>
+          <span className="block text-muted-foreground">
+            {m.stale_list_caption({ days: STALE_DAYS })}
           </span>
-        )}
-      </SectionHeading>
-      {data.stations.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{m.stale_none()}</p>
-      ) : (
-        <ul className="flex flex-col divide-y border-y">
-          {data.stations.map((s) => {
-            const price = s.prices[fuel]
-            return (
-              <li key={s.id}>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSearch({ station: s.id }, { push: true })
-                    window.scrollTo({ top: 0, behavior: 'smooth' })
-                  }}
-                  className="flex w-full items-center gap-3 py-2.5 text-left transition-colors outline-none hover:bg-muted/60 focus-visible:bg-muted"
-                >
-                  <div className="min-w-0 flex-1">
-                    <div className="truncate text-sm font-medium">
-                      {title(s)}
-                    </div>
-                    <div className="truncate text-xs text-muted-foreground">
-                      {s.city || s.address}
-                      {!region && ` · ${s.region}`}
-                    </div>
-                  </div>
-                  <div className="flex shrink-0 flex-col items-end gap-0.5">
-                    <span className="text-base font-semibold text-muted-foreground tabular-nums">
-                      {price == null ? '—' : formatPrice(price, locale)}
-                    </span>
-                    <StaleTag days={unchangedDays(s.changedAt, s.seenAt)} />
-                  </div>
-                </button>
-              </li>
-            )
-          })}
-        </ul>
-      )}
-      {data.total > data.stations.length && (
-        <p className="text-xs text-muted-foreground">
-          {m.stale_more({ count: data.total - data.stations.length })}
         </p>
-      )}
-    </section>
-  )
-}
-
-function StationSearch() {
-  const setSearch = useSetHistorySearch()
-  const [open, setOpen] = useState(false)
-  const [query, setQuery] = useState('')
-  const [debounced] = useDebouncedValue(query, { wait: 250 })
-  const searching = debounced.trim().length >= 2
-  const { data, isFetching } = useQuery(stationSearchQueryOptions(debounced))
-  const results = searching ? (data ?? []) : []
-
-  return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <Button
-          variant="outline"
-          className="h-10 w-full justify-start font-normal text-muted-foreground sm:w-96"
-        >
-          <IconSearch data-icon="inline-start" />
-          {m.history_station_search()}
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent
-        align="start"
-        className="w-[var(--radix-popover-trigger-width)] p-0"
-      >
-        <Command shouldFilter={false}>
-          <CommandInput
-            value={query}
-            onValueChange={setQuery}
-            placeholder={m.history_station_search()}
-          />
-          <CommandList>
-            {searching && !isFetching && (
-              <CommandEmpty>{m.no_results()}</CommandEmpty>
-            )}
-            {results.map((s) => (
-              <CommandItem
-                key={s.id}
-                value={s.id}
-                onSelect={() => {
-                  setSearch({ station: s.id }, { push: true })
-                  setOpen(false)
-                }}
-                className="flex flex-col items-start gap-0"
-              >
-                <span className="font-medium">{title(s)}</span>
-                <span className="text-xs text-muted-foreground">
-                  {s.address}
-                </span>
-              </CommandItem>
-            ))}
-          </CommandList>
-        </Command>
-      </PopoverContent>
-    </Popover>
-  )
-}
-
-/** Search box, and the chosen station's prices over time. */
-export function StationSection({
-  id,
-  fuel,
-  range,
-}: {
-  id?: string
-  fuel: Fuel
-  range: Range
-}) {
-  return (
-    <section className="flex flex-col gap-4">
-      <div className="flex flex-col gap-3">
-        <SectionHeading caption={id ? undefined : m.history_station_prompt()}>
-          {m.history_station()}
-        </SectionHeading>
-        <StationSearch />
+        <CollapsibleTrigger asChild>
+          <Button variant="outline" size="sm">
+            {m.history_stale_show()}
+          </Button>
+        </CollapsibleTrigger>
       </div>
-      {id && <StationHistoryView id={id} fuel={fuel} range={range} />}
-    </section>
+      <CollapsibleContent className="mt-4">
+        <ul className="flex flex-col divide-y border-y">
+          {data.stations.map((s) => (
+            <StaleRow key={s.id} station={s} fuel={fuel} showRegion={!region} />
+          ))}
+        </ul>
+        {data.total > data.stations.length && (
+          <p className="mt-3 text-xs text-muted-foreground">
+            {m.stale_more({ count: data.total - data.stations.length })}
+          </p>
+        )}
+      </CollapsibleContent>
+    </Collapsible>
   )
 }
 
-function stationGapLabel(
-  price: number,
-  median: number,
-  region: string,
-  locale: string,
-) {
-  const gap = medianGap(price, median)
-  const amount = formatCents(gap, locale)
-  if (gap === 0) return m.history_equal_region({ region })
-  return gap < 0
-    ? m.history_below_region({ amount, region })
-    : m.history_above_region({ amount, region })
-}
-
-function StationHeading({
+function StaleRow({
   station,
   fuel,
-  currentMedian,
-  first,
-  gone,
+  showRegion,
 }: {
   station: StationRecord
   fuel: Fuel
-  currentMedian?: { at: number; median: number }
-  first: number
-  gone: boolean
+  showRegion: boolean
 }) {
+  const pickPlace = usePickPlace()
   const price = station.prices[fuel]
-  const now = useNow()
-  const locale = getLocale()
   return (
-    <header className="flex flex-wrap items-start justify-between gap-x-8 gap-y-3">
-      <div className="min-w-0">
-        <h3 className="text-3xl font-semibold tracking-tight break-words">
-          {title(station)}
-        </h3>
-        <p className="mt-1 text-sm text-muted-foreground">{station.address}</p>
-        <div className="mt-2">
-          {' '}
-          {gone ? (
-            <p className="text-sm text-muted-foreground">
-              {m.history_station_gone()}
-            </p>
-          ) : isStale(station.changedAt, station.seenAt) ? (
-            <StaleNotice
-              changedAt={station.changedAt}
-              seenAt={station.seenAt}
-              trackedSince={first}
-            />
-          ) : (
-            <p className="text-sm text-muted-foreground">
-              {(station.changedAt <= first
-                ? m.prices_unchanged_since_start
-                : m.prices_changed)({
-                time: formatRelative(
-                  new Date(station.changedAt * 1000),
-                  locale,
-                  now,
-                ),
-              })}
-            </p>
-          )}
-        </div>
-      </div>
-      <div className="flex flex-col items-start gap-1.5 sm:items-end">
-        <p className="text-xs font-medium text-muted-foreground">
-          {fuelLabel(fuel)}
-        </p>
-        {price != null ? (
-          <PumpPrice price={price} unit className="text-5xl" />
-        ) : (
-          '—'
-        )}
-        {price != null && currentMedian?.at === station.seenAt && (
-          <span
-            className={cn(
-              'text-xs font-medium tabular-nums',
-              price < currentMedian.median && 'text-price-saving',
-            )}
-          >
-            {stationGapLabel(
-              price,
-              currentMedian.median,
-              station.region,
-              locale,
-            )}
+    <li>
+      <button
+        type="button"
+        onClick={() => void pickPlace({ station: station.id })}
+        className="flex w-full items-center gap-3 py-2.5 text-left transition-colors outline-none hover:bg-muted/60 focus-visible:bg-muted"
+      >
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-sm font-medium">
+            {station.brand ?? station.name}
           </span>
-        )}
-      </div>
-    </header>
-  )
-}
-
-function StationHistoryView({
-  id,
-  fuel,
-  range,
-}: {
-  id: string
-  fuel: Fuel
-  range: Range
-}) {
-  const { data } = useSuspenseQuery(
-    stationHistoryQueryOptions({ id, fuel, range }),
-  )
-  const locale = getLocale()
-  if (!data) {
-    return (
-      <p className="border p-4 text-sm text-muted-foreground">
-        {m.history_station_unknown()}
-      </p>
-    )
-  }
-
-  const { station, before, medians, first, last } = data
-  // Its prices going into the range, then each change within it.
-  const changes = before ? [before, ...data.changes] : data.changes
-
-  // The station's price at each snapshot, beside its regional median.
-  let c = -1
-  const points = medians.map(({ at, median }) => {
-    while (c + 1 < changes.length && changes[c + 1].at <= at) c++
-    const value = c < 0 || at > station.seenAt ? null : changes[c].prices[fuel]
-    return { at, price: value, median }
-  })
-  const sold = changes.some((ch) => ch.prices[fuel] != null)
-
-  // Only the moves of the chosen fuel within the range, newest first.
-  const moves = changes
-    .map((ch, i) => ({
-      at: ch.at,
-      price: ch.prices[fuel],
-      previous: i > 0 ? changes[i - 1].prices[fuel] : undefined,
-    }))
-    .slice(before ? 1 : 0)
-    .filter((mv) => mv.previous === undefined || mv.price !== mv.previous)
-    .reverse()
-
-  return (
-    <article className="flex min-w-0 flex-col gap-5 border-t pt-5">
-      <StationHeading
-        station={station}
-        fuel={fuel}
-        currentMedian={medians.at(-1)}
-        first={first}
-        gone={station.seenAt < last}
-      />
-      {!sold ? (
-        <p className="text-sm text-muted-foreground">
-          {m.history_not_sold({ fuel: fuelLabel(fuel).toLowerCase() })}
-        </p>
-      ) : points.length > 0 ? (
-        <StationChart data={points} region={station.region} />
-      ) : (
-        <p className="text-sm text-muted-foreground">{m.history_short()}</p>
-      )}
-
-      {sold && moves.length > 0 && (
-        <div className="flex flex-col gap-2">
-          <h4 className="text-sm font-medium">{m.history_changes()}</h4>
-          <div className="max-h-72 overflow-y-auto">
-            <Table>
-              <TableBody>
-                {moves.map((mv) => (
-                  <TableRow key={mv.at}>
-                    <TableCell className="text-muted-foreground">
-                      {formatDayTime(mv.at, locale)}
-                    </TableCell>
-                    <TableCell className="text-right font-medium tabular-nums">
-                      {mv.price == null ? '—' : formatPrice(mv.price, locale)}
-                    </TableCell>
-                    <TableCell className="w-28 text-right">
-                      {mv.previous == null || mv.price == null ? (
-                        <span className="text-xs text-muted-foreground">
-                          {mv.previous === undefined
-                            ? m.history_first_seen()
-                            : '—'}
-                        </span>
-                      ) : (
-                        <Delta cents={mv.price - mv.previous} />
-                      )}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
-        </div>
-      )}
-
-      <Button variant="outline" size="sm" className="self-start" asChild>
-        <Link to="/" search={{ station: id, fuel }}>
-          <IconMapPin data-icon="inline-start" />
-          {m.history_open_station()}
-        </Link>
-      </Button>
-    </article>
+          <span className="block truncate text-xs text-muted-foreground">
+            {station.city || station.address}
+            {showRegion && ` · ${station.region}`}
+          </span>
+        </span>
+        <span className="flex shrink-0 flex-col items-end gap-0.5">
+          <span className="text-base font-semibold text-muted-foreground tabular-nums">
+            {price == null ? '—' : formatPrice(price, getLocale())}
+          </span>
+          <StaleTag days={unchangedDays(station.changedAt, station.seenAt)} />
+        </span>
+      </button>
+    </li>
   )
 }

@@ -1,15 +1,11 @@
 import { lazy } from 'react'
 
-export const PriceChart = lazy(() =>
-  import('./charts').then((charts) => ({ default: charts.PriceChart })),
+export const TrendChart = lazy(() =>
+  import('./charts').then((charts) => ({ default: charts.TrendChart })),
 )
-export const RegionChart = lazy(() =>
-  import('./charts').then((charts) => ({ default: charts.RegionChart })),
+export const GapChart = lazy(() =>
+  import('./charts').then((charts) => ({ default: charts.GapChart })),
 )
-export const DistributionChart = lazy(() =>
-  import('./charts').then((charts) => ({ default: charts.DistributionChart })),
-)
-
-export const StationChart = lazy(() =>
-  import('./charts').then((charts) => ({ default: charts.StationChart })),
+export const SpreadChart = lazy(() =>
+  import('./charts').then((charts) => ({ default: charts.SpreadChart })),
 )

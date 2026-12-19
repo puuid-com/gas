@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.8.0] - 2026-12-19
+
+### Added
+
+- See when to fill up: how each day's 10 a.m. and 10 p.m. prices compare with the week's average, with the cheapest and most expensive times picked out.
+- See whether today's price is low, usual or high for the period, what waiting until 10 p.m. usually saves, and what that comes to on 50 L.
+
+### Changed
+
+- Price history draws the 10 a.m. and 10 p.m. prices as two lines, so the trend no longer hides behind the daily rise and fall. Open the numbers under the chart for a day-by-day table.
+- Pick a region, city or station from one search. The whole page is then about that place, including how it compares with the Quebec median, or a station with its region's.
+- Compare regions in one table, with their morning and evening prices on the same scale. Changes compare readings from the same time of day.
+- City price history goes back to November 17, like regions and stations.
+
 ## [1.7.0] - 2026-12-19
 
 ### Changed

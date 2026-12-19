@@ -101,6 +101,18 @@ export function formatDayTime(seconds: number, locale: string) {
   }).format(new Date(seconds * 1000))
 }
 
+/** 0 → "Monday" / "lundi", 6 → "Sunday"; short for column headings. */
+export function formatWeekday(
+  weekday: number,
+  locale: string,
+  width: 'short' | 'long' = 'long',
+) {
+  // 5 January 1970 was a Monday.
+  return dateFormat(locale, `weekday-${width}`, { weekday: width }).format(
+    Date.UTC(1970, 0, 5 + weekday, 17),
+  )
+}
+
 /** Signed cents with unit, e.g. "+2,3 ¢" / "−1.0¢". */
 export function formatSignedCents(cents: number, locale: string) {
   if (Math.abs(cents) < 0.05) return formatCents(0, locale)

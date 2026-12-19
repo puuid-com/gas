@@ -28,6 +28,9 @@ export function isSnapshotHour(ms: number) {
   return SNAPSHOT_HOURS.includes(Number(quebecHour.format(ms)))
 }
 
+/** The weekly pattern's window: eight weeks, plus half a week on either side. */
+export const PATTERN_DAYS = 63
+
 /** Region key for province-wide stats. */
 export const QUEBEC = ''
 
@@ -48,6 +51,11 @@ export function rangeStart(range: Range, now: number) {
   return days == null ? 0 : now - days * DAY
 }
 
+/** Pages also need the weekly pattern's window, however short the range. */
+export function historyStart(range: Range, last: number) {
+  return Math.min(rangeStart(range, last), last - PATTERN_DAYS * DAY)
+}
+
 /** Whole days a station's prices stayed the same, as of the latest snapshot. */
 export function unchangedDays(changedAt: number, seenAt: number) {
   return Math.floor((seenAt - changedAt) / DAY)
@@ -55,6 +63,14 @@ export function unchangedDays(changedAt: number, seenAt: number) {
 
 export function isStale(changedAt: number, seenAt: number) {
   return seenAt - changedAt >= STALE_DAYS * DAY
+}
+
+/** A place's price at one snapshot, beside the price it is compared with. */
+export interface PricePoint {
+  at: number
+  price: number
+  /** Quebec's median for a region or city, the region's for a station. */
+  reference: number | null
 }
 
 export type Prices = Record<Fuel, number | null>
@@ -126,24 +142,17 @@ export function computeRegionStats(
 
 /** Shapes returned by the history server functions. */
 
-interface HistoryPoint {
-  at: number
-  median: number
-  min: number
-  max: number
-  count: number
-  stale: number
-  /** Province median at the same snapshot, when a region is selected. */
-  quebec: number | null
-}
-
-interface RegionSummary {
+export interface RegionSummary {
+  /** QUEBEC ('') for the whole province. */
   region: string
   count: number
+  /** Median at the latest snapshot. */
   median: number
-  /** Median at the first snapshot in the range. */
-  startMedian: number | null
-  stale: number
+  /** Medians at the latest 10 AM and 10 PM snapshots. */
+  day: number | null
+  evening: number | null
+  /** Median at the range's first snapshot taken at the latest one's hour. */
+  start: number | null
 }
 
 export interface PriceHistory {
@@ -151,8 +160,15 @@ export interface PriceHistory {
   first: number | null
   last: number | null
   snapshots: number
-  points: Array<HistoryPoint>
+  /** Medians since `historyStart`, beside Quebec's for a region. */
+  points: Array<PricePoint>
+  /** Every region and Quebec, cheapest first. */
   regions: Array<RegionSummary>
+}
+
+export interface CityHistory {
+  name: string
+  points: Array<PricePoint>
 }
 
 export interface StationRecord {
@@ -167,11 +183,6 @@ export interface StationRecord {
   seenAt: number
 }
 
-interface PriceChange {
-  at: number
-  prices: Prices
-}
-
 export interface StationSummary {
   station: StationRecord
   /** First and latest snapshot times. */
@@ -181,12 +192,8 @@ export interface StationSummary {
 
 /** A station over one range, for one fuel. */
 export interface StationHistory extends StationSummary {
-  /** Its prices going into the range; null if first seen within it. */
-  before: PriceChange | null
-  /** Every distinct set of prices within the range, oldest first. */
-  changes: Array<PriceChange>
-  /** Its regional median for the fuel at each snapshot in the range. */
-  medians: Array<{ at: number; median: number }>
+  /** Its price at each snapshot since `historyStart`, beside its region's. */
+  points: Array<PricePoint>
 }
 
 export interface StaleStations {

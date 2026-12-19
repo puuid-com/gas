@@ -43,9 +43,12 @@ refreshed every few minutes).
   destination, so they go to the station.
 - **Price history** — a Worker cron saves every station's prices twice a day
   (10 AM, the daytime price, and 10 PM, after the evening price cuts) to D1. The history page (`/history`, also
-  in the menu and on each station) charts the median for Quebec or a region,
-  compares regions over 7 days to a year, and shows any station's prices
-  against its regional median with every change.
+  in the menu and on each station) is about one place at a time: Quebec, a
+  region, a city or a station. It draws the morning and evening prices as two
+  lines, says whether the latest is low or high for the period, finds the
+  cheapest times of the week (each reading against the seven days around it,
+  `src/lib/price-patterns.ts`), and compares the place with the median around
+  it. A table puts every region on one scale.
 - **Probably not updated** — a station whose prices haven't changed in 7 days
   (`STALE_DAYS` in `src/lib/history.ts`) is flagged in the list, on its card
   and on the history page, and its low price is no longer highlighted. The feed

@@ -17,6 +17,59 @@ import { m } from '#/paraglide/messages'
 // and reuse the `m.*` labels the real UI shows. Tooling, docs and refactor
 // releases get none. `previews.test.ts` checks every key is a real release.
 export const previews: Record<string, ComponentType> = {
+  '1.8.0': () => (
+    <Figure>
+      <BeforeAfter
+        className="p-3"
+        before={
+          <>
+            <strong>{m.history_region_median({ region: 'Laval' })}</strong>
+            <svg viewBox="0 0 200 64" className="mt-2 w-full" aria-hidden>
+              <path
+                d="M2 14 L16 50 L30 14 L44 47 L58 14 L72 50 L86 8 L100 47 L114 8 L128 50 L142 14 L156 56 L170 20 L184 60 L198 24"
+                fill="none"
+                strokeWidth="2"
+                className="stroke-chart-line"
+              />
+            </svg>
+          </>
+        }
+        after={
+          <>
+            <div className="flex gap-4">
+              <strong>Laval</strong>
+              <span className="ml-auto flex items-center gap-1.5">
+                <span className="h-0.5 w-3 bg-foreground" />
+                {m.history_reading_day()}
+              </span>
+              <span className="flex items-center gap-1.5">
+                <span className="h-0.5 w-3 bg-chart-line" />
+                {m.history_reading_evening()}
+              </span>
+            </div>
+            <svg viewBox="0 0 200 64" className="mt-2 w-full" aria-hidden>
+              <path
+                d="M2 14 L30 14 L58 14 L86 8 L114 8 L142 14 L170 20 L198 24 L198 60 L170 60 L142 56 L114 50 L86 47 L58 50 L30 47 L2 50 Z"
+                className="fill-chart-line/10"
+              />
+              <path
+                d="M2 14 L30 14 L58 14 L86 8 L114 8 L142 14 L170 20 L198 24"
+                fill="none"
+                strokeWidth="2"
+                className="stroke-foreground"
+              />
+              <path
+                d="M2 50 L30 47 L58 50 L86 47 L114 50 L142 56 L170 60 L198 60"
+                fill="none"
+                strokeWidth="2"
+                className="stroke-chart-line"
+              />
+            </svg>
+          </>
+        }
+      />
+    </Figure>
+  ),
   '1.7.0': () => (
     <Figure>
       <BeforeAfter

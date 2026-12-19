@@ -1,676 +1,322 @@
-import { useId, useState } from 'react'
-import { ToggleGroup, ToggleGroupItem } from '#/components/ui/toggle-group'
-import { medianGap } from '#/lib/pricing'
-import { Switch } from '#/components/ui/switch'
 import {
   Area,
-  ComposedChart,
   Bar,
   BarChart,
   CartesianGrid,
   Cell,
+  ComposedChart,
   Line,
   ReferenceDot,
   ReferenceLine,
   XAxis,
   YAxis,
 } from 'recharts'
+import { ChartContainer, ChartTooltip } from '#/components/ui/chart'
 import {
-  ChartContainer,
-  ChartTooltip,
-  ChartTooltipContent,
-} from '#/components/ui/chart'
-import {
+  formatCents,
   formatDay,
-  formatDayTime,
   formatPrice,
   formatSignedCents,
 } from '#/lib/format'
+import { medianGap } from '#/lib/pricing'
+import { priceTicks } from '#/lib/price-patterns'
+import { stationsCount } from '#/lib/i18n'
 import { m } from '#/paraglide/messages'
 import { getLocale } from '#/paraglide/runtime'
-import type { ChartConfig } from '#/components/ui/chart'
+import type { DayPrices, Spread } from '#/lib/price-patterns'
 
-export interface SeriesSpec {
-  key: string
-  label: string
-  /** The subject draws solid in the accent; comparisons are dashed and grey. */
-  role: 'subject' | 'reference'
-  /** Steps between changes instead of joining them with a slope. */
-  step?: boolean
+/** Both charts over time share their frame, so their dates line up. */
+const PLOT = { margin: { top: 20, right: 20, bottom: 0, left: 0 } }
+const Y_WIDTH = 36
+const HALO =
+  'fill-foreground font-semibold [paint-order:stroke] stroke-background [stroke-width:4px]'
+
+function dateAxis(locale: string) {
+  return {
+    dataKey: 'at',
+    type: 'number' as const,
+    domain: ['dataMin', 'dataMax'] as const,
+    tickFormatter: (at: number) => formatDay(at, locale),
+    tickLine: false,
+    axisLine: false,
+    tickMargin: 8,
+    minTickGap: 48,
+  }
 }
 
-type PricePoint = { at: number } & Record<string, number | null>
-interface PricePlotProps {
-  data: Array<PricePoint>
-  series: Array<SeriesSpec>
-  subject: SeriesSpec
-  latest: { at: number; price: number }
-  showRange: boolean
+/** Every day when they fit, else evenly spaced days, the latest always shown. */
+function dayTicks(days: ReadonlyArray<DayPrices>) {
+  const step = Math.max(1, Math.ceil((days.length - 1) / 6))
+  return days
+    .filter((_, i) => (days.length - 1 - i) % step === 0)
+    .map((d) => d.at)
 }
-/**
- * Prices over time on one ¢/L scale: the subject (a region's median, a
- * station's price) against a reference median.
- */
-export function PriceChart({
-  data,
-  series,
+
+function Readout({
+  title,
+  rows,
 }: {
-  data: Array<PricePoint>
-  series: Array<SeriesSpec>
+  title: string
+  rows: Array<{ key: string; label: string; value: string; mark?: string }>
 }) {
-  const [showRange, setShowRange] = useState(false)
-  const rangeId = useId()
-  const hasRange = data[0]?.min != null && data[0]?.max != null
-  const locale = getLocale()
-  const subject = series.find((s) => s.role === 'subject')!
-
-  const observations = data.flatMap((p) => {
-    const price = p[subject.key]
-    return price == null ? [] : [{ at: p.at, price }]
-  })
-  if (!observations.length)
-    return (
-      <p className="text-sm text-muted-foreground">
-        {m.history_no_observations()}
-      </p>
-    )
-  const low = observations.reduce((a, b) => (a.price <= b.price ? a : b))
-  const high = observations.reduce((a, b) => (a.price >= b.price ? a : b))
-  const latest = observations[observations.length - 1]
-
   return (
-    <div className="min-w-0 overflow-hidden rounded-lg border bg-background">
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-2 px-4 pt-4 text-xs">
-        {series.map((s) => (
-          <div key={s.key} className="flex items-center gap-2">
-            <span
-              aria-hidden
-              className={
-                s.role === 'subject'
-                  ? 'w-5 border-t-[3px] border-chart-line'
-                  : 'w-5 border-t-2 border-dashed border-muted-foreground'
-              }
-            />
-            {s.label}
-          </div>
-        ))}
-        {hasRange && (
-          <div className="flex items-center gap-2">
-            <Switch
-              className="data-[state=checked]:bg-primary data-[state=unchecked]:bg-input [&[data-state=checked]>span]:translate-x-[calc(100%-2px)]"
-              id={rangeId}
-              size="sm"
-              checked={showRange}
-              onCheckedChange={setShowRange}
-            />
-            <label htmlFor={rangeId}>{m.history_station_range()}</label>
-          </div>
-        )}
-        <span className="ml-auto text-muted-foreground">¢/L</span>
-      </div>
-      <PricePlot
-        data={data}
-        series={series}
-        latest={latest}
-        subject={subject}
-        showRange={hasRange && showRange}
-      />
-      <dl className="grid grid-cols-3 divide-x border-t bg-muted/30">
-        {(
-          [
-            [m.history_latest(), latest],
-            [hasRange ? m.history_low_median() : m.history_lowest(), low],
-            [hasRange ? m.history_high_median() : m.history_highest(), high],
-          ] as const
-        ).map(([label, point]) => (
-          <div key={label} className="min-w-0 px-3 py-3 sm:px-5">
-            <dt className="text-xs text-muted-foreground">{label}</dt>
-            <dd className="mt-1 font-semibold tracking-tight tabular-nums sm:text-xl">
-              {formatPrice(point.price, locale)}
-            </dd>
-            <dd className="text-xs text-muted-foreground">
-              {formatDay(point.at, locale)}
-            </dd>
-          </div>
-        ))}
-      </dl>
+    <div className="grid min-w-40 gap-1.5 border bg-background p-3 text-xs shadow-sm">
+      <p className="text-muted-foreground">{title}</p>
+      {rows.map((row) => (
+        <p key={row.key} className="flex items-center gap-2">
+          {row.mark && <span aria-hidden className={`h-0.5 w-3 ${row.mark}`} />}
+          <span className="text-muted-foreground">{row.label}</span>
+          <strong className="ml-auto pl-3 font-semibold tabular-nums">
+            {row.value}
+          </strong>
+        </p>
+      ))}
     </div>
   )
 }
 
-function PricePlot({
-  data,
-  series,
-  subject,
-  latest,
-  showRange,
-}: PricePlotProps) {
+/**
+ * Two lines, one per time of day, because joining morning to evening to
+ * morning draws a zigzag that hides the trend. The band between them is what
+ * waiting until evening saves.
+ */
+export function TrendChart({
+  days,
+  label,
+}: {
+  days: ReadonlyArray<DayPrices>
+  label: string
+}) {
   const locale = getLocale()
-  const config = Object.fromEntries(
-    series.map((s) => [
-      s.key,
-      {
-        label: s.label,
-        color:
-          s.role === 'subject'
-            ? 'var(--chart-line)'
-            : 'var(--muted-foreground)',
-      },
-    ]),
-  ) satisfies ChartConfig
-  const reference = series.find((s) => s.role === 'reference')
-  const short = data[data.length - 1].at - data[0].at < 86400
-  return (
-    <ChartContainer config={config} className="aspect-auto h-56 w-full sm:h-72">
-      <ComposedChart
-        accessibilityLayer
-        data={data.map((p) => ({
-          ...p,
-          spread: [p.min, p.max],
-        }))}
-        margin={{ top: 18, right: 20, bottom: 2, left: 4 }}
-      >
-        <CartesianGrid vertical={false} />
-        <XAxis
-          dataKey="at"
-          type="number"
-          scale="linear"
-          domain={
-            data.length === 1
-              ? [data[0].at - 3600, data[0].at + 3600]
-              : ['dataMin', 'dataMax']
-          }
-          ticks={short ? data.map((p) => p.at) : undefined}
-          tickFormatter={(at: number) =>
-            short ? formatDayTime(at, locale) : formatDay(at, locale)
-          }
-          tickLine={false}
-          axisLine={false}
-          tickMargin={8}
-          minTickGap={40}
-        />
-        <YAxis
-          domain={[
-            (min: number) => Math.floor(min - 1),
-            (max: number) => Math.ceil(max + 1),
-          ]}
-          allowDecimals={false}
-          tickFormatter={(v: number) => String(Math.round(v))}
-          tickLine={false}
-          axisLine={false}
-          width={36}
-        />
-        <ChartTooltip
-          content={<ChartTooltipContent {...priceTooltip(series, locale)} />}
-        />
-        <Area
-          dataKey={showRange ? 'spread' : subject.key}
-          type={subject.step ? 'stepAfter' : 'linear'}
-          baseValue="dataMin"
-          stroke="none"
-          fill="var(--chart-line)"
-          fillOpacity={showRange ? 0.15 : 0.09}
-          tooltipType={showRange ? undefined : 'none'}
-          activeDot={false}
-          isAnimationActive={false}
-        />
-        {reference && (
-          <Line
-            dataKey={reference.key}
-            type="linear"
-            stroke="var(--muted-foreground)"
-            strokeWidth={1.5}
-            strokeDasharray="5 4"
-            dot={
-              data.length === 1
-                ? { r: 3, fill: 'var(--muted-foreground)' }
-                : false
-            }
-            isAnimationActive={false}
-          />
-        )}
-        <Line
-          dataKey={subject.key}
-          type={subject.step ? 'stepAfter' : 'linear'}
-          stroke="var(--chart-line)"
-          strokeWidth={2.5}
-          dot={data.length < 30 ? { r: 2, fill: 'var(--chart-line)' } : false}
-          activeDot={{ r: 5 }}
-          isAnimationActive={false}
-        />
-        <ReferenceDot
-          x={latest.at}
-          y={latest.price}
-          r={4}
-          fill="var(--chart-line)"
-          stroke="var(--background)"
-          strokeWidth={2}
-        />
-      </ComposedChart>
-    </ChartContainer>
-  )
-}
-
-function priceTooltip(
-  series: Array<SeriesSpec>,
-  locale: string,
-): React.ComponentProps<typeof ChartTooltipContent> {
-  return {
-    labelFormatter: (_, payload) => {
-      const at = (payload[0]?.payload as { at?: number } | undefined)?.at
-      return at == null ? null : formatDayTime(at, locale)
-    },
-    formatter: (value, name) => (
-      <div className="flex flex-1 items-center justify-between gap-4">
-        <span className="text-muted-foreground">
-          {name === 'spread'
-            ? m.history_station_range()
-            : (series.find((x) => x.key === name)?.label ?? name)}
-        </span>
-        <span className="font-medium text-foreground tabular-nums">
-          {Array.isArray(value)
-            ? value.map((v) => formatPrice(Number(v), locale)).join('–')
-            : formatPrice(Number(value), locale)}{' '}
-          ¢/L
-        </span>
-      </div>
+  const readings = days.flatMap((d) =>
+    [d.day, d.evening].flatMap((price) =>
+      price == null ? [] : [{ at: d.at, price }],
     ),
-  }
-}
-
-type StationPoint = { at: number; price: number | null; median: number }
-
-export function StationChart({
-  data,
-  region,
-}: {
-  data: Array<StationPoint>
-  region: string
-}) {
-  const [view, setView] = useState('price')
-  const locale = getLocale()
-  const gapView = view === 'gap'
-  const readings = data.flatMap(({ at, price, median }) =>
-    price == null
-      ? []
-      : [{ at, price: gapView ? medianGap(price, median) : price }],
   )
-  if (!readings.length)
-    return (
-      <p className="text-sm text-muted-foreground">
-        {m.history_no_observations()}
-      </p>
-    )
-  const low = readings.reduce((a, b) => (a.price <= b.price ? a : b))
-  const high = readings.reduce((a, b) => (a.price >= b.price ? a : b))
-  const below = data.filter(
-    (p) => p.price != null && medianGap(p.price, p.median) < 0,
-  ).length
-  return (
-    <figure className="grid min-w-0 gap-3 border-y py-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h4 className="font-semibold">
-            {view === 'price'
-              ? m.history_pump_price()
-              : m.history_gap_title({ region })}
-          </h4>
-          <p className="text-xs text-muted-foreground">
-            {formatDay(data[0].at, locale)} –{' '}
-            {formatDay(data[data.length - 1].at, locale)} · ¢/L
-          </p>
-        </div>
-        <ToggleGroup
-          type="single"
-          spacing={0}
-          variant="outline"
-          value={view}
-          onValueChange={(v) => {
-            if (v) setView(v)
-          }}
-          aria-label={m.price_history()}
-        >
-          <ToggleGroupItem value="price">{m.sort_price()}</ToggleGroupItem>
-          <ToggleGroupItem value="gap">
-            {m.history_median_gap()}
-          </ToggleGroupItem>
-        </ToggleGroup>
-      </div>
-      <StationPlot data={data} gapView={gapView} region={region} />
-      <figcaption className="flex flex-wrap items-baseline gap-x-6 gap-y-2 border-t pt-3 text-xs text-muted-foreground">
-        {(
-          [
-            [m.history_lowest(), low],
-            [m.history_highest(), high],
-          ] as const
-        ).map(([label, point]) => (
-          <span key={label}>
-            {label}{' '}
-            <strong className="mx-1 text-sm text-foreground tabular-nums">
-              {gapView
-                ? formatSignedCents(point.price, locale)
-                : formatPrice(point.price, locale)}
-            </strong>{' '}
-            · {formatDay(point.at, locale)}
-          </span>
-        ))}
-        <span className="font-medium text-foreground sm:ml-auto">
-          {m.history_below_count({ below, total: readings.length, region })}
-        </span>
-      </figcaption>
-    </figure>
-  )
-}
+  const low = readings.reduce((a, b) => (b.price <= a.price ? b : a))
+  const high = readings.reduce((a, b) => (b.price >= a.price ? b : a))
+  // Room under the lowest price for its label.
+  const room = (high.price - low.price) * 0.1
+  const ticks = priceTicks([low.price - room, high.price])
+  const dot = days.length < 4 ? { r: 3 } : false
 
-function StationPlot({
-  data,
-  gapView,
-  region,
-}: {
-  data: Array<StationPoint>
-  gapView: boolean
-  region: string
-}) {
-  const locale = getLocale()
-  const points = data.map((p) => ({
-    ...p,
-    gap: p.price == null ? null : medianGap(p.price, p.median),
-  }))
-  const key = gapView ? 'gap' : 'price'
-  const values = points.flatMap((p) => (p[key] == null ? [] : [p[key]]))
-  const low = Math.min(...values, ...(gapView ? [0] : []))
-  const high = Math.max(...values, ...(gapView ? [0] : []))
-  const step =
-    [1, 2, 5, 10, 20, 50, 100].find((n) => n >= (high - low) / 5) ??
-    Math.ceil((high - low) / 5)
-  const bottom = Math.floor(low / step) * step
-  const top = Math.max(bottom + step, Math.ceil(high / step) * step)
-  const ticks = Array.from(
-    { length: 1 + (top - bottom) / step },
-    (_, i) => bottom + i * step,
-  )
-  const short = data[data.length - 1].at - data[0].at < 86400
   return (
     <ChartContainer
-      config={{
-        price: { label: m.history_pump_price() },
-        gap: { label: m.history_median_gap() },
-      }}
-      className="aspect-auto h-48 w-full sm:h-56 [&_.recharts-cartesian-axis-tick_text]:fill-foreground/75"
+      config={{}}
+      role="figure"
+      aria-label={label}
+      className="aspect-auto h-64 w-full sm:h-80"
     >
       <ComposedChart
-        data={points}
         accessibilityLayer
-        margin={{ top: 12, right: 18, left: 0, bottom: 2 }}
+        data={days.map((d) => ({
+          ...d,
+          between:
+            d.day == null || d.evening == null ? null : [d.evening, d.day],
+        }))}
+        margin={PLOT.margin}
       >
-        <CartesianGrid vertical={false} strokeDasharray="2 4" />
-        <XAxis
-          type="number"
-          dataKey="at"
-          domain={
-            data.length === 1
-              ? [data[0].at - 3600, data[0].at + 3600]
-              : ['dataMin', 'dataMax']
-          }
-          ticks={data.map((p) => p.at)}
-          tickFormatter={(v) =>
-            short ? formatDayTime(v, locale) : formatDay(v, locale)
-          }
-          interval="preserveStartEnd"
-          minTickGap={55}
-          tickLine={false}
-          axisLine={false}
-          tickMargin={8}
-        />
+        <CartesianGrid vertical={false} />
+        <XAxis {...dateAxis(locale)} ticks={dayTicks(days)} />
         <YAxis
-          width={36}
-          domain={[bottom, top]}
+          width={Y_WIDTH}
+          domain={[ticks[0], ticks[ticks.length - 1]]}
           ticks={ticks}
           tickLine={false}
           axisLine={false}
         />
         <ChartTooltip
           content={({ active, payload }) => {
-            const p = payload[0]?.payload as (typeof points)[number] | undefined
-            if (!active || !p || p.price == null || p.gap == null) return null
+            const d = payload[0]?.payload as DayPrices | undefined
+            if (!active || !d) return null
+            const price = (value: number | null) =>
+              value == null ? '—' : formatPrice(value, locale)
             return (
-              <div className="grid gap-1 rounded-md border bg-background p-3 text-xs shadow-sm">
-                <strong>{formatDayTime(p.at, locale)}</strong>
-                <span>
-                  {m.history_this_station()} · {formatPrice(p.price, locale)}{' '}
-                  ¢/L
-                </span>
-                <span>
-                  {m.history_region_median({ region })} ·{' '}
-                  {formatPrice(p.median, locale)} ¢/L
-                </span>
-                <span className="border-t pt-1">
-                  {m.history_median_gap()} · {formatSignedCents(p.gap, locale)}
-                  /L
-                </span>
-              </div>
+              <Readout
+                title={formatDay(d.at, locale)}
+                rows={[
+                  {
+                    key: 'day',
+                    label: m.history_reading_day(),
+                    value: price(d.day),
+                    mark: 'bg-foreground',
+                  },
+                  {
+                    key: 'evening',
+                    label: m.history_reading_evening(),
+                    value: price(d.evening),
+                    mark: 'bg-chart-line',
+                  },
+                  ...(d.day == null || d.evening == null
+                    ? []
+                    : [
+                        {
+                          key: 'gap',
+                          label: m.history_col_difference(),
+                          value: formatSignedCents(
+                            medianGap(d.evening, d.day),
+                            locale,
+                          ),
+                        },
+                      ]),
+                ]}
+              />
             )
           }}
         />
-        {gapView ? (
-          <Bar
-            dataKey="gap"
-            maxBarSize={18}
-            fill="var(--foreground)"
-            isAnimationActive={false}
-          >
-            {points.map((p) => (
-              <Cell
-                key={p.at}
-                fill={
-                  p.gap != null && p.gap < 0
-                    ? 'var(--color-price-saving)'
-                    : 'var(--foreground)'
-                }
-              />
-            ))}
-          </Bar>
-        ) : (
-          <Line
-            dataKey="price"
-            type="stepAfter"
-            stroke="var(--chart-line)"
-            strokeWidth={2.25}
-            dot={data.length < 16 ? { r: 2 } : false}
-            activeDot={{ r: 4 }}
-            isAnimationActive={false}
-          />
-        )}
-        {!gapView && <StationExtrema points={data} low={low} high={high} />}
-        {gapView && <ReferenceLine y={0} stroke="var(--muted-foreground)" />}
+        <Area
+          dataKey="between"
+          stroke="none"
+          fill="var(--chart-line)"
+          fillOpacity={0.1}
+          activeDot={false}
+          isAnimationActive={false}
+        />
+        <Line
+          dataKey="day"
+          stroke="var(--foreground)"
+          strokeWidth={2}
+          dot={dot}
+          activeDot={{ r: 4 }}
+          isAnimationActive={false}
+        />
+        <Line
+          dataKey="evening"
+          stroke="var(--chart-line)"
+          strokeWidth={2}
+          dot={dot}
+          activeDot={{ r: 4 }}
+          isAnimationActive={false}
+        />
+        {high.price > low.price &&
+          [high, low].map((point) => (
+            <ReferenceDot
+              key={point.price}
+              x={point.at}
+              y={point.price}
+              r={4}
+              fill={
+                days.some((d) => d.at === point.at && d.day === point.price)
+                  ? 'var(--foreground)'
+                  : 'var(--chart-line)'
+              }
+              stroke="var(--background)"
+              strokeWidth={2}
+              label={{
+                value: formatPrice(point.price, locale),
+                position: point === high ? 'top' : 'bottom',
+                offset: 8,
+                className: HALO,
+              }}
+            />
+          ))}
       </ComposedChart>
     </ChartContainer>
   )
 }
 
-function StationExtrema({
-  points,
-  low,
-  high,
-}: {
-  points: Array<StationPoint>
-  low: number
-  high: number
-}) {
-  const locale = getLocale()
-  return (
-    <>
-      {Array.from(new Set([low, high])).map((value) => {
-        const index = points.findIndex((p) => p.price === value)
-        if (index < 0) return null
-        const position =
-          index === 0
-            ? 'right'
-            : index === points.length - 1
-              ? 'left'
-              : value === low
-                ? 'top'
-                : 'bottom'
-        return (
-          <ReferenceDot
-            key={value}
-            x={points[index].at}
-            y={value}
-            r={3.5}
-            stroke="var(--background)"
-            fill="var(--chart-line)"
-            label={{
-              value: formatPrice(value, locale),
-              position,
-              offset: 7,
-              className:
-                'fill-foreground font-semibold [paint-order:stroke] stroke-background [stroke-width:3px]',
-            }}
-          />
-        )
-      })}
-    </>
-  )
-}
-/**
- * Each region's median now, cheapest first, as horizontal bars. The selected
- * region is drawn in the accent; a click selects (or clears) a region.
- */
-export function RegionChart({
-  regions,
-  selected,
+/** Each day's difference from the reference price: below zero is cheaper. */
+export function GapChart({
+  days,
   label,
-  onSelect,
 }: {
-  regions: Array<{ region: string; median: number }>
-  selected?: string
+  days: ReadonlyArray<DayPrices>
   label: string
-  onSelect: (region: string) => void
 }) {
   const locale = getLocale()
-  const data = [...regions].sort((a, b) => a.median - b.median)
-  const config = {
-    median: { label, color: 'var(--chart-line)' },
-  } satisfies ChartConfig
-  const values = data.map((d) => d.median)
-  const low = Math.floor(Math.min(...values) - 2)
-  const high = Math.ceil(Math.max(...values) + 1)
-
+  const ticks = priceTicks([0, ...days.flatMap((d) => d.gap ?? [])])
   return (
     <ChartContainer
-      config={config}
-      className="aspect-auto w-full"
-      style={{ height: data.length * 28 + 32 }}
+      config={{}}
+      role="figure"
+      aria-label={label}
+      className="aspect-auto h-52 w-full"
     >
-      <BarChart
-        data={data}
-        layout="vertical"
-        margin={{ top: 0, right: 48, bottom: 0, left: 0 }}
-        barCategoryGap={4}
-      >
-        <CartesianGrid horizontal={false} />
+      <BarChart accessibilityLayer data={[...days]} margin={PLOT.margin}>
+        <CartesianGrid vertical={false} />
         <XAxis
-          type="number"
-          domain={[low, high]}
-          allowDataOverflow
-          tickFormatter={(v: number) => String(Math.round(v))}
-          tickLine={false}
-          axisLine={false}
-          tickMargin={8}
+          {...dateAxis(locale)}
+          type="category"
+          domain={undefined}
+          ticks={dayTicks(days)}
+          interval={0}
         />
         <YAxis
-          type="category"
-          dataKey="region"
-          width={140}
-          interval={0}
-          tickFormatter={(r: string) =>
-            r.length > 20 ? `${r.slice(0, 19)}…` : r
+          width={Y_WIDTH}
+          domain={[ticks[0], ticks[ticks.length - 1]]}
+          ticks={ticks}
+          tickFormatter={(v: number) =>
+            v > 0 ? `+${v}` : String(v).replace('-', '−')
           }
           tickLine={false}
           axisLine={false}
-          tick={{ fontSize: 12 }}
         />
         <ChartTooltip
           cursor={{ fill: 'var(--muted)', opacity: 0.6 }}
-          content={
-            <ChartTooltipContent
-              hideIndicator
-              formatter={(value) => (
-                <span className="font-medium text-foreground tabular-nums">
-                  {Array.isArray(value)
-                    ? value.map((v) => formatPrice(Number(v), locale)).join('–')
-                    : formatPrice(Number(value), locale)}{' '}
-                  ¢/L
-                </span>
-              )}
-            />
-          }
+          content={({ active, payload }) => {
+            const d = payload[0]?.payload as DayPrices | undefined
+            if (!active || d?.gap == null) return null
+            return (
+              <Readout
+                title={formatDay(d.at, locale)}
+                rows={[
+                  {
+                    key: 'gap',
+                    label: m.history_col_difference(),
+                    value: formatSignedCents(d.gap, locale),
+                  },
+                ]}
+              />
+            )
+          }}
         />
-        <Bar
-          dataKey="median"
-          radius={0}
-          isAnimationActive={false}
-          className="cursor-pointer"
-          onClick={(entry) => {
-            const region = (entry as { payload?: { region?: string } }).payload
-              ?.region
-            if (region) onSelect(region)
-          }}
-          label={{
-            position: 'right',
-            className: 'fill-muted-foreground text-xs tabular-nums',
-            formatter: (v: unknown) => formatPrice(Number(v), locale),
-          }}
-        >
-          {data.map((d) => (
+        <Bar dataKey="gap" maxBarSize={16} isAnimationActive={false}>
+          {days.map((d) => (
             <Cell
-              key={d.region}
+              key={d.at}
               fill={
-                !selected || d.region === selected
-                  ? 'var(--color-median)'
+                (d.gap ?? 0) < 0
+                  ? 'var(--color-price-saving)'
                   : 'var(--muted-foreground)'
               }
-              fillOpacity={!selected || d.region === selected ? 1 : 0.35}
             />
           ))}
         </Bar>
+        <ReferenceLine y={0} stroke="var(--foreground)" />
       </BarChart>
     </ChartContainer>
   )
 }
 
-/**
- * How many stations post each price right now, in 1 ¢ bins, with the median
- * marked.
- */
-export function DistributionChart({
-  prices,
+/** Stations at each price now, the cheapest picked out, the median dashed. */
+export function SpreadChart({
+  spread,
+  price,
   label,
 }: {
-  /** Current prices in ¢/L, sorted ascending. */
-  prices: ReadonlyArray<number>
+  spread: Spread
+  /** The station being shown, marked among the others. */
+  price?: number
   label: string
 }) {
   const locale = getLocale()
-  const low = Math.floor(prices[0])
-  const high = Math.floor(prices[prices.length - 1])
-  const bins = Array.from({ length: high - low + 1 }, (_, i) => ({
-    price: low + i,
-    count: 0,
-  }))
-  for (const p of prices) bins[Math.floor(p) - low].count++
-  const mid = prices.length >> 1
-  const median =
-    prices.length % 2 ? prices[mid] : (prices[mid - 1] + prices[mid]) / 2
-  const config = {
-    count: { label, color: 'var(--chart-line)' },
-  } satisfies ChartConfig
-
+  const fill = (bin: number) => {
+    if (price != null && bin === Math.floor(price)) return 'var(--chart-line)'
+    return bin <= Math.floor(spread.cheap)
+      ? 'var(--color-price-saving)'
+      : 'var(--muted-foreground)'
+  }
   return (
-    <ChartContainer config={config} className="aspect-auto h-48 w-full sm:h-56">
+    <ChartContainer
+      config={{}}
+      role="figure"
+      aria-label={label}
+      className="aspect-auto h-52 w-full"
+    >
       <BarChart
-        data={bins}
-        margin={{ top: 20, right: 8, bottom: 0, left: 0 }}
+        accessibilityLayer
+        data={spread.bins}
+        margin={PLOT.margin}
         barCategoryGap={1}
       >
         <CartesianGrid vertical={false} />
@@ -682,47 +328,37 @@ export function DistributionChart({
           minTickGap={24}
         />
         <YAxis
+          width={Y_WIDTH}
           allowDecimals={false}
           tickLine={false}
           axisLine={false}
-          width={36}
         />
         <ChartTooltip
           cursor={{ fill: 'var(--muted)', opacity: 0.6 }}
-          content={
-            <ChartTooltipContent
-              hideIndicator
-              labelFormatter={(_, payload) => {
-                const price = (
-                  payload[0]?.payload as { price?: number } | undefined
-                )?.price
-                return price == null
-                  ? null
-                  : `${formatPrice(price, locale)}–${formatPrice(price + 0.9, locale)} ¢/L`
-              }}
-              formatter={(value) => (
-                <span className="font-medium text-foreground tabular-nums">
-                  {value} {label}
-                </span>
-              )}
-            />
-          }
-        />
-        <Bar
-          dataKey="count"
-          fill="var(--color-count)"
-          radius={0}
-          isAnimationActive={false}
-        />
-        <ReferenceLine
-          x={Math.floor(median)}
-          stroke="var(--foreground)"
-          strokeDasharray="4 4"
-          label={{
-            value: formatPrice(median, locale),
-            position: 'top',
-            className: 'fill-foreground text-xs font-medium tabular-nums',
+          content={({ active, payload }) => {
+            const bin = payload[0]?.payload as
+              Spread['bins'][number] | undefined
+            if (!active || !bin) return null
+            return (
+              <Readout
+                title={`${formatPrice(bin.price, locale)}–${formatCents(bin.price + 0.9, locale)}`}
+                rows={[
+                  { key: 'n', label: '', value: stationsCount(bin.count) },
+                ]}
+              />
+            )
           }}
+        />
+        <Bar dataKey="count" maxBarSize={24} isAnimationActive={false}>
+          {spread.bins.map((bin) => (
+            <Cell key={bin.price} fill={fill(bin.price)} />
+          ))}
+        </Bar>
+        <ReferenceLine
+          x={Math.floor(spread.median)}
+          stroke="var(--foreground)"
+          strokeDasharray="6 4"
+          strokeWidth={1.5}
         />
       </BarChart>
     </ChartContainer>

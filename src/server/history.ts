@@ -3,12 +3,15 @@ import {
   STALE_DAYS,
   DAY,
   computeRegionStats,
+  historyStart,
   rangeStart,
   samePrices,
   searchKey,
 } from '#/lib/history'
 import type {
+  CityHistory,
   PriceHistory,
+  PricePoint,
   Prices,
   Range,
   StaleStations,
@@ -16,6 +19,7 @@ import type {
   StationRecord,
   StationSummary,
 } from '#/lib/history'
+import { stationPoints, summarizeRegions } from '#/lib/price-patterns'
 import { groupCities } from '#/lib/cities'
 import { median } from '#/lib/pricing'
 import { FUELS } from '#/lib/stations'
@@ -203,24 +207,7 @@ async function snapshotRange(db: D1Database) {
   }
 }
 
-interface SeriesRow {
-  at: number
-  count: number
-  min: number
-  median: number
-  max: number
-  stale: number
-}
-
-interface RankingRow {
-  region: string
-  count: number
-  median: number
-  stale: number
-  start_median: number | null
-}
-
-/** Median and spread over time for a region (or Quebec), plus every region now. */
+/** Median over time for a region (or Quebec), plus every region now. */
 export async function getPriceHistory(
   db: D1Database,
   { fuel, region, range }: { fuel: Fuel; region?: string; range: Range },
@@ -229,91 +216,68 @@ export async function getPriceHistory(
   if (span.last == null) {
     return { first: null, last: null, snapshots: 0, points: [], regions: [] }
   }
-  const since = rangeStart(range, span.last)
-  const target = region ?? QUEBEC
 
-  // One region per statement: naming it keeps SQLite on the (fuel, region,
-  // at) key, reading only that region's rows in the range.
-  const series = (key: string) =>
+  const [points, regions] = await db.batch([
+    // Naming the region keeps SQLite on the (fuel, region, at) key, reading
+    // only that region's rows; Quebec's is one key lookup beside each.
     db
       .prepare(
-        `SELECT at, count, min, median, max, stale FROM region_stats
-         WHERE fuel = ?1 AND region = ?2 AND at >= ?3 ORDER BY at`,
+        `SELECT r.at, r.median AS price, q.median AS reference
+         FROM region_stats r LEFT JOIN region_stats q
+         ON r.region != '' AND q.fuel = r.fuel AND q.region = '' AND q.at = r.at
+         WHERE r.fuel = ?1 AND r.region = ?2 AND r.at >= ?3 ORDER BY r.at`,
       )
-      .bind(fuel, key, since)
-
-  const [ranking, points, ...quebec] = await db.batch([
-    // Every region at the latest snapshot (region_stats_at), each with its
-    // median at the start of the range (one key lookup per region).
+      .bind(fuel, region ?? QUEBEC, historyStart(range, span.last)),
+    // Every region at the range's first and last three snapshots (through
+    // region_stats_at): enough for both times of day, even if one was missed.
     db
       .prepare(
-        `SELECT r.region, r.count, r.median, r.stale,
-           (SELECT o.median FROM region_stats o
-            WHERE o.fuel = r.fuel AND o.region = r.region AND o.at >= ?3
-            ORDER BY o.at LIMIT 1) AS start_median
-         FROM region_stats r
-         WHERE r.fuel = ?1 AND r.at = ?2 AND r.region != ''
-         ORDER BY r.median`,
+        `SELECT region, at, count, median FROM region_stats
+         WHERE fuel = ?1 AND at IN (
+           SELECT at FROM (SELECT at FROM snapshots WHERE at >= ?2 ORDER BY at LIMIT 3)
+           UNION
+           SELECT at FROM (SELECT at FROM snapshots ORDER BY at DESC LIMIT 3)
+         )`,
       )
-      .bind(fuel, span.last, since),
-    series(target),
-    ...(target === QUEBEC ? [] : [series(QUEBEC)]),
+      .bind(fuel, rangeStart(range, span.last)),
   ])
-
-  // Province medians beside a region's, when one is selected.
-  const quebecAt = new Map(
-    ((quebec.at(0)?.results ?? []) as Array<SeriesRow>).map((row) => [
-      row.at,
-      row.median,
-    ]),
-  )
 
   return {
     first: span.first,
     last: span.last,
     snapshots: span.count,
-    points: (points.results as Array<SeriesRow>).map((row) => ({
-      at: row.at,
-      median: row.median,
-      min: row.min,
-      max: row.max,
-      count: row.count,
-      stale: row.stale,
-      quebec: target === QUEBEC ? null : (quebecAt.get(row.at) ?? null),
-    })),
-    regions: (ranking.results as Array<RankingRow>).map((row) => ({
-      region: row.region,
-      count: row.count,
-      median: row.median,
-      startMedian: row.start_median,
-      stale: row.stale,
-    })),
+    points: points.results as Array<PricePoint>,
+    regions: summarizeRegions(
+      regions.results as Parameters<typeof summarizeRegions>[0],
+      span.last,
+    ),
   }
 }
 
+/** A city's median over time beside Quebec's; null if it was never saved. */
 export async function getCityHistory(
   db: D1Database,
   { city, fuel, range }: { city: string; fuel: Fuel; range: Range },
-) {
+): Promise<CityHistory | null> {
   const { last } = await snapshotRange(db)
-  if (last == null) return []
-  const rows = await db
-    .prepare(
-      `SELECT c.at, c.name, c.median, c.min, c.max, q.median AS quebec
-     FROM city_stats c LEFT JOIN region_stats q
-     ON q.region = '' AND q.fuel = c.fuel AND q.at = c.at
-     WHERE c.city = ?1 AND c.fuel = ?2 AND c.at >= ?3 ORDER BY c.at`,
-    )
-    .bind(city, fuel, rangeStart(range, last))
-    .all<{
-      at: number
-      name: string
-      median: number
-      min: number
-      max: number
-      quebec: number | null
-    }>()
-  return rows.results
+  if (last == null) return null
+  const [name, points] = await db.batch([
+    db
+      .prepare('SELECT name FROM city_stats WHERE city = ?1 LIMIT 1')
+      .bind(city),
+    db
+      .prepare(
+        `SELECT c.at, c.median AS price, q.median AS reference
+         FROM city_stats c LEFT JOIN region_stats q
+         ON q.region = '' AND q.fuel = c.fuel AND q.at = c.at
+         WHERE c.city = ?1 AND c.fuel = ?2 AND c.at >= ?3 ORDER BY c.at`,
+      )
+      .bind(city, fuel, historyStart(range, last)),
+  ])
+  const row = (name.results as Array<{ name: string }>).at(0)
+  return row
+    ? { name: row.name, points: points.results as Array<PricePoint> }
+    : null
 }
 
 /** A station's current prices and how long snapshots go back: two rows. */
@@ -336,14 +300,10 @@ export async function getStation(
   }
 }
 
-type PriceRow = Prices & { at: number }
-
-const toChange = (row: PriceRow) => ({ at: row.at, prices: pricesOf(row) })
-
 /**
- * A station's prices over a range for one fuel, with its regional median
- * alongside. Reads only that range: its changes, the one before it, and the
- * region's medians, each by key.
+ * A station's price at each snapshot for one fuel, with its regional median
+ * alongside. Reads only its changes since the start, the one before it, and
+ * the region's medians, each by key.
  */
 export async function getStationHistory(
   db: D1Database,
@@ -351,19 +311,19 @@ export async function getStationHistory(
 ): Promise<StationHistory | null> {
   const summary = await getStation(db, id)
   if (!summary) return null
-  const since = rangeStart(range, summary.last)
+  const since = historyStart(range, summary.last)
 
-  const [changes, before, medians] = await db.batch([
+  const [before, changes, medians] = await db.batch([
     db
       .prepare(
-        `SELECT at, regular, super, diesel FROM price_changes
-         WHERE station_id = ?1 AND at >= ?2 ORDER BY at`,
+        `SELECT at, ${fuel} AS price FROM price_changes
+         WHERE station_id = ?1 AND at < ?2 ORDER BY at DESC LIMIT 1`,
       )
       .bind(id, since),
     db
       .prepare(
-        `SELECT at, regular, super, diesel FROM price_changes
-         WHERE station_id = ?1 AND at < ?2 ORDER BY at DESC LIMIT 1`,
+        `SELECT at, ${fuel} AS price FROM price_changes
+         WHERE station_id = ?1 AND at >= ?2 ORDER BY at`,
       )
       .bind(id, since),
     db
@@ -373,13 +333,16 @@ export async function getStationHistory(
       )
       .bind(fuel, summary.station.region, since),
   ])
-  const previous = (before.results as Array<PriceRow>).at(0)
 
   return {
     ...summary,
-    before: previous ? toChange(previous) : null,
-    changes: (changes.results as Array<PriceRow>).map(toChange),
-    medians: medians.results as Array<{ at: number; median: number }>,
+    points: stationPoints(
+      [...before.results, ...changes.results] as Parameters<
+        typeof stationPoints
+      >[0],
+      medians.results as Parameters<typeof stationPoints>[1],
+      summary.station.seenAt,
+    ),
   }
 }
 
