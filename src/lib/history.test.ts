@@ -3,7 +3,7 @@ import {
   DAY,
   QUEBEC,
   computeRegionStats,
-  isSnapshotHour,
+  isReadingHour,
   isStale,
   rangeStart,
   samePrices,
@@ -50,7 +50,7 @@ describe('samePrices', () => {
 describe('rangeStart', () => {
   it('counts back from the latest snapshot', () => {
     expect(rangeStart('1w', 100 * DAY)).toBe(93 * DAY)
-    expect(rangeStart('all', 100 * DAY)).toBe(0)
+    expect(rangeStart('1y', 400 * DAY)).toBe(35 * DAY)
   })
 })
 
@@ -100,20 +100,20 @@ describe('computeRegionStats', () => {
   })
 })
 
-describe('isSnapshotHour', () => {
+describe('isReadingHour', () => {
   const at = (iso: string) => Date.parse(iso)
 
-  it('runs at 10 AM and 10 PM Quebec time in winter', () => {
-    expect(isSnapshotHour(at('2026-11-18T15:00:00Z'))).toBe(true)
-    expect(isSnapshotHour(at('2026-11-19T03:00:00Z'))).toBe(true)
-    expect(isSnapshotHour(at('2026-11-18T14:00:00Z'))).toBe(false)
-    expect(isSnapshotHour(at('2026-11-19T02:00:00Z'))).toBe(false)
+  it('is 10 AM and 10 PM Quebec time in winter', () => {
+    expect(isReadingHour(at('2026-11-18T15:00:00Z'))).toBe(true)
+    expect(isReadingHour(at('2026-11-19T03:00:00Z'))).toBe(true)
+    expect(isReadingHour(at('2026-11-18T14:00:00Z'))).toBe(false)
+    expect(isReadingHour(at('2026-11-19T02:00:00Z'))).toBe(false)
   })
 
   it('and in summer time', () => {
-    expect(isSnapshotHour(at('2026-07-15T14:00:00Z'))).toBe(true)
-    expect(isSnapshotHour(at('2026-07-16T02:00:00Z'))).toBe(true)
-    expect(isSnapshotHour(at('2026-07-15T15:00:00Z'))).toBe(false)
-    expect(isSnapshotHour(at('2026-07-16T03:00:00Z'))).toBe(false)
+    expect(isReadingHour(at('2026-07-15T14:00:00Z'))).toBe(true)
+    expect(isReadingHour(at('2026-07-16T02:00:00Z'))).toBe(true)
+    expect(isReadingHour(at('2026-07-15T15:00:00Z'))).toBe(false)
+    expect(isReadingHour(at('2026-07-16T03:00:00Z'))).toBe(false)
   })
 })

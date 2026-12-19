@@ -11,7 +11,7 @@ import {
 import type { Range } from './history'
 import type { Fuel } from './stations'
 
-// Snapshots land twice a day; nothing here goes stale quickly.
+// Prices are saved once an hour; nothing here goes stale quickly.
 const staleTime = 10 * 60_000
 
 export const priceHistoryQueryOptions = (input: {

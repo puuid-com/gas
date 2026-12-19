@@ -17,6 +17,55 @@ import { m } from '#/paraglide/messages'
 // and reuse the `m.*` labels the real UI shows. Tooling, docs and refactor
 // releases get none. `previews.test.ts` checks every key is a real release.
 export const previews: Record<string, ComponentType> = {
+  '1.9.0': () => (
+    <Figure>
+      <BeforeAfter
+        className="p-3"
+        before={
+          <>
+            <div className="flex gap-4">
+              <strong>{m.history_trend()}</strong>
+              <span className="ml-auto flex items-center gap-1.5">
+                <span className="h-0.5 w-3 bg-foreground" />
+                {m.history_reading_day()}
+              </span>
+              <span className="flex items-center gap-1.5">
+                <span className="h-0.5 w-3 bg-chart-line" />
+                {m.history_reading_evening()}
+              </span>
+            </div>
+            <svg viewBox="0 0 200 64" className="mt-2 w-full" aria-hidden>
+              <path
+                d="M2 20 L67 12 L132 18 L198 8"
+                fill="none"
+                strokeWidth="2"
+                className="stroke-foreground"
+              />
+              <path
+                d="M2 50 L67 46 L132 56 L198 48"
+                fill="none"
+                strokeWidth="2"
+                className="stroke-chart-line"
+              />
+            </svg>
+          </>
+        }
+        after={
+          <>
+            <strong>{m.history_steps()}</strong>
+            <svg viewBox="0 0 200 64" className="mt-2 w-full" aria-hidden>
+              <path
+                d="M2 20 H14 V28 H26 V40 H36 V50 H52 V12 H66 V18 H78 V34 H90 V46 H108 V18 H120 V30 H134 V44 H142 V56 H158 V8 H172 V22 H184 V36 H198"
+                fill="none"
+                strokeWidth="2"
+                className="stroke-foreground"
+              />
+            </svg>
+          </>
+        }
+      />
+    </Figure>
+  ),
   '1.8.0': () => (
     <Figure>
       <BeforeAfter

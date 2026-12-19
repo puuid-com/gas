@@ -12,10 +12,14 @@ export const DAY = 86_400
 export const STALE_DAYS = 7
 
 /**
- * Snapshots are taken at these hours, Quebec time: the daytime price, after
- * the overnight increases, and the evening low, after stations cut prices.
+ * Station prices are checked every hour. The medians are read at these hours
+ * only, Quebec time: the daytime price, after the overnight increases, and the
+ * evening low, after stations cut prices.
  */
-const SNAPSHOT_HOURS = [10, 22]
+const READING_HOURS = [10, 22]
+
+/** Older history is deleted, which keeps the database within its free size. */
+export const KEPT_DAYS = 365
 
 const quebecHour = new Intl.DateTimeFormat('en-CA', {
   timeZone: 'America/Toronto',
@@ -23,9 +27,9 @@ const quebecHour = new Intl.DateTimeFormat('en-CA', {
   hourCycle: 'h23',
 })
 
-/** Whether a cron firing (ms) falls on a snapshot hour in Quebec, DST included. */
-export function isSnapshotHour(ms: number) {
-  return SNAPSHOT_HOURS.includes(Number(quebecHour.format(ms)))
+/** Whether a cron firing (ms) falls on a reading hour in Quebec, DST included. */
+export function isReadingHour(ms: number) {
+  return READING_HOURS.includes(Number(quebecHour.format(ms)))
 }
 
 /** The weekly pattern's window: eight weeks, plus half a week on either side. */
@@ -34,21 +38,19 @@ export const PATTERN_DAYS = 63
 /** Region key for province-wide stats. */
 export const QUEBEC = ''
 
-export const RANGES = ['1w', '1m', '3m', '1y', 'all'] as const
+export const RANGES = ['1w', '1m', '3m', '1y'] as const
 export type Range = (typeof RANGES)[number]
 
-const RANGE_DAYS: Record<Range, number | null> = {
+const RANGE_DAYS: Record<Range, number> = {
   '1w': 7,
   '1m': 30,
   '3m': 90,
-  '1y': 365,
-  all: null,
+  '1y': KEPT_DAYS,
 }
 
 /** Earliest snapshot time a range covers, as of `now` (seconds). */
 export function rangeStart(range: Range, now: number) {
-  const days = RANGE_DAYS[range]
-  return days == null ? 0 : now - days * DAY
+  return now - RANGE_DAYS[range] * DAY
 }
 
 /** Pages also need the weekly pattern's window, however short the range. */
@@ -65,7 +67,13 @@ export function isStale(changedAt: number, seenAt: number) {
   return seenAt - changedAt >= STALE_DAYS * DAY
 }
 
-/** A place's price at one snapshot, beside the price it is compared with. */
+/** A station's price from the hour it appeared; null when it stopped selling. */
+export interface PriceChange {
+  at: number
+  price: number | null
+}
+
+/** A place's price at one reading, beside the price it is compared with. */
 export interface PricePoint {
   at: number
   price: number
@@ -156,7 +164,7 @@ export interface RegionSummary {
 }
 
 export interface PriceHistory {
-  /** First and latest snapshot times; null before the first run. */
+  /** First and latest reading times; null before the first one. */
   first: number | null
   last: number | null
   snapshots: number
@@ -185,15 +193,19 @@ export interface StationRecord {
 
 export interface StationSummary {
   station: StationRecord
-  /** First and latest snapshot times. */
+  /** First and latest reading times. */
   first: number
   last: number
+  /** When its prices were last checked, at or after the latest reading. */
+  checkedAt: number
 }
 
 /** A station over one range, for one fuel. */
 export interface StationHistory extends StationSummary {
-  /** Its price at each snapshot since `historyStart`, beside its region's. */
+  /** Its price at each reading since `historyStart`, beside its region's. */
   points: Array<PricePoint>
+  /** Every price since then, starting with the one already posted. */
+  changes: Array<PriceChange>
 }
 
 export interface StaleStations {

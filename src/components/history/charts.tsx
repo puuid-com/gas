@@ -15,15 +15,16 @@ import { ChartContainer, ChartTooltip } from '#/components/ui/chart'
 import {
   formatCents,
   formatDay,
+  formatDayTime,
   formatPrice,
   formatSignedCents,
 } from '#/lib/format'
 import { medianGap } from '#/lib/pricing'
-import { priceTicks } from '#/lib/price-patterns'
+import { noons, priceExtremes, priceTicks } from '#/lib/price-patterns'
 import { stationsCount } from '#/lib/i18n'
 import { m } from '#/paraglide/messages'
 import { getLocale } from '#/paraglide/runtime'
-import type { DayPrices, Spread } from '#/lib/price-patterns'
+import type { DayPrices, PriceStep, Spread } from '#/lib/price-patterns'
 
 /** Both charts over time share their frame, so their dates line up. */
 const PLOT = { margin: { top: 20, right: 20, bottom: 0, left: 0 } }
@@ -45,11 +46,40 @@ function dateAxis(locale: string) {
 }
 
 /** Every day when they fit, else evenly spaced days, the latest always shown. */
-function dayTicks(days: ReadonlyArray<DayPrices>) {
+function dayTicks(days: ReadonlyArray<number>) {
   const step = Math.max(1, Math.ceil((days.length - 1) / 6))
-  return days
-    .filter((_, i) => (days.length - 1 - i) % step === 0)
-    .map((d) => d.at)
+  return days.filter((_, i) => (days.length - 1 - i) % step === 0)
+}
+
+/** Axis values with room under the lowest price for its label. */
+function trendTicks({ low, high }: ReturnType<typeof priceExtremes>) {
+  return priceTicks([low.price - (high.price - low.price) * 0.1, high.price])
+}
+
+/** The lowest and highest prices, marked on the line with their values. */
+function extremeDots(
+  { low, high }: ReturnType<typeof priceExtremes>,
+  fill: (point: { at: number; price: number }) => string,
+  locale: string,
+) {
+  if (high.price === low.price) return null
+  return [high, low].map((point) => (
+    <ReferenceDot
+      key={point.price}
+      x={point.at}
+      y={point.price}
+      r={4}
+      fill={fill(point)}
+      stroke="var(--background)"
+      strokeWidth={2}
+      label={{
+        value: formatPrice(point.price, locale),
+        position: point === high ? 'top' : 'bottom',
+        offset: 8,
+        className: HALO,
+      }}
+    />
+  ))
 }
 
 function Readout({
@@ -88,16 +118,12 @@ export function TrendChart({
   label: string
 }) {
   const locale = getLocale()
-  const readings = days.flatMap((d) =>
-    [d.day, d.evening].flatMap((price) =>
-      price == null ? [] : [{ at: d.at, price }],
+  const extremes = priceExtremes(
+    days.flatMap((d) =>
+      [d.day, d.evening].map((price) => ({ at: d.at, price })),
     ),
   )
-  const low = readings.reduce((a, b) => (b.price <= a.price ? b : a))
-  const high = readings.reduce((a, b) => (b.price >= a.price ? b : a))
-  // Room under the lowest price for its label.
-  const room = (high.price - low.price) * 0.1
-  const ticks = priceTicks([low.price - room, high.price])
+  const ticks = trendTicks(extremes)
   const dot = days.length < 4 ? { r: 3 } : false
 
   return (
@@ -117,7 +143,7 @@ export function TrendChart({
         margin={PLOT.margin}
       >
         <CartesianGrid vertical={false} />
-        <XAxis {...dateAxis(locale)} ticks={dayTicks(days)} />
+        <XAxis {...dateAxis(locale)} ticks={dayTicks(days.map((d) => d.at))} />
         <YAxis
           width={Y_WIDTH}
           domain={[ticks[0], ticks[ticks.length - 1]]}
@@ -188,28 +214,97 @@ export function TrendChart({
           activeDot={{ r: 4 }}
           isAnimationActive={false}
         />
-        {high.price > low.price &&
-          [high, low].map((point) => (
-            <ReferenceDot
-              key={point.price}
-              x={point.at}
-              y={point.price}
-              r={4}
-              fill={
-                days.some((d) => d.at === point.at && d.day === point.price)
-                  ? 'var(--foreground)'
-                  : 'var(--chart-line)'
-              }
-              stroke="var(--background)"
-              strokeWidth={2}
-              label={{
-                value: formatPrice(point.price, locale),
-                position: point === high ? 'top' : 'bottom',
-                offset: 8,
-                className: HALO,
-              }}
-            />
-          ))}
+        {extremeDots(
+          extremes,
+          (point) =>
+            days.some((d) => d.at === point.at && d.day === point.price)
+              ? 'var(--foreground)'
+              : 'var(--chart-line)',
+          locale,
+        )}
+      </ComposedChart>
+    </ChartContainer>
+  )
+}
+
+/** Enough points to hover anywhere on the line, however few the changes. */
+const HOVER_POINTS = 400
+
+/** Every price of a station: flat while it's posted, a step when it changes. */
+export function StepChart({
+  steps,
+  label,
+}: {
+  steps: ReadonlyArray<PriceStep>
+  label: string
+}) {
+  const locale = getLocale()
+  const extremes = priceExtremes(steps)
+  const ticks = trendTicks(extremes)
+  const from = steps[0].at
+  const last = steps[steps.length - 1]
+  const every = Math.max(3600, (last.until - from) / HOVER_POINTS)
+  const data = [
+    ...steps.flatMap((step) =>
+      Array.from(
+        { length: Math.max(1, Math.ceil((step.until - step.at) / every)) },
+        (_, i) => ({ at: step.at + i * every, price: step.price, step }),
+      ),
+    ),
+    { at: last.until, price: last.price, step: last },
+  ]
+
+  return (
+    <ChartContainer
+      config={{}}
+      role="figure"
+      aria-label={label}
+      className="aspect-auto h-64 w-full sm:h-80"
+    >
+      <ComposedChart accessibilityLayer data={data} margin={PLOT.margin}>
+        <CartesianGrid vertical={false} />
+        <XAxis
+          {...dateAxis(locale)}
+          ticks={dayTicks(noons(from, last.until))}
+        />
+        <YAxis
+          width={Y_WIDTH}
+          domain={[ticks[0], ticks[ticks.length - 1]]}
+          ticks={ticks}
+          tickLine={false}
+          axisLine={false}
+        />
+        <ChartTooltip
+          content={({ active, payload }) => {
+            const step = (
+              payload[0]?.payload as (typeof data)[number] | undefined
+            )?.step
+            if (!active || step?.price == null) return null
+            return (
+              <Readout
+                title={`${formatDayTime(step.at, locale)} – ${formatDayTime(step.until, locale)}`}
+                rows={[
+                  {
+                    key: 'price',
+                    label: m.history_pump_price(),
+                    value: formatPrice(step.price, locale),
+                  },
+                ]}
+              />
+            )
+          }}
+        />
+        <Line
+          dataKey="price"
+          type="stepAfter"
+          stroke="var(--foreground)"
+          // Months of daily ups and downs merge into a block at full width.
+          strokeWidth={steps.length > 60 ? 1.25 : 2}
+          dot={false}
+          activeDot={{ r: 4 }}
+          isAnimationActive={false}
+        />
+        {extremeDots(extremes, () => 'var(--foreground)', locale)}
       </ComposedChart>
     </ChartContainer>
   )
@@ -238,7 +333,7 @@ export function GapChart({
           {...dateAxis(locale)}
           type="category"
           domain={undefined}
-          ticks={dayTicks(days)}
+          ticks={dayTicks(days.map((d) => d.at))}
           interval={0}
         />
         <YAxis

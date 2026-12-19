@@ -1,6 +1,6 @@
 import { DAY, PATTERN_DAYS } from './history'
 import { median, medianGap } from './pricing'
-import type { PricePoint, RegionSummary } from './history'
+import type { PriceChange, PricePoint, RegionSummary } from './history'
 
 /**
  * Prices rise overnight and drop through the day, so the two daily readings
@@ -91,12 +91,10 @@ export function eveningDrop(days: ReadonlyArray<DayPrices>) {
   }
 }
 
-/** The latest price against earlier ones read at the same time of day. */
-export function latestStanding(points: ReadonlyArray<PricePoint>) {
-  const latest = points.at(-1)
-  if (!latest) return null
-  const slot = slotOf(latest.at)
-  const earlier = points.slice(0, -1).filter((p) => slotOf(p.at) === slot)
+type Reading = Pick<PricePoint, 'at' | 'price'>
+
+/** The latest price against earlier ones from the same time of day. */
+function standing(latest: Reading, earlier: ReadonlyArray<Reading>) {
   const higher = earlier.filter(
     (p) => medianGap(p.price, latest.price) > 0,
   ).length
@@ -106,7 +104,6 @@ export function latestStanding(points: ReadonlyArray<PricePoint>) {
   const total = earlier.length
   return {
     latest,
-    slot,
     first: earlier.at(0) ?? null,
     higher,
     total,
@@ -120,6 +117,71 @@ export function latestStanding(points: ReadonlyArray<PricePoint>) {
             ? ('high' as const)
             : ('usual' as const),
   }
+}
+
+/** The latest reading against earlier ones read at the same time of day. */
+export function latestStanding(points: ReadonlyArray<PricePoint>) {
+  const latest = points.at(-1)
+  if (!latest) return null
+  const slot = slotOf(latest.at)
+  return standing(
+    latest,
+    points.slice(0, -1).filter((p) => slotOf(p.at) === slot),
+  )
+}
+
+/** A price and how long it was posted; null while the fuel wasn't sold. */
+export interface PriceStep {
+  at: number
+  until: number
+  price: number | null
+}
+
+/**
+ * Every price a station posted between two times. A price holds until the next
+ * change; a change of another fuel only is not one of this fuel.
+ */
+export function priceSteps(
+  changes: ReadonlyArray<PriceChange>,
+  since: number,
+  until: number,
+) {
+  const steps: Array<PriceStep> = []
+  changes.forEach(({ at, price }, i) => {
+    const end = Math.min(changes.at(i + 1)?.at ?? until, until)
+    const start = Math.max(at, since)
+    if (end < start || (end === start && i < changes.length - 1)) return
+    const previous = steps.at(-1)
+    if (previous ? previous.price === price : price == null) {
+      if (previous) previous.until = end
+    } else steps.push({ at: start, until: end, price })
+  })
+  return steps
+}
+
+/** A station's latest price against the one it had at that hour on other days. */
+export function stepStanding(steps: ReadonlyArray<PriceStep>) {
+  const sold = steps.flatMap(({ price, ...s }) =>
+    price == null ? [] : [{ ...s, price }],
+  )
+  const now = sold.at(-1)
+  if (!now) return null
+  const earlier: Array<Reading> = []
+  let i = 0
+  const days = Math.floor((now.until - sold[0].at) / DAY)
+  for (let at = now.until - days * DAY; at < now.until; at += DAY) {
+    while (i < sold.length - 1 && sold[i + 1].at <= at) i++
+    if (at <= sold[i].until) earlier.push({ at, price: sold[i].price })
+  }
+  return standing({ at: now.until, price: now.price }, earlier)
+}
+
+/** Noon of every day between two times, for the date axis. */
+export function noons(from: number, to: number) {
+  const days: Array<number> = []
+  for (let at = clock(from).noon; at <= to; at += DAY)
+    if (at >= from) days.push(at)
+  return days
 }
 
 export interface PatternCell {
@@ -176,6 +238,19 @@ export function weekPattern(points: ReadonlyArray<PricePoint>) {
       })
     }
   return pattern
+}
+
+/** The lowest and highest prices, the latest of each when they repeat. */
+export function priceExtremes(
+  prices: ReadonlyArray<{ at: number; price: number | null }>,
+) {
+  const sold = prices.flatMap(({ at, price }) =>
+    price == null ? [] : [{ at, price }],
+  )
+  return {
+    low: sold.reduce((a, b) => (b.price <= a.price ? b : a)),
+    high: sold.reduce((a, b) => (b.price >= a.price ? b : a)),
+  }
 }
 
 /** Round axis values covering the prices, at most six of them. */
@@ -269,11 +344,11 @@ export function summarizeRegions(
 }
 
 /**
- * A station's price at each snapshot, from the changes that were saved. A
+ * A station's price at each reading, from the changes that were saved. A
  * price holds until the next change, and ends when the station left the feed.
  */
 export function stationPoints(
-  changes: ReadonlyArray<{ at: number; price: number | null }>,
+  changes: ReadonlyArray<PriceChange>,
   medians: ReadonlyArray<{ at: number; median: number }>,
   seenAt: number,
 ): Array<PricePoint> {

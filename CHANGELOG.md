@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.9.0] - 2026-12-19
+
+### Changed
+
+- See every price a station posts, checked each hour instead of twice a day: when it went up, when it dropped and how long it lasted. Earlier history keeps its 10 a.m. and 10 p.m. prices.
+- A station's page shows its price as of the last hour, and compares it with the same hour on other days.
+- Price history now goes back one year at most. Links to all of the history open the past year.
+
 ## [1.8.0] - 2026-12-19
 
 ### Added

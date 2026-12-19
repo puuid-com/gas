@@ -2,9 +2,9 @@ import { env } from 'cloudflare:workers'
 import { fetchStations } from '#/lib/stations'
 import { takeSnapshot } from './history'
 
-/** Fetch the Régie feed and save it as a price snapshot. */
-export async function runSnapshot(at?: number) {
-  const result = await takeSnapshot(env.DB, await fetchStations(), at)
+/** Fetch the Régie feed and save its prices; see takeSnapshot for readings. */
+export async function runSnapshot(when: { at: number; reading: boolean }) {
+  const result = await takeSnapshot(env.DB, await fetchStations(), when)
   console.log('price snapshot', result)
   return result
 }

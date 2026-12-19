@@ -11,6 +11,7 @@ import { Link } from '@tanstack/react-router'
 import {
   GapChart,
   SpreadChart,
+  StepChart,
   TrendChart,
 } from '#/components/history/lazy-charts'
 import { PumpPrice } from '#/components/PumpPrice'
@@ -38,6 +39,7 @@ import {
   formatDay,
   formatDayTime,
   formatDollars,
+  formatHour,
   formatPrice,
   formatRelative,
   formatSignedCents,
@@ -51,8 +53,11 @@ import {
   dailyPrices,
   eveningDrop,
   latestStanding,
+  priceExtremes,
   priceSpread,
   priceTicks,
+  slotOf,
+  stepStanding,
   weekPattern,
 } from '#/lib/price-patterns'
 import { medianGap } from '#/lib/pricing'
@@ -66,7 +71,12 @@ import type {
   StationRecord,
   StationSummary,
 } from '#/lib/history'
-import type { DayPrices, PatternCell, Slot } from '#/lib/price-patterns'
+import type {
+  DayPrices,
+  PatternCell,
+  PriceStep,
+  Slot,
+} from '#/lib/price-patterns'
 import type { Fuel } from '#/lib/stations'
 
 const TANK_LITRES = 50
@@ -128,7 +138,7 @@ export function StationDetails({
   first,
   last,
   fuel,
-}: StationSummary & { fuel: Fuel }) {
+}: Omit<StationSummary, 'checkedAt'> & { fuel: Fuel }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
       <div className="flex min-w-0 flex-col gap-1 text-sm text-muted-foreground">
@@ -145,7 +155,11 @@ export function StationDetails({
   )
 }
 
-function StationUpdated({ station, first, last }: StationSummary) {
+function StationUpdated({
+  station,
+  first,
+  last,
+}: Omit<StationSummary, 'checkedAt'>) {
   const now = useNow()
   if (station.seenAt < last) return <p>{m.history_station_gone()}</p>
   if (isStale(station.changedAt, station.seenAt))
@@ -173,22 +187,27 @@ function StationUpdated({ station, first, last }: StationSummary) {
 /** The latest price, whether that's low or high, and the period in numbers. */
 export function Summary({
   points,
+  steps,
   place,
   fuel,
   priceLabel,
 }: {
   points: ReadonlyArray<PricePoint>
+  /** A station's every price, more recent and precise than its readings. */
+  steps?: ReadonlyArray<PriceStep>
   place: string
   fuel: Fuel
   priceLabel: string
 }) {
   const locale = getLocale()
-  const standing = latestStanding(points)
+  const standing = steps ? stepStanding(steps) : latestStanding(points)
   if (!standing) return null
-  const { latest, slot, first, higher, total, level } = standing
+  const { latest, first, higher, total, level } = standing
   const drop = eveningDrop(dailyPrices(points))
-  const low = points.reduce((a, b) => (b.price <= a.price ? b : a))
-  const high = points.reduce((a, b) => (b.price >= a.price ? b : a))
+  const time = steps
+    ? formatHour(latest.at, locale)
+    : slotLabel(slotOf(latest.at))
+  const { low, high } = priceExtremes(steps ?? points)
 
   return (
     <div className="grid border lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
@@ -220,7 +239,7 @@ export function Summary({
             {m.history_standing({
               count: higher,
               total,
-              time: slotLabel(slot),
+              time,
             })}
           </p>
         )}
@@ -235,7 +254,7 @@ export function Summary({
           >
             {m.history_change_detail({
               price: formatPrice(first.price, locale),
-              time: slotLabel(slot),
+              time,
             })}
           </Stat>
         )}
@@ -312,23 +331,88 @@ export function TrendSection({
   points: ReadonlyArray<PricePoint>
   place: string
 }) {
-  const [open, setOpen] = useState(false)
   const days = dailyPrices(points)
   return (
     <Section title={m.history_trend()}>
       <SlotKey />
       <TrendChart days={days} label={`${m.history_trend()}: ${place}`} />
-      <Collapsible open={open} onOpenChange={setOpen}>
-        <CollapsibleTrigger asChild>
-          <Button variant="outline" size="sm">
-            {open ? m.history_numbers_hide() : m.history_numbers_show()}
-          </Button>
-        </CollapsibleTrigger>
-        <CollapsibleContent className="mt-3 max-h-96 overflow-y-auto border">
-          <DayTable days={days} />
-        </CollapsibleContent>
-      </Collapsible>
+      <Numbers>
+        <DayTable days={days} />
+      </Numbers>
     </Section>
+  )
+}
+
+/** Every price a station posted, as a line and as a table. */
+export function StationTrend({
+  steps,
+  place,
+}: {
+  steps: ReadonlyArray<PriceStep>
+  place: string
+}) {
+  return (
+    <Section title={m.history_steps()} caption={m.history_steps_caption()}>
+      <StepChart steps={steps} label={`${m.history_steps()}: ${place}`} />
+      <Numbers>
+        <StepTable steps={steps} />
+      </Numbers>
+    </Section>
+  )
+}
+
+/** A chart's numbers, behind a button. */
+function Numbers({ children }: { children: React.ReactNode }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <Collapsible open={open} onOpenChange={setOpen}>
+      <CollapsibleTrigger asChild>
+        <Button variant="outline" size="sm">
+          {open ? m.history_numbers_hide() : m.history_numbers_show()}
+        </Button>
+      </CollapsibleTrigger>
+      <CollapsibleContent className="mt-3 max-h-96 overflow-y-auto border">
+        {children}
+      </CollapsibleContent>
+    </Collapsible>
+  )
+}
+
+/** Latest first, each with its move from the price before it. */
+function StepTable({ steps }: { steps: ReadonlyArray<PriceStep> }) {
+  const locale = getLocale()
+  return (
+    <Table>
+      <TableHeader>
+        <TableRow>
+          <TableHead>{m.history_col_from()}</TableHead>
+          <TableHead className="text-right">{m.history_pump_price()}</TableHead>
+          <TableHead className="text-right">{m.history_col_change()}</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {steps
+          .map((step, i) => {
+            const before = steps.at(i - 1)?.price
+            return (
+              <TableRow key={step.at}>
+                <TableCell>{formatDayTime(step.at, locale)}</TableCell>
+                <TableCell className="text-right tabular-nums">
+                  {step.price == null ? '—' : formatPrice(step.price, locale)}
+                </TableCell>
+                <TableCell className="text-right">
+                  {i === 0 || before == null || step.price == null ? (
+                    '—'
+                  ) : (
+                    <Delta cents={medianGap(step.price, before)} />
+                  )}
+                </TableCell>
+              </TableRow>
+            )
+          })
+          .reverse()}
+      </TableBody>
+    </Table>
   )
 }
 

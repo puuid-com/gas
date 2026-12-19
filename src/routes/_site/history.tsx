@@ -10,6 +10,7 @@ import {
   SpreadSection,
   StaleList,
   StationDetails,
+  StationTrend,
   Summary,
   TrendSection,
   WeekSection,
@@ -30,10 +31,12 @@ import {
   stationHistoryQueryOptions,
 } from '#/lib/history.query'
 import { fuelLabel } from '#/lib/i18n'
+import { priceSteps } from '#/lib/price-patterns'
 import { FUELS } from '#/lib/stations'
 import { getLocale } from '#/paraglide/runtime'
 import { m } from '#/paraglide/messages'
 import type { PriceHistory, PricePoint, Range } from '#/lib/history'
+import type { PriceStep } from '#/lib/price-patterns'
 
 const searchDefaults = { fuel: 'regular', range: '1m' } as const
 
@@ -42,7 +45,8 @@ const searchSchema = z.object({
   range: z
     .enum(RANGES)
     .default(searchDefaults.range)
-    .catch(searchDefaults.range),
+    // "All" was an option until the history was cut to a year.
+    .catch(({ value }) => (value === 'all' ? '1y' : searchDefaults.range)),
   region: z.string().max(100).optional().catch(undefined),
   city: z.string().min(1).max(200).optional().catch(undefined),
   station: z.string().max(200).optional().catch(undefined),
@@ -193,6 +197,12 @@ function StationPage({ id, history }: { id: string; history: PriceHistory }) {
       history={history}
       name={station.brand ?? station.name}
       points={data.points}
+      steps={priceSteps(
+        data.changes,
+        rangeStart(range, data.last),
+        // A station that left the feed has no price after that.
+        station.seenAt < data.last ? station.seenAt : data.checkedAt,
+      )}
       reference={station.region}
       region={station.region}
       priceLabel={m.history_pump_price()}
@@ -213,6 +223,7 @@ function PlacePage({
   history,
   name,
   points,
+  steps,
   reference,
   region,
   priceLabel = m.history_median_price(),
@@ -224,6 +235,8 @@ function PlacePage({
   name: string
   /** Its prices since `historyStart`, which can reach past the range. */
   points: ReadonlyArray<PricePoint>
+  /** Every price over the range, for a station. */
+  steps?: ReadonlyArray<PriceStep>
   /** What its prices are compared with, if anything. */
   reference?: string
   /** Marked in the regions table. */
@@ -242,16 +255,21 @@ function PlacePage({
     <Shell>
       <Controls history={history} name={name} />
       {details}
-      {shown.length > 0 ? (
+      {(steps ?? shown).length > 0 ? (
         <>
           <Summary
             points={shown}
+            steps={steps}
             place={name}
             fuel={fuel}
             priceLabel={priceLabel}
           />
           <div className="mt-6 flex flex-col gap-14">
-            <TrendSection points={shown} place={name} />
+            {steps ? (
+              <StationTrend steps={steps} place={name} />
+            ) : (
+              <TrendSection points={shown} place={name} />
+            )}
             <div className="grid gap-x-10 gap-y-14 lg:grid-cols-2">
               <WeekSection points={points} />
               {children}
@@ -336,7 +354,5 @@ function rangeLabel(range: Range) {
       return m.range_3m()
     case '1y':
       return m.range_1y()
-    case 'all':
-      return m.range_all()
   }
 }

@@ -101,6 +101,13 @@ export function formatDayTime(seconds: number, locale: string) {
   }).format(new Date(seconds * 1000))
 }
 
+/** Unix seconds → "18 h" (fr) / "6 p.m." (en). */
+export function formatHour(seconds: number, locale: string) {
+  return dateFormat(locale === 'en' ? 'en-CA' : locale, 'h', {
+    hour: 'numeric',
+  }).format(new Date(seconds * 1000))
+}
+
 /** 0 → "Monday" / "lundi", 6 → "Sunday"; short for column headings. */
 export function formatWeekday(
   weekday: number,

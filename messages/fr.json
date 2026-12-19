@@ -136,14 +136,13 @@
   "drive_fill_trip": "Rien de moins cher d'ici l'arrivée",
   "drive_fill_only_trip": "La seule station d'ici l'arrivée",
   "history_title": "Historique des prix",
-  "history_tracking": "Enregistrés deux fois par jour depuis le {date} · {count} relevés",
-  "history_empty": "Aucun relevé pour l'instant. Les prix sont enregistrés deux fois par jour, à 10 h et à 22 h.",
+  "history_tracking": "Depuis le {date} · {count} relevés à 10 h et à 22 h · Conservés un an",
+  "history_empty": "Aucun prix pour l'instant. Les premiers sont enregistrés à 10 h ou à 22 h.",
   "history_range": "Période",
   "range_1w": "7 jours",
   "range_1m": "30 jours",
   "range_3m": "90 jours",
   "range_1y": "1 an",
-  "range_all": "Tout",
   "history_regions": "Régions",
   "history_region": "Région",
   "history_col_median": "Médiane",
@@ -234,5 +233,8 @@
   "history_stale_count": "{count} probablement pas à jour",
   "history_stale_show": "Afficher la liste",
   "history_quebec": "Québec",
-  "history_spread_same": "{count} stations sur {total} affichent {price} ou moins, soit aussi la médiane."
+  "history_spread_same": "{count} stations sur {total} affichent {price} ou moins, soit aussi la médiane.",
+  "history_steps": "Tous les prix",
+  "history_steps_caption": "Vérifiés toutes les heures.",
+  "history_col_from": "À partir du"
 }

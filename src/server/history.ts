@@ -1,6 +1,7 @@
 import {
   QUEBEC,
   STALE_DAYS,
+  KEPT_DAYS,
   DAY,
   computeRegionStats,
   historyStart,
@@ -10,6 +11,7 @@ import {
 } from '#/lib/history'
 import type {
   CityHistory,
+  PriceChange,
   PriceHistory,
   PricePoint,
   Prices,
@@ -102,21 +104,62 @@ SELECT
 FROM json_each(?1) AS j`
 
 const UPDATE_META = `
-INSERT INTO history_meta (id, first_at, last_at, snapshots) VALUES (1, ?1, ?1, 1)
+INSERT INTO history_meta (id, first_at, last_at, snapshots, checked_at)
+VALUES (1, ?1, ?1, 1, ?1)
 ON CONFLICT (id) DO UPDATE SET
   first_at = min(first_at, excluded.first_at),
   last_at = max(last_at, excluded.last_at),
-  snapshots = snapshots + 1`
+  snapshots = snapshots + 1,
+  checked_at = max(checked_at, excluded.checked_at)`
 
 /**
- * Record the feed as it is now: every station's current prices, a change row
- * for each station whose prices differ from its last snapshot, the price
- * spread per region, and the snapshot count. Runs as one transaction.
+ * Deletes what is older than ?1. Each statement seeks by key instead of
+ * scanning its table: D1's free plan limits the rows read per day.
+ */
+const PRUNE = [
+  // The last price before the cutoff stays: it is the one the year opens on.
+  `DELETE FROM price_changes WHERE (station_id, at) IN (
+     SELECT p.station_id, p.at FROM stations s
+     CROSS JOIN price_changes p ON p.station_id = s.id
+     WHERE p.at < (
+       SELECT max(q.at) FROM price_changes q
+       WHERE q.station_id = s.id AND q.at <= ?1
+     )
+   )`,
+  `DELETE FROM price_changes
+   WHERE station_id IN (SELECT id FROM stations WHERE seen_at < ?1)`,
+  'DELETE FROM stations WHERE seen_at < ?1',
+  `DELETE FROM region_stats
+   WHERE fuel IN ('regular', 'super', 'diesel') AND at < ?1`,
+  // Cities have no table of their own: hop from one to the next by key.
+  `WITH RECURSIVE cities (city) AS (
+     SELECT min(city) FROM city_stats
+     UNION ALL
+     SELECT (SELECT min(n.city) FROM city_stats n WHERE n.city > cities.city)
+     FROM cities WHERE cities.city IS NOT NULL
+   )
+   DELETE FROM city_stats WHERE (city, fuel, at) IN (
+     SELECT c.city, c.fuel, c.at FROM cities
+     CROSS JOIN city_stats c ON c.city = cities.city
+     WHERE c.fuel IN ('regular', 'super', 'diesel') AND c.at < ?1
+   )`,
+  'DELETE FROM snapshots WHERE at < ?1',
+  `UPDATE history_meta SET
+     first_at = (SELECT min(at) FROM snapshots),
+     snapshots = (SELECT count(*) FROM snapshots)
+   WHERE first_at < ?1`,
+]
+
+/**
+ * Record the feed as it is now, as one transaction: the current prices and a
+ * change row for each station whose prices moved since the last check. A
+ * reading (10 AM and 10 PM) also marks every station as seen, saves the price
+ * spread per region and city, and deletes what is more than a year old.
  */
 export async function takeSnapshot(
   db: D1Database,
   data: StationsData,
-  at = Math.floor(Date.now() / 1000),
+  { at, reading }: { at: number; reading: boolean },
 ) {
   const { results: previous } = await db
     .prepare('SELECT id, regular, super, diesel, changed_at FROM stations')
@@ -129,7 +172,10 @@ export async function takeSnapshot(
     return { station, changed, changedAt: changed ? at : before.changed_at }
   })
 
-  const rows = entries.map(({ station: s, changedAt }) => ({
+  // Writing a station costs two of D1's 100,000 free rows a day: between
+  // readings, only those that moved are worth it.
+  const saved = reading ? entries : entries.filter((e) => e.changed)
+  const rows = saved.map(({ station: s, changedAt }) => ({
     id: s.id,
     name: s.name,
     brand: s.brand,
@@ -143,6 +189,28 @@ export async function takeSnapshot(
   const changes = entries
     .filter((e) => e.changed)
     .map(({ station: s }) => ({ id: s.id, ...s.prices }))
+
+  const priceWrites = [
+    ...chunk(rows).map((c) =>
+      db.prepare(UPSERT_STATIONS).bind(JSON.stringify(c), at),
+    ),
+    ...chunk(changes).map((c) =>
+      db.prepare(INSERT_CHANGES).bind(JSON.stringify(c), at),
+    ),
+  ]
+  const result = {
+    at,
+    reading,
+    stations: entries.length,
+    changed: changes.length,
+  }
+  if (!reading) {
+    await db.batch([
+      ...priceWrites,
+      db.prepare('UPDATE history_meta SET checked_at = ?1').bind(at),
+    ])
+    return result
+  }
 
   const cityStats = []
   for (const city of groupCities(data.stations).values()) {
@@ -169,12 +237,7 @@ export async function takeSnapshot(
         'INSERT INTO snapshots (at, generated_at, station_count) VALUES (?1, ?2, ?3)',
       )
       .bind(at, data.generatedAt, data.stations.length),
-    ...chunk(rows).map((c) =>
-      db.prepare(UPSERT_STATIONS).bind(JSON.stringify(c), at),
-    ),
-    ...chunk(changes).map((c) =>
-      db.prepare(INSERT_CHANGES).bind(JSON.stringify(c), at),
-    ),
+    ...priceWrites,
     db
       .prepare(INSERT_STATS)
       .bind(JSON.stringify(computeRegionStats(entries, at)), at),
@@ -188,21 +251,27 @@ export async function takeSnapshot(
         .bind(JSON.stringify(c), at),
     ),
     db.prepare(UPDATE_META).bind(at),
+    ...PRUNE.map((sql) => db.prepare(sql).bind(at - KEPT_DAYS * DAY)),
   ])
-
-  return { at, stations: rows.length, changed: changes.length }
+  return result
 }
 
-/** Snapshot count and first/latest times: one row, kept by takeSnapshot. */
+/** Reading count, first/latest times and last check: one row. */
 async function snapshotRange(db: D1Database) {
   const row = await db
     .prepare(
-      'SELECT first_at, last_at, snapshots FROM history_meta WHERE id = 1',
+      'SELECT first_at, last_at, snapshots, checked_at FROM history_meta WHERE id = 1',
     )
-    .first<{ first_at: number; last_at: number; snapshots: number }>()
+    .first<{
+      first_at: number
+      last_at: number
+      snapshots: number
+      checked_at: number | null
+    }>()
   return {
     first: row?.first_at ?? null,
     last: row?.last_at ?? null,
+    checked: row?.checked_at ?? null,
     count: row?.snapshots ?? 0,
   }
 }
@@ -297,12 +366,13 @@ export async function getStation(
     station: toRecord(row),
     first: span.first ?? row.changed_at,
     last: span.last ?? row.seen_at,
+    checkedAt: span.checked ?? row.seen_at,
   }
 }
 
 /**
- * A station's price at each snapshot for one fuel, with its regional median
- * alongside. Reads only its changes since the start, the one before it, and
+ * Every price a station posted for one fuel, and its price at each reading
+ * with its regional median alongside. Reads only its changes since the start, the one before it, and
  * the region's medians, each by key.
  */
 export async function getStationHistory(
@@ -334,12 +404,12 @@ export async function getStationHistory(
       .bind(fuel, summary.station.region, since),
   ])
 
+  const prices = [...before.results, ...changes.results] as Array<PriceChange>
   return {
     ...summary,
+    changes: prices,
     points: stationPoints(
-      [...before.results, ...changes.results] as Parameters<
-        typeof stationPoints
-      >[0],
+      prices,
       medians.results as Parameters<typeof stationPoints>[1],
       summary.station.seenAt,
     ),

@@ -9,10 +9,9 @@
     // Served by the same Worker, which 301s it to gas.puuid.com (src/server.ts).
     { "pattern": "gas.odeschenes.dev", "custom_domain": true },
   ],
-  // Price history: a snapshot of the Régie feed at 10 AM and 10 PM Quebec
-  // time. Crons run in UTC, so this fires at both the winter and summer UTC
-  // hours and the job skips the two that aren't 10 o'clock in Quebec.
-  "triggers": { "crons": ["0 2,3,14,15 * * *"] },
+  // Price history: save the Régie feed's price changes every hour, and the
+  // medians at 10 AM and 10 PM Quebec time (src/server.ts).
+  "triggers": { "crons": ["0 * * * *"] },
   "d1_databases": [
     {
       "binding": "DB",

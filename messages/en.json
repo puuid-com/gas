@@ -136,14 +136,13 @@
   "drive_fill_trip": "Nothing cheaper before you arrive",
   "drive_fill_only_trip": "The only station before you arrive",
   "history_title": "Price history",
-  "history_tracking": "Saved twice a day since {date} · {count} snapshots",
-  "history_empty": "No snapshots yet. Prices are saved twice a day, at 10 a.m. and 10 p.m.",
+  "history_tracking": "Since {date} · {count} readings at 10 a.m. and 10 p.m. · Kept for a year",
+  "history_empty": "No prices yet. The first ones are saved at 10 a.m. or 10 p.m.",
   "history_range": "Period",
   "range_1w": "7 days",
   "range_1m": "30 days",
   "range_3m": "90 days",
   "range_1y": "1 year",
-  "range_all": "All",
   "history_regions": "Regions",
   "history_region": "Region",
   "history_col_median": "Median",
@@ -234,5 +233,8 @@
   "history_stale_count": "{count} probably not updated",
   "history_stale_show": "Show the list",
   "history_quebec": "Quebec",
-  "history_spread_same": "{count} of {total} stations charge {price} or less, which is also the median."
+  "history_spread_same": "{count} of {total} stations charge {price} or less, which is also the median.",
+  "history_steps": "Every price",
+  "history_steps_caption": "Checked every hour.",
+  "history_col_from": "From"
 }
