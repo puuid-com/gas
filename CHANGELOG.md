@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.10.0] - 2026-12-19
+
+### Added
+
+- Find nearby stations, plan a fuel stop along your route or explore price history from the new homepage. Saved map links still open directly.
+
 ## [1.9.0] - 2026-12-19
 
 ### Changed

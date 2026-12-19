@@ -236,5 +236,10 @@
   "history_spread_same": "{count} of {total} stations charge {price} or less, which is also the median.",
   "history_steps": "Every price",
   "history_steps_caption": "Checked every hour.",
-  "history_col_from": "From"
+  "history_col_from": "From",
+  "landing_region": "Fuel prices across Québec",
+  "landing_title": "The road is yours.",
+  "landing_intro": "Compare pump prices near home or along the way. Pick your next stop before you set out.",
+  "landing_find": "Find a station",
+  "landing_history": "See when prices tend to drop."
 }

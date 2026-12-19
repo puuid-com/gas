@@ -3,7 +3,7 @@
   "short_name": "Gas",
   "description": "Prix de l'essence en temps réel au Québec, près de vous.",
   "lang": "fr-CA",
-  "start_url": "/",
+  "start_url": "/map",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait",

@@ -7,7 +7,7 @@ import { m } from '#/paraglide/messages'
 
 // The header every puuid.com site shares: the mark and name linking home, the
 // site's pages, then the language menu (in the footer on phones) and the
-// site's main action. The map at `/` keeps its own floating controls.
+// site's main action. The map at `/map` keeps its own floating controls.
 const navItems = [
   { to: '/history', label: () => m.price_history() },
   { to: '/changelog', label: () => m.nav_changelog() },
@@ -42,7 +42,7 @@ export function SiteHeader() {
         </nav>
         <LocaleSwitcher className="max-sm:hidden" />
         <Button asChild size="sm" className="px-3 max-sm:hidden">
-          <Link to="/">{m.open_map()}</Link>
+          <Link to="/map">{m.open_map()}</Link>
         </Button>
       </div>
     </header>

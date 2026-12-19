@@ -17,6 +17,22 @@ import { m } from '#/paraglide/messages'
 // and reuse the `m.*` labels the real UI shows. Tooling, docs and refactor
 // releases get none. `previews.test.ts` checks every key is a real release.
 export const previews: Record<string, ComponentType> = {
+  '1.10.0': () => (
+    <Figure>
+      <Shot className="relative isolate bg-black px-6 py-10 text-white">
+        <img
+          alt=""
+          src="/quebec-road.webp"
+          className="absolute inset-0 -z-10 size-full object-cover opacity-40 grayscale"
+        />
+        <div className="font-mono text-xs">{m.landing_region()}</div>
+        <strong className="my-3 block text-3xl tracking-tighter">
+          {m.landing_title()}
+        </strong>
+        <Chip className="bg-white text-black">{m.landing_find()}</Chip>
+      </Shot>
+    </Figure>
+  ),
   '1.9.0': () => (
     <Figure>
       <BeforeAfter

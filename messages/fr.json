@@ -236,5 +236,10 @@
   "history_spread_same": "{count} stations sur {total} affichent {price} ou moins, soit aussi la médiane.",
   "history_steps": "Tous les prix",
   "history_steps_caption": "Vérifiés toutes les heures.",
-  "history_col_from": "À partir du"
+  "history_col_from": "À partir du",
+  "landing_region": "Prix de l’essence au Québec",
+  "landing_title": "La route est à vous.",
+  "landing_intro": "Comparez les prix à la pompe près de chez vous ou sur votre trajet. Choisissez où faire le plein avant de partir.",
+  "landing_find": "Trouver une station",
+  "landing_history": "Voyez quand les prix ont tendance à baisser."
 }

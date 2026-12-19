@@ -146,7 +146,7 @@ export function StationDetails({
         <StationUpdated station={station} first={first} last={last} />
       </div>
       <Button variant="outline" size="sm" asChild>
-        <Link to="/" search={{ station: station.id, fuel }}>
+        <Link to="/map" search={{ station: station.id, fuel }}>
           <IconMapPin data-icon="inline-start" />
           {m.history_open_station()}
         </Link>

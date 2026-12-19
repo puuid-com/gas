@@ -9,20 +9,26 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as IndexRouteImport } from './routes/index'
 import { Route as SiteRouteImport } from './routes/_site'
+import { Route as MapRouteImport } from './routes/map'
+import { Route as SiteIndexRouteImport } from './routes/_site/index'
 import { Route as SiteChangelogRouteImport } from './routes/_site/changelog'
 import { Route as SiteHistoryRouteImport } from './routes/_site/history'
 import { Route as ApiSnapshotRouteImport } from './routes/api/snapshot'
 
-const IndexRoute = IndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const SiteRoute = SiteRouteImport.update({
   id: '/_site',
   getParentRoute: () => rootRouteImport,
+} as any)
+const MapRoute = MapRouteImport.update({
+  id: '/map',
+  path: '/map',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SiteIndexRoute = SiteIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => SiteRoute,
 } as any)
 const SiteChangelogRoute = SiteChangelogRouteImport.update({
   id: '/changelog',
@@ -41,60 +47,71 @@ const ApiSnapshotRoute = ApiSnapshotRouteImport.update({
 } as any)
 
 export interface FileRoutesByFullPath {
-  '/': typeof IndexRoute
+  '/': typeof SiteIndexRoute
+  '/map': typeof MapRoute
   '/changelog': typeof SiteChangelogRoute
   '/history': typeof SiteHistoryRoute
   '/api/snapshot': typeof ApiSnapshotRoute
 }
 export interface FileRoutesByTo {
-  '/': typeof IndexRoute
+  '/map': typeof MapRoute
   '/changelog': typeof SiteChangelogRoute
   '/history': typeof SiteHistoryRoute
   '/api/snapshot': typeof ApiSnapshotRoute
+  '/': typeof SiteIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
-  '/': typeof IndexRoute
   '/_site': typeof SiteRouteWithChildren
+  '/map': typeof MapRoute
   '/_site/changelog': typeof SiteChangelogRoute
   '/_site/history': typeof SiteHistoryRoute
   '/api/snapshot': typeof ApiSnapshotRoute
+  '/_site/': typeof SiteIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/changelog' | '/history' | '/api/snapshot'
+  fullPaths: '/' | '/map' | '/changelog' | '/history' | '/api/snapshot'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/changelog' | '/history' | '/api/snapshot'
+  to: '/map' | '/changelog' | '/history' | '/api/snapshot' | '/'
   id:
     | '__root__'
-    | '/'
     | '/_site'
+    | '/map'
     | '/_site/changelog'
     | '/_site/history'
     | '/api/snapshot'
+    | '/_site/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
-  IndexRoute: typeof IndexRoute
   SiteRoute: typeof SiteRouteWithChildren
+  MapRoute: typeof MapRoute
   ApiSnapshotRoute: typeof ApiSnapshotRoute
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/': {
-      id: '/'
-      path: '/'
-      fullPath: '/'
-      preLoaderRoute: typeof IndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/_site': {
       id: '/_site'
       path: ''
       fullPath: '/'
       preLoaderRoute: typeof SiteRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/map': {
+      id: '/map'
+      path: '/map'
+      fullPath: '/map'
+      preLoaderRoute: typeof MapRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_site/': {
+      id: '/_site/'
+      path: '/'
+      fullPath: '/'
+      preLoaderRoute: typeof SiteIndexRouteImport
+      parentRoute: typeof SiteRoute
     }
     '/_site/changelog': {
       id: '/_site/changelog'
@@ -123,18 +140,20 @@ declare module '@tanstack/react-router' {
 interface SiteRouteChildren {
   SiteChangelogRoute: typeof SiteChangelogRoute
   SiteHistoryRoute: typeof SiteHistoryRoute
+  SiteIndexRoute: typeof SiteIndexRoute
 }
 
 const SiteRouteChildren: SiteRouteChildren = {
   SiteChangelogRoute: SiteChangelogRoute,
   SiteHistoryRoute: SiteHistoryRoute,
+  SiteIndexRoute: SiteIndexRoute,
 }
 
 const SiteRouteWithChildren = SiteRoute._addFileChildren(SiteRouteChildren)
 
 const rootRouteChildren: RootRouteChildren = {
-  IndexRoute: IndexRoute,
   SiteRoute: SiteRouteWithChildren,
+  MapRoute: MapRoute,
   ApiSnapshotRoute: ApiSnapshotRoute,
 }
 export const routeTree = rootRouteImport

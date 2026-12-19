@@ -3,14 +3,12 @@ import { createFileRoute, stripSearchParams } from '@tanstack/react-router'
 import { useSelector } from '@tanstack/react-store'
 import { MapProvider } from 'react-map-gl/maplibre'
 import { IconRefresh } from '@tabler/icons-react'
-import { z } from 'zod'
+import { searchDefaults, searchSchema } from '#/lib/map-search'
 
 import { Logo } from '#/components/Logo'
 import { MapChrome } from '#/components/MapChrome'
 import { Button } from '#/components/ui/button'
 import { Skeleton } from '#/components/ui/skeleton'
-import { parseLatLng } from '#/lib/geo'
-import { FUELS } from '#/lib/stations'
 import { stationsQueryOptions } from '#/lib/stations.query'
 import { useTripStart } from '#/hooks/use-trip'
 import { useWakeLock } from '#/hooks/use-wake-lock'
@@ -18,45 +16,7 @@ import { initLocation, locationStore } from '#/stores/location'
 import { initTrip } from '#/stores/trip'
 import { m } from '#/paraglide/messages'
 
-const searchDefaults = {
-  fuel: 'regular',
-  view: 'map',
-  tab: 'stations',
-} as const
-
-const latLng = z
-  .string()
-  .refine((value) => parseLatLng(value) != null)
-  .optional()
-  .catch(undefined)
-// Search values are JSON-parsed first, so a name like "2020" arrives as a number.
-const placeName = z.coerce.string().max(120).optional().catch(undefined)
-
-const searchSchema = z.object({
-  fuel: z.enum(FUELS).default(searchDefaults.fuel).catch(searchDefaults.fuel),
-  view: z
-    .enum(['map', 'list'])
-    .default(searchDefaults.view)
-    .catch(searchDefaults.view),
-  tab: z
-    .enum(['stations', 'trip', 'regions'])
-    .default(searchDefaults.tab)
-    .catch(searchDefaults.tab),
-  region: z.string().optional().catch(undefined),
-  /** City id (src/lib/cities.ts): only its stations show. */
-  city: z.string().optional().catch(undefined),
-  station: z.string().optional().catch(undefined),
-  /** Trip destination as "lat,lng", with its display name. */
-  to: latLng,
-  toName: placeName,
-  /** Trip start; absent means "my location". */
-  from: latLng,
-  fromName: placeName,
-})
-
-export type AppSearch = z.infer<typeof searchSchema>
-
-export const Route = createFileRoute('/')({
+export const Route = createFileRoute('/map')({
   validateSearch: searchSchema,
   search: { middlewares: [stripSearchParams(searchDefaults)] },
   // Map, geolocation and storage are browser-only.

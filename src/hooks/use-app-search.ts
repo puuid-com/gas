@@ -1,7 +1,7 @@
 import { getRouteApi } from '@tanstack/react-router'
-import type { AppSearch } from '#/routes/index'
+import type { AppSearch } from '#/lib/map-search'
 
-const appRoute = getRouteApi('/')
+const appRoute = getRouteApi('/map')
 
 export function useAppSearch() {
   return appRoute.useSearch()

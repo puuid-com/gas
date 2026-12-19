@@ -4,7 +4,7 @@ import { SiteFooter } from '#/components/layout/SiteFooter'
 import { SiteHeader } from '#/components/layout/SiteHeader'
 import { m } from '#/paraglide/messages'
 
-// Layout for content pages. The map at `/` uses its own full-screen shell.
+// Layout for content pages. The map at `/map` uses its own full-screen shell.
 export const Route = createFileRoute('/_site')({
   component: SiteLayout,
 })
