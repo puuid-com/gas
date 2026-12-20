@@ -1,10 +1,5 @@
 import { PumpPrice } from '#/components/PumpPrice'
 import { Delta, Keys, LevelKeys } from '#/components/history/parts'
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '#/components/ui/tooltip'
 import { formatDay, formatDayTime, formatHour } from '#/lib/format'
 import { DAY } from '#/lib/history'
 import { fuelLabel, cents, price, tankDollars } from '#/lib/i18n'
@@ -109,7 +104,7 @@ export function Verdict({
             )}
           </div>
         </div>
-        {standing && <Distribution standing={standing} />}
+        {standing && <PriceScale standing={standing} />}
       </div>
       <dl className="grid grid-cols-2 gap-px border-t bg-border lg:grid-cols-4">
         {changes.map(({ label, change }) => (
@@ -205,73 +200,101 @@ function Stat({
   )
 }
 
-/** How long each price lasted over the past month, with the latest marked. */
-function Distribution({ standing }: { standing: Standing }) {
-  const { bins, step, now, days, levels } = standing
-  const tallest = Math.max(...bins.map((b) => b.share))
-  const index = Math.floor((now.price - bins[0].price) / step)
-  const left = ((index + 0.5) / bins.length) * 100
+/** Half the step between two prices, so one at a limit sits inside its zone. */
+const EDGE_CENTS = 0.5
+
+/** The past month from its lowest to its highest price, and the latest on it. */
+function PriceScale({ standing }: { standing: Standing }) {
+  const { now, days, min, max, minAt, maxAt, typical, levels } = standing
+  const gap = now.price - typical
+  const start = min - EDGE_CENTS
+  const end = max + EDGE_CENTS
+  const limit = (value: number) => Math.min(end, Math.max(start, value))
+  const edge = Math.min(EDGE_CENTS, (levels.high - levels.low) / 2)
+  // Without a low price there's no green, and likewise without a high one.
+  const lowEnd = levels.low < min ? start : limit(levels.low + edge)
+  const highStart = levels.high > max ? end : limit(levels.high - edge)
+  const zones: Array<{ level: Level; width: number }> = [
+    { level: 'low', width: lowEnd - start },
+    { level: 'usual', width: highStart - lowEnd },
+    { level: 'high', width: end - highStart },
+  ]
+  const left = ((now.price - start) / (end - start)) * 100
   return (
-    <figure className="flex min-w-0 flex-col gap-3 border-t p-5 sm:p-6 lg:border-t-0 lg:border-l">
+    <figure className="flex min-w-0 flex-col gap-6 border-t p-5 sm:p-6 lg:border-t-0 lg:border-l">
       <figcaption className="text-sm">
-        <strong className="font-semibold">{m.history_distribution()}</strong>
+        <strong className="font-semibold">{m.history_scale({ days })}</strong>
         <span className="block text-muted-foreground">
-          {m.history_distribution_caption({ days })}
+          {Math.abs(gap) < EDGE_CENTS
+            ? m.history_scale_typical({ typical: price(typical) })
+            : (gap > 0 ? m.history_scale_above : m.history_scale_below)({
+                amount: cents(gap),
+                typical: price(typical),
+                tank: tankDollars(gap),
+              })}
         </span>
       </figcaption>
-      <div className="mt-auto flex flex-col gap-1.5">
+      <div className="my-auto flex flex-col gap-2">
         <div className="relative pt-7">
           <div
             aria-hidden
-            className="pointer-events-none absolute inset-y-0 z-10 border-l-[1.5px] border-foreground"
+            className="pointer-events-none absolute inset-y-0 z-10 -translate-x-1/2 border-l-2 border-foreground"
             style={{ left: `${left}%` }}
+          />
+          <span
+            className="absolute top-0 px-2 text-sm leading-5 font-semibold whitespace-nowrap"
+            style={
+              left > 50 ? { right: `${100 - left}%` } : { left: `${left}%` }
+            }
           >
-            <span
-              className={cn(
-                'absolute top-0 bg-background px-1.5 text-xs font-semibold whitespace-nowrap',
-                left > 60 ? 'right-0' : 'left-0',
-              )}
-            >
-              {m.history_now_price({ price: price(now.price) })}
-            </span>
-          </div>
-          <div aria-hidden className="flex h-32 items-end gap-0.5 border-b">
-            {bins.map((bin) => (
-              <Tooltip key={bin.price}>
-                <TooltipTrigger asChild>
-                  <div className="flex h-full flex-1 items-end">
-                    <div
-                      className={cn('w-full', LEVEL_FILL[bin.level])}
-                      style={{
-                        height: bin.share
-                          ? `max(2px, ${(bin.share / tallest) * 100}%)`
-                          : 0,
-                      }}
-                    />
-                  </div>
-                </TooltipTrigger>
-                <TooltipContent>
-                  {m.history_distribution_bin({
-                    from: price(bin.price),
-                    to: price(bin.price + step - 0.1),
-                    percent: Math.round(bin.share * 100),
-                  })}
-                </TooltipContent>
-              </Tooltip>
-            ))}
+            {m.history_now_price({ price: price(now.price) })}
+          </span>
+          <div aria-hidden className="flex h-12 gap-0.5">
+            {zones
+              .filter((zone) => zone.width > 0)
+              .map((zone) => (
+                <div
+                  key={zone.level}
+                  className={LEVEL_FILL[zone.level]}
+                  style={{ flex: zone.width }}
+                />
+              ))}
           </div>
         </div>
-        <div
-          aria-hidden
-          className="flex justify-between text-xs text-muted-foreground tabular-nums"
-        >
-          <span>{price(standing.min)}</span>
-          <span>{price(standing.max)}</span>
-        </div>
+        <dl className="flex justify-between text-sm">
+          <Extreme label={m.history_lowest()} at={minAt} value={min} />
+          <Extreme
+            label={m.history_highest()}
+            at={maxAt}
+            value={max}
+            className="text-right"
+          />
+        </dl>
       </div>
       <Keys>
         <LevelKeys levels={levels} />
       </Keys>
     </figure>
+  )
+}
+
+function Extreme({
+  label,
+  at,
+  value,
+  className,
+}: {
+  label: string
+  at: number
+  value: number
+  className?: string
+}) {
+  return (
+    <div className={className}>
+      <dt className="text-xs text-muted-foreground">
+        {label} · {formatDay(at, getLocale())}
+      </dt>
+      <dd className="font-semibold tabular-nums">{price(value)}</dd>
+    </div>
   )
 }

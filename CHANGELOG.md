@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.12.0] - 2026-12-20
+
+### Changed
+
+- See where the price sits on one simple scale, from the lowest to the highest of the past 30 days, instead of a bar chart that was hard to read.
+- See how far the price is from the typical one, and what that comes to on 50 L.
+- The lowest and highest prices show the last day they were charged.
+
 ## [1.11.0] - 2026-12-20
 
 ### Added

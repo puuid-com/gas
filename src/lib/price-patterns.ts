@@ -128,8 +128,7 @@ const STANDING_DAYS = 30
 /** Less history than this says nothing about what's usual. */
 const STANDING_MIN_DAYS = 5
 
-const LEVELS = ['low', 'usual', 'high'] as const
-export type Level = (typeof LEVELS)[number]
+export type Level = 'low' | 'usual' | 'high'
 
 /** The dearest low price and the cheapest high one. */
 export interface Levels {
@@ -187,35 +186,23 @@ export function priceStanding(points: ReadonlyArray<PricePoint>) {
 
   const min = held[0].price
   const max = held[held.length - 1].price
-  const step = binSize(min, max)
-  const first = Math.floor(min / step)
-  const bins = Array.from(
-    { length: Math.floor(max / step) - first + 1 },
-    (_, i) => ({ price: (first + i) * step, low: 0, usual: 0, high: 0 }),
-  )
-  for (const h of held) {
-    const bin = bins[Math.floor(h.price / step) - first]
-    bin[levelOf(h.price, levels)] += h.time / total
-  }
+  const lastAt = (price: number) =>
+    shown.filter((p) => p.price === price).at(-1)!.at
 
   return {
     now,
     days,
     min,
     max,
+    /** When it was last that low, and that high. */
+    minAt: lastAt(min),
+    maxAt: lastAt(max),
     typical: quantile(0.5),
     levels,
     level: levelOf(now.price, levels),
     /** Share of the time the price was above or below the latest. */
     dearer: share((price) => price > now.price),
     cheaper: share((price) => price < now.price),
-    step,
-    bins: bins.map(({ price, ...shares }) => ({
-      price,
-      share: shares.low + shares.usual + shares.high,
-      // A bin can straddle two levels: it takes the one that lasted longer.
-      level: LEVELS.reduce((a, b) => (shares[b] > shares[a] ? b : a)),
-    })),
   }
 }
 

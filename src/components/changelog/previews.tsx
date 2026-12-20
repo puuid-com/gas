@@ -18,6 +18,52 @@ import { m } from '#/paraglide/messages'
 // and reuse the `m.*` labels the real UI shows. Tooling, docs and refactor
 // releases get none. `previews.test.ts` checks every key is a real release.
 export const previews: Record<string, ComponentType> = {
+  '1.12.0': () => (
+    <Figure>
+      <BeforeAfter
+        className="flex flex-col p-4"
+        before={
+          <>
+            <NowPrice />
+            <div className="flex h-16 items-end gap-0.5 border-b">
+              {[8, 24, 34, 60, 72, 100, 34, 42, 16, 26, 26, 0, 16, 0, 14].map(
+                (height, i) => (
+                  <span
+                    key={i}
+                    className={cn(
+                      'flex-1',
+                      i < 4 ? 'bg-tier-0' : i < 8 ? 'bg-tier-2' : 'bg-tier-4',
+                    )}
+                    style={{ height: `${height}%` }}
+                  />
+                ),
+              )}
+            </div>
+          </>
+        }
+        after={
+          <>
+            <NowPrice />
+            <div className="flex h-8 gap-0.5">
+              <span className="flex-[3] bg-tier-0" />
+              <span className="flex-[4] bg-tier-2" />
+              <span className="flex-[3] bg-tier-4" />
+            </div>
+            <div className="mt-2 flex justify-between">
+              <span>
+                {m.history_lowest()}{' '}
+                <strong>{formatPrice(141.9, getLocale())}</strong>
+              </span>
+              <span>
+                {m.history_highest()}{' '}
+                <strong>{formatPrice(166.9, getLocale())}</strong>
+              </span>
+            </div>
+          </>
+        }
+      />
+    </Figure>
+  ),
   '1.11.0': () => (
     <Figure>
       <BeforeAfter
@@ -469,6 +515,15 @@ export const previews: Record<string, ComponentType> = {
       />
     </Figure>
   ),
+}
+
+// The latest price, marked near the dear end of whatever is under it.
+function NowPrice() {
+  return (
+    <strong className="mr-[4%] border-r-2 border-foreground pr-2 pb-1.5 text-right">
+      {m.history_now_price({ price: formatPrice(166.9, getLocale()) })}
+    </strong>
+  )
 }
 
 // The old trend's heading, with a key to its morning and evening lines.

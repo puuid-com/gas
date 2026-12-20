@@ -155,13 +155,11 @@ describe('priceStanding', () => {
     expect(priceStanding([])).toBeNull()
   })
 
-  it('shares the month between its bars', () => {
-    const { bins, levels } = priceStanding(hourly(20, (d) => 140.9 + d))!
-    expect(bins).toHaveLength(20)
-    expect(bins.reduce((sum, b) => sum + b.share, 0)).toBeCloseTo(1)
-    expect(bins.filter((b) => b.level === 'low').at(-1)?.price).toBe(
-      Math.floor(levels.low),
-    )
+  it('dates the lowest and highest prices by their last time', () => {
+    const points = hourly(20, (d) => 150 + (d % 10))
+    const { minAt, maxAt, now } = priceStanding(points)!
+    expect(maxAt).toBe(now.at)
+    expect(minAt).toBe(points.filter((p) => p.price === 150).at(-1)?.at)
   })
 })
 
