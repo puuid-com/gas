@@ -110,7 +110,7 @@ export function Numbers({ children }: { children: React.ReactNode }) {
     <Collapsible open={open} onOpenChange={setOpen}>
       <CollapsibleTrigger asChild>
         <Button variant="outline" size="sm">
-          {open ? m.history_numbers_hide() : m.history_numbers_show()}
+          {open ? m.history_numbers_hide() : m.history_steps()}
         </Button>
       </CollapsibleTrigger>
       <CollapsibleContent className="mt-3 max-h-96 overflow-y-auto border">

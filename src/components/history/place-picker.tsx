@@ -5,6 +5,7 @@ import {
   IconBuildingCommunity,
   IconGasStation,
   IconMap,
+  IconSearch,
   IconSelector,
 } from '@tabler/icons-react'
 import { Button } from '#/components/ui/button'
@@ -54,7 +55,8 @@ export function PlacePicker({
           aria-label={`${m.history_place()}: ${name}`}
           className="h-9 w-full justify-between text-[13px] sm:w-72"
         >
-          <span className="truncate">{name}</span>
+          <IconSearch className="text-muted-foreground" />
+          <span className="flex-1 truncate text-left">{name}</span>
           <IconSelector className="text-muted-foreground" />
         </Button>
       </PopoverTrigger>

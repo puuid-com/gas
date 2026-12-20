@@ -6,6 +6,12 @@ export const RangeChart = lazy(() =>
 export const WeekChart = lazy(() =>
   import('./charts').then((charts) => ({ default: charts.WeekChart })),
 )
+export const GapChart = lazy(() =>
+  import('./charts').then((charts) => ({ default: charts.GapChart })),
+)
+export const DistributionChart = lazy(() =>
+  import('./charts').then((charts) => ({ default: charts.DistributionChart })),
+)
 export const MovesChart = lazy(() =>
   import('./charts').then((charts) => ({ default: charts.MovesChart })),
 )

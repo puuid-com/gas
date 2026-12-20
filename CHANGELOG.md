@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.13.0] - 2026-12-20
+
+### Added
+
+- See how often a station beat its region's median, by how much and what the difference means on 50 L. Compare a city or region with Quebec the same way.
+- Explore the distribution of daily prices, with the mean, median, middle 50% and standard deviation for the dates you choose.
+- Download daily prices, reference prices, gaps and check counts as a CSV, or export individual checks when available for the whole period.
+
+### Changed
+
+- Price history puts the trend beside the numbers. Follow the daily average inside each day's low-to-high range, or pick 7 days to see every check.
+
 ## [1.12.0] - 2026-12-20
 
 ### Changed

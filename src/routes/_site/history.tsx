@@ -114,12 +114,21 @@ export const Route = createFileRoute('/_site/history')({
   component: HistoryPage,
 })
 
-function Shell({ children }: { children: React.ReactNode }) {
+function Shell({
+  children,
+  controls,
+}: {
+  children: React.ReactNode
+  controls?: React.ReactNode
+}) {
   return (
-    <div className="mx-auto flex max-w-5xl flex-col gap-6 px-4 pt-6 pb-12">
-      <h1 className="text-2xl font-semibold tracking-tight">
-        {m.history_title()}
-      </h1>
+    <div className="mx-auto flex max-w-5xl flex-col gap-3 px-4 pt-4 pb-12 sm:gap-5 sm:pt-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-semibold tracking-tight max-sm:sr-only">
+          {m.history_title()}
+        </h1>
+        {controls}
+      </div>
       {children}
     </div>
   )
@@ -183,8 +192,7 @@ function StationPage({ id, market }: { id: string; market: Market }) {
   )
   if (!data)
     return (
-      <Shell>
-        <Controls market={market} name={m.history_station()} />
+      <Shell controls={<Controls market={market} name={m.history_station()} />}>
         <p className="border p-6 text-sm text-muted-foreground">
           {m.history_station_unknown()}
         </p>
@@ -241,8 +249,7 @@ function PlacePage({
 }) {
   const { fuel, station, city } = useHistorySearch()
   return (
-    <Shell>
-      <Controls market={market} name={name} />
+    <Shell controls={<Controls market={market} name={name} />}>
       {details}
       {history?.points.length ? (
         <PlaceTrends
@@ -287,7 +294,7 @@ function PlaceTrends({
   priceLabel: string
   children: React.ReactNode
 }) {
-  const { fuel, station } = useHistorySearch()
+  const { fuel } = useHistorySearch()
   const { points } = history
   const standing = priceStanding(points)
   const swing = dailySwing(points)
@@ -304,15 +311,14 @@ function PlaceTrends({
         place={name}
         fuel={fuel}
         priceLabel={priceLabel}
+        reference={reference}
       />
-      <div className="mt-6 flex flex-col gap-14">
+      <div className="mt-2 flex flex-col gap-10">
         <TrendSection
           history={history}
-          levels={levels}
           jumps={jumps}
           reference={reference}
           place={name}
-          moves={station != null}
         />
         <div className="grid gap-x-10 gap-y-14 lg:grid-cols-2">
           <HourSection
@@ -336,7 +342,7 @@ function Controls({ market, name }: { market: Market; name: string }) {
   const { fuel } = useHistorySearch()
   const setSearch = useSetHistorySearch()
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
       <PlacePicker
         name={name}
         regions={market.regions
@@ -347,8 +353,8 @@ function Controls({ market, name }: { market: Market; name: string }) {
       <FuelToggleGroup
         value={fuel}
         onValueChange={(value) => void setSearch({ fuel: value })}
-        className="w-auto"
-        itemClassName="flex-none px-3"
+        className="sm:w-auto"
+        itemClassName="sm:flex-none sm:px-3"
       />
     </div>
   )

@@ -1,5 +1,6 @@
 import { useId } from 'react'
 import {
+  Area,
   Bar,
   BarChart,
   CartesianGrid,
@@ -26,6 +27,7 @@ import {
   formatWeekday,
 } from '#/lib/format'
 import { DAY } from '#/lib/history'
+import { dailyGap, dailyHistogram } from '#/lib/price-analysis'
 import { clock, levelOf, priceTicks } from '#/lib/price-patterns'
 import { formatCount, stationsCount } from '#/lib/i18n'
 import { m } from '#/paraglide/messages'
@@ -162,7 +164,8 @@ const dayAxis = (days: ReadonlyArray<DayPrices>, locale: string) => ({
   ...QUIET_AXIS,
   dataKey: 'at',
   ticks: dayTicks(days),
-  interval: 0,
+  interval: 'preserveStartEnd' as const,
+  minTickGap: 14,
   tickMargin: 8,
   tickFormatter: (at: number) => formatDay(at, locale),
 })
@@ -173,56 +176,42 @@ const daysLabel = (at: number, weekly: boolean, locale: string) =>
     ? m.history_week_of({ date: formatDay(at, locale) })
     : `${formatWeekday((new Date(at * 1000).getUTCDay() + 6) % 7, locale, 'short')} ${formatDay(at, locale)}`
 
-/**
- * Each day as a bar from its lowest price to its highest, so a day's ups and
- * downs show without hiding the trend. Jumps carry their size.
- */
+const TREND_HEIGHT = 'aspect-auto h-56 w-full sm:h-72'
+const TREND_MARGIN = { ...MARGIN, right: 20 }
+
+/** Daily means and the full spread of checks, never a smoothed pump price. */
 export function RangeChart({
   days,
-  weekly,
-  now,
-  levels,
   jumps,
   reference,
   label,
 }: {
   days: ReadonlyArray<DayPrices>
-  /** Each row is seven days. */
-  weekly: boolean
-  now: number
-  levels: Levels
   jumps: ReadonlyArray<Jump>
-  /** What the line is, if there is one. */
   reference?: string
   label: string
 }) {
   const locale = getLocale()
-  const paint = useId()
-  const ticks = priceAxis([
-    now,
-    ...days.flatMap((d) => [d.low ?? [], d.high ?? []].flat()),
-    ...(reference ? days.flatMap((d) => d.reference ?? []) : []),
-  ])
-  const rises = new Map(jumps.map((j) => [j.at, j.rise]))
-  const price = (value: number | null) =>
-    value == null ? '—' : formatPrice(value, locale)
+  const ticks = priceAxis(
+    days.flatMap((d) => [d.low, d.high, d.reference].filter((v) => v != null)),
+  )
+  const last = days[days.length - 1]
+  const visibleJumps = jumps.filter(
+    (j) => j.at >= days[0].at && j.at <= last.at,
+  )
+  const largest = Math.max(...visibleJumps.map((j) => j.rise))
+  const data = days.map((d) => ({
+    ...d,
+    range: d.low == null || d.high == null ? null : [d.low, d.high],
+  }))
   return (
     <ChartContainer
       config={{}}
       role="figure"
       aria-label={label}
-      className="aspect-auto h-72 w-full sm:h-96"
+      className={TREND_HEIGHT}
     >
-      <ComposedChart
-        accessibilityLayer
-        data={days.map((d) => ({
-          ...d,
-          range: d.low == null || d.high == null ? null : [d.low, d.high],
-        }))}
-        margin={MARGIN}
-        barCategoryGap="15%"
-      >
-        <LevelPaint id={paint} levels={levels} />
+      <ComposedChart accessibilityLayer data={data} margin={TREND_MARGIN}>
         <CartesianGrid vertical={false} />
         <XAxis {...dayAxis(days, locale)} />
         <YAxis
@@ -232,97 +221,273 @@ export function RangeChart({
           ticks={ticks}
         />
         <ChartTooltip
-          cursor={{ fill: 'var(--muted)', opacity: 0.6 }}
           content={({ active, payload }) => {
             const d = payload[0]?.payload as DayPrices | undefined
-            if (!active || d?.high == null) return null
+            if (!active || d?.average == null) return null
             const rows: Array<Row> = [
-              { label: m.history_highest(), value: price(d.high) },
-              { label: m.history_col_average(), value: price(d.average) },
-              { label: m.history_lowest(), value: price(d.low) },
+              {
+                label: m.history_daily_mean(),
+                value: formatPrice(d.average, locale),
+                mark: 'bg-chart-line',
+              },
+              {
+                label: m.history_low_high(),
+                value: `${formatPrice(d.low!, locale)} – ${formatPrice(d.high!, locale)}`,
+              },
             ]
-            if (reference)
+            if (reference && d.reference != null) {
+              rows.push(
+                {
+                  label: reference,
+                  value: formatPrice(d.reference, locale),
+                  mark: 'bg-muted-foreground',
+                },
+                {
+                  label: m.history_gap(),
+                  value: formatSignedCents(dailyGap(d)!, locale),
+                },
+              )
+            }
+            const jump = visibleJumps.find((j) => j.at === d.at)
+            if (jump)
               rows.push({
-                label: reference,
-                value: price(d.reference),
-                mark: 'bg-muted-foreground',
+                label: m.history_jump(),
+                value: formatSignedCents(jump.rise, locale),
               })
+            rows.push({
+              label: m.history_checks(),
+              value: formatCount(d.checks),
+            })
             return (
-              <Readout title={daysLabel(d.at, weekly, locale)} rows={rows} />
+              <Readout title={daysLabel(d.at, false, locale)} rows={rows} />
             )
           }}
         />
-        <Bar
+        <Area
           dataKey="range"
+          fill="var(--chart-line)"
+          fillOpacity={0.14}
+          stroke="none"
+          activeDot={false}
           isAnimationActive={false}
-          shape={(bar: BarShape) => (
-            <RangeBar bar={bar} paint={paint} levels={levels} rises={rises} />
-          )}
         />
         {reference && (
           <Line
             dataKey="reference"
             stroke="var(--muted-foreground)"
+            strokeDasharray="5 4"
             strokeWidth={1.5}
-            strokeDasharray="5 3"
             dot={false}
-            activeDot={{ r: 4 }}
-            connectNulls
+            activeDot={{ r: 3 }}
             isAnimationActive={false}
           />
         )}
-        {nowDot(days[days.length - 1].at, now, levels, locale)}
+        <Line
+          dataKey="average"
+          stroke="var(--chart-line)"
+          strokeWidth={2.5}
+          dot={
+            days.length <= 35
+              ? { r: 2, fill: 'var(--chart-line)', strokeWidth: 0 }
+              : false
+          }
+          activeDot={{ r: 4 }}
+          isAnimationActive={false}
+        />
+        {last.average != null && (
+          <ReferenceDot
+            x={last.at}
+            y={last.average}
+            r={5}
+            stroke="var(--background)"
+            strokeWidth={2}
+            fill="var(--chart-line)"
+          />
+        )}
+        {days.length <= 90 &&
+          visibleJumps.map((jump) => {
+            const day = days.find((d) => d.at === jump.at)
+            if (day?.high == null) return null
+            return (
+              <ReferenceDot
+                key={jump.at}
+                x={jump.at}
+                y={day.high}
+                r={0}
+                label={{
+                  value: formatSignedCents(jump.rise, locale),
+                  position: 'top',
+                  offset: 7,
+                  className:
+                    jump.rise === largest ? HALO : `${HALO} max-sm:hidden`,
+                }}
+              />
+            )
+          })}
       </ComposedChart>
     </ChartContainer>
   )
 }
 
-/** Pixels for a day whose price never moved. */
-const FLAT_HEIGHT = 6
-
-interface BarShape {
-  x?: number
-  y?: number
-  width?: number
-  height?: number
-  payload?: DayPrices
+/** The difference of same-day averages: negative means a saving. */
+export function GapChart({
+  days,
+  label,
+}: {
+  days: ReadonlyArray<DayPrices>
+  label: string
+}) {
+  const locale = getLocale()
+  const data = days.map((d) => ({ ...d, gap: dailyGap(d) }))
+  const ticks = priceAxis([0, ...data.flatMap((d) => d.gap ?? [])])
+  return (
+    <ChartContainer
+      config={{}}
+      role="figure"
+      aria-label={label}
+      className={TREND_HEIGHT}
+    >
+      <BarChart
+        accessibilityLayer
+        data={data}
+        margin={TREND_MARGIN}
+        barCategoryGap="12%"
+      >
+        <CartesianGrid vertical={false} />
+        <XAxis {...dayAxis(days, locale)} />
+        <YAxis
+          {...QUIET_AXIS}
+          width={Y_WIDTH}
+          domain={[ticks[0], ticks[ticks.length - 1]]}
+          ticks={ticks}
+          tickFormatter={(v: number) =>
+            v > 0 ? `+${v}` : String(v).replace('-', '−')
+          }
+        />
+        <ChartTooltip
+          cursor={{ fill: 'var(--muted)' }}
+          content={({ active, payload }) => {
+            const d = payload[0]?.payload as (typeof data)[number] | undefined
+            if (!active || d?.gap == null) return null
+            return (
+              <Readout
+                title={daysLabel(d.at, false, locale)}
+                rows={[
+                  {
+                    label: m.history_gap(),
+                    value: formatSignedCents(d.gap, locale),
+                  },
+                  {
+                    label: m.history_daily_mean(),
+                    value: formatPrice(d.average!, locale),
+                  },
+                  {
+                    label: m.history_benchmark(),
+                    value: formatPrice(d.reference!, locale),
+                  },
+                ]}
+              />
+            )
+          }}
+        />
+        <Bar dataKey="gap" maxBarSize={40} isAnimationActive={false}>
+          {data.map((d) => (
+            <Cell
+              key={d.at}
+              fill={d.gap! < 0 ? LEVEL_FILL.low : LEVEL_FILL.high}
+            />
+          ))}
+        </Bar>
+        <ReferenceLine y={0} stroke="var(--foreground)" />
+        {data
+          .filter((d) => d.gap === 0)
+          .map((d) => (
+            <ReferenceDot
+              key={d.at}
+              x={d.at}
+              y={0}
+              r={2.5}
+              stroke="none"
+              fill={LEVEL_FILL.usual}
+            />
+          ))}
+      </BarChart>
+    </ChartContainer>
+  )
 }
 
-function RangeBar({
-  bar: { x = 0, y = 0, width = 0, height = 0, payload },
-  paint,
-  levels,
-  rises,
+/** No trimmed tails: every day shown in the table contributes to one bin. */
+export function DistributionChart({
+  days,
+  label,
 }: {
-  bar: BarShape
-  paint: string
-  levels: Levels
-  rises: ReadonlyMap<number, number>
+  days: ReadonlyArray<DayPrices>
+  label: string
 }) {
-  if (payload?.low == null) return null
-  const wide = Math.min(18, width)
-  // A price that didn't move all day still needs something to see.
-  const tall = Math.max(FLAT_HEIGHT, height)
-  const rise = rises.get(payload.at)
+  const locale = getLocale()
+  const bins = dailyHistogram(days)
+  const latest = days[days.length - 1].average
+  const ticks = priceTicks([0, ...bins.map((b) => b.count)])
   return (
-    <g>
-      <rect
-        x={x + (width - wide) / 2}
-        y={y - (tall - height) / 2}
-        width={wide}
-        height={tall}
-        fill={
-          height < FLAT_HEIGHT
-            ? LEVEL_FILL[levelOf(payload.low, levels)]
-            : `url(#${paint})`
-        }
-      />
-      {rise != null && (
-        <text x={x + width / 2} y={y - 9} textAnchor="middle" className={HALO}>
-          {formatSignedCents(rise, getLocale())}
-        </text>
-      )}
-    </g>
+    <ChartContainer
+      config={{}}
+      role="figure"
+      aria-label={label}
+      className={TREND_HEIGHT}
+    >
+      <BarChart
+        accessibilityLayer
+        data={bins}
+        margin={TREND_MARGIN}
+        barCategoryGap="6%"
+      >
+        <CartesianGrid vertical={false} />
+        <XAxis
+          {...QUIET_AXIS}
+          dataKey="low"
+          tickMargin={8}
+          minTickGap={14}
+          tickFormatter={(v: number) => formatPrice(v, locale)}
+        />
+        <YAxis
+          {...QUIET_AXIS}
+          width={Y_WIDTH}
+          domain={[0, ticks[ticks.length - 1]]}
+          ticks={ticks}
+        />
+        <ChartTooltip
+          cursor={{ fill: 'var(--muted)' }}
+          content={({ active, payload }) => {
+            const bin = payload[0]?.payload as (typeof bins)[number] | undefined
+            if (!active || !bin) return null
+            const title =
+              bin.low === bin.high
+                ? formatCents(bin.low, locale)
+                : `${formatPrice(bin.low, locale)}–${formatCents(bin.high, locale)}`
+            return (
+              <Readout
+                title={title}
+                rows={[
+                  { label: m.history_days(), value: formatCount(bin.count) },
+                ]}
+              />
+            )
+          }}
+        />
+        <Bar dataKey="count" maxBarSize={64} isAnimationActive={false}>
+          {bins.map((b) => (
+            <Cell
+              key={b.low}
+              fill={
+                latest != null && latest >= b.low && latest <= b.high
+                  ? 'var(--chart-line)'
+                  : 'var(--muted-foreground)'
+              }
+            />
+          ))}
+        </Bar>
+      </BarChart>
+    </ChartContainer>
   )
 }
 
@@ -330,19 +495,16 @@ function RangeBar({
 export function WeekChart({
   points,
   days,
-  levels,
   reference,
   label,
 }: {
   points: ReadonlyArray<PricePoint>
   /** The days to show. */
   days: ReadonlyArray<DayPrices>
-  levels: Levels
   reference?: string
   label: string
 }) {
   const locale = getLocale()
-  const paint = useId()
   const from = days[0].at - DAY / 2
   // Days drawn as equal bands, like the chart of moves underneath.
   const data = points.flatMap((p) => {
@@ -360,10 +522,9 @@ export function WeekChart({
       config={{}}
       role="figure"
       aria-label={label}
-      className="aspect-auto h-72 w-full sm:h-96"
+      className={TREND_HEIGHT}
     >
-      <LineChart accessibilityLayer data={data} margin={MARGIN}>
-        <LevelPaint id={paint} levels={levels} line />
+      <LineChart accessibilityLayer data={data} margin={TREND_MARGIN}>
         <CartesianGrid
           verticalValues={days.map((d) => d.at - DAY / 2)}
           syncWithTicks={false}
@@ -385,7 +546,11 @@ export function WeekChart({
             const p = payload[0]?.payload as PricePoint | undefined
             if (!active || !p) return null
             const rows: Array<Row> = [
-              { label: m.history_price(), value: formatPrice(p.price, locale) },
+              {
+                label: m.history_price(),
+                value: formatPrice(p.price, locale),
+                mark: 'bg-chart-line',
+              },
             ]
             if (reference && p.reference != null)
               rows.push({
@@ -399,6 +564,7 @@ export function WeekChart({
         {reference && (
           <Line
             dataKey="reference"
+            type="stepAfter"
             stroke="var(--muted-foreground)"
             strokeWidth={1.5}
             strokeDasharray="5 3"
@@ -409,14 +575,22 @@ export function WeekChart({
         )}
         <Line
           dataKey="price"
-          stroke={`url(#${paint})`}
+          type="stepAfter"
+          stroke="var(--chart-line)"
           strokeWidth={2.5}
           strokeLinejoin="round"
           dot={false}
           activeDot={{ r: 4, fill: 'var(--foreground)' }}
           isAnimationActive={false}
         />
-        {nowDot(last.x, last.price, levels, locale)}
+        <ReferenceDot
+          x={last.x}
+          y={last.price}
+          r={5}
+          fill="var(--chart-line)"
+          stroke="var(--background)"
+          strokeWidth={2}
+        />
       </LineChart>
     </ChartContainer>
   )

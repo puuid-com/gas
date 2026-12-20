@@ -47,9 +47,13 @@ refreshed every few minutes).
   a time: Quebec, a region, a city or a station. It opens on the latest price
   and whether it is low, usual or high: where it falls among the prices of the
   past 30 days, each counting for as long as it lasted
-  (`src/lib/price-patterns.ts`). Then come each day's range with the jumps
-  marked, how many stations raised or cut their price, today hour by hour
-  beside the usual, the cheapest times of the week, what every station charges
+  (`src/lib/price-patterns.ts`). Pick a period to see the daily average and
+  range, or every check for 7 days. Compare a station with its region or a city
+  or region with Quebec, explore the distribution and download daily data or
+  individual checks as CSV. Each observed day has equal weight in the period
+  statistics, including today so far. The page also shows how many stations
+  raised or cut their price, today hour by hour beside the usual, the cheapest
+  times of the week, what every station charges
   now, and all the regions with their changes. Places whose prices jump then
   slide back for days also get the current slide beside the previous one.
 - **Probably not updated** — a station whose prices haven't changed in 7 days
@@ -131,6 +135,8 @@ tunnel.
   server functions in `src/lib/history.functions.ts`
 - `src/lib/price-patterns.ts` — low or high, daily ranges, jumps and times of
   the week, worked out from the saved prices
+- `src/lib/price-analysis.ts` — daily comparisons, descriptive statistics,
+  histogram and CSV export
 - `src/routes/_site/history.tsx`, `src/components/history/` — the history page
 - `src/hooks/use-trip.ts` — the trip in the URL, its route and corridor
 - `src/stores/location.ts` — live position, drive mode, follow, radius

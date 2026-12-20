@@ -1,18 +1,21 @@
 import {
+  IconChartBar,
+  IconChartHistogram,
+  IconChartLine,
+  IconDownload,
+  IconTable,
+} from '@tabler/icons-react'
+import { ComparisonStats, PeriodStats } from './statistics'
+import {
+  DistributionChart,
+  GapChart,
   HourChart,
   MovesChart,
   RangeChart,
   SlideChart,
   WeekChart,
 } from '#/components/history/lazy-charts'
-import {
-  Delta,
-  Key,
-  Keys,
-  LevelKeys,
-  Numbers,
-  Section,
-} from '#/components/history/parts'
+import { Delta, Key, Keys, Numbers, Section } from '#/components/history/parts'
 import {
   Table,
   TableBody,
@@ -21,6 +24,14 @@ import {
   TableHeader,
   TableRow,
 } from '#/components/ui/table'
+import { Button } from '#/components/ui/button'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '#/components/ui/dropdown-menu'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '#/components/ui/tabs'
 import { ToggleGroup, ToggleGroupItem } from '#/components/ui/toggle-group'
 import {
   useHistorySearch,
@@ -33,7 +44,13 @@ import {
   formatSignedCents,
   formatWeekday,
 } from '#/lib/format'
-import { DAY, RANGES, RANGE_DAYS } from '#/lib/history'
+import { RANGES, RANGE_DAYS } from '#/lib/history'
+import {
+  analyzeDays,
+  checksCsv,
+  dailyCsv,
+  dailyGap,
+} from '#/lib/price-analysis'
 import { formatCount, cents, price, tankDollars } from '#/lib/i18n'
 import {
   BLOCK_HOURS,
@@ -47,6 +64,7 @@ import { medianGap } from '#/lib/pricing'
 import { m } from '#/paraglide/messages'
 import { getLocale } from '#/paraglide/runtime'
 import type { PlaceHistory, PricePoint, Range } from '#/lib/history'
+import type { DayStats } from '#/lib/price-analysis'
 import type {
   DayPrices,
   Jump,
@@ -81,12 +99,13 @@ function RangeToggle() {
         if (value) void setSearch({ range: value as Range })
       }}
       aria-label={m.history_range()}
+      className="w-full sm:w-fit"
     >
       {RANGES.map((r) => (
         <ToggleGroupItem
           key={r}
           value={r}
-          className="h-9 px-3 text-[13px] data-[state=on]:bg-foreground data-[state=on]:text-background"
+          className="h-9 flex-1 text-[13px] data-[state=on]:bg-foreground data-[state=on]:text-background sm:flex-none"
         >
           {rangeLabel(r)}
         </ToggleGroupItem>
@@ -95,48 +114,27 @@ function RangeToggle() {
   )
 }
 
-/** How the place compares with its reference over these days, in a sentence. */
-function gapText(days: ReadonlyArray<DayPrices>, place: string) {
-  const gaps = days.flatMap((d) =>
-    d.average == null || d.reference == null ? [] : [d.average - d.reference],
-  )
-  if (!gaps.length) return null
-  const gap = gaps.reduce((sum, g) => sum + g, 0) / gaps.length
-  if (Math.abs(gap) < 0.05) return m.history_gap_same({ place })
-  return gap < 0
-    ? m.history_gap_below({ amount: cents(gap), place })
-    : m.history_gap_above({ amount: cents(gap), place })
-}
+const PANEL =
+  'grid min-w-0 gap-5 pt-4 md:grid-cols-[minmax(0,1fr)_15rem] md:gap-8'
+const TAB = 'px-1 text-[13px] sm:px-3 sm:text-sm [&_svg]:max-sm:hidden'
 
-const WEEKLY_DAYS = 120
-
-/** The price over the chosen period, and who moved it. */
+/** All views use the same calendar days, including the latest partial day. */
 export function TrendSection({
   history: { points, days },
-  levels,
   jumps,
   reference,
   place,
-  moves,
 }: {
   history: PlaceHistory
-  levels: Levels
   jumps: ReadonlyArray<Jump>
-  /** The place whose median it's compared with, if any. */
   reference?: string
   place: string
-  /** List each price change rather than each day, for a single station. */
-  moves: boolean
 }) {
   const locale = getLocale()
-  const { range } = useHistorySearch()
+  const { range, station } = useHistorySearch()
   const shown = days.slice(-RANGE_DAYS[range])
-  const sold = shown.flatMap((d) =>
-    d.low == null || d.high == null
-      ? []
-      : [{ at: d.at, low: d.low, high: d.high }],
-  )
-  if (!sold.length)
+  const stats = analyzeDays(shown)
+  if (!stats)
     return (
       <Section
         title={m.history_trend()}
@@ -144,93 +142,287 @@ export function TrendSection({
         aside={<RangeToggle />}
       />
     )
-  const low = sold.reduce((a, b) => (b.low <= a.low ? b : a))
-  const high = sold.reduce((a, b) => (b.high >= a.high ? b : a))
-  // Two pixels per day is too thin to read: a long history is drawn by week.
-  const weekly = shown.length > WEEKLY_DAYS
-  const rows = weekly ? weeklyPrices(shown) : shown
-  const label = `${m.history_trend()}: ${place}`
-  const counted = shown.some((d) => d.raised != null)
-  const referenceLabel =
-    reference && m.history_region_median({ region: reference })
 
+  const comparison = stats.comparison
+  const benchmark =
+    reference && comparison
+      ? m.history_region_median({ region: reference })
+      : undefined
+  const label = `${m.history_trend()}: ${place}`
+  const from = shown[0].at
+  const to = shown[shown.length - 1].at
+  // Points are a suffix of the same checks that made the daily means.
+  const detail = stats.checks <= points.length ? points : undefined
   return (
     <Section
       title={m.history_trend()}
-      caption={
-        <>
-          {m.history_extremes({
-            low: price(low.low),
-            lowDate: formatDay(low.at, locale),
-            high: price(high.high),
-            highDate: formatDay(high.at, locale),
-          })}{' '}
-          {reference && gapText(shown, reference)}
-        </>
-      }
       aside={<RangeToggle />}
-    >
-      <Keys>
-        <LevelKeys levels={levels} />
-        {referenceLabel && (
-          <span className="flex items-center gap-1.5">
-            <span
-              aria-hidden
-              className="w-4 border-t-[1.5px] border-dashed border-muted-foreground"
-            />
-            {referenceLabel}
+      caption={
+        <span className="flex flex-wrap gap-x-2 text-[13px] tabular-nums">
+          <span>
+            {formatDay(from, locale)} – {formatDay(to, locale)}
           </span>
-        )}
-        <span className="ml-auto">¢/L</span>
-      </Keys>
-      <div className="flex flex-col gap-3">
-        {range === '1w' ? (
-          <WeekChart
+          <span>
+            {m.history_coverage({
+              days: stats.count,
+              checks: formatCount(stats.checks),
+            })}
+          </span>
+        </span>
+      }
+    >
+      <Tabs
+        key={benchmark ?? ''}
+        defaultValue="trend"
+        className="min-w-0 gap-0"
+      >
+        <div className="flex items-center justify-between gap-2 border-b pb-1">
+          <TabsList
+            variant="line"
+            aria-label={label}
+            className="gap-1 p-0 max-sm:flex-1"
+          >
+            <TabsTrigger className={TAB} value="trend">
+              <IconChartLine />
+              {m.history_price()}
+            </TabsTrigger>
+            {benchmark && (
+              <TabsTrigger className={TAB} value="gap">
+                <IconChartBar />
+                {m.history_gap()}
+              </TabsTrigger>
+            )}
+            <TabsTrigger className={TAB} value="distribution">
+              <IconChartHistogram />
+              {m.history_distribution()}
+            </TabsTrigger>
+            <TabsTrigger className={TAB} value="data">
+              <IconTable />
+              {m.history_data()}
+            </TabsTrigger>
+          </TabsList>
+          <ExportMenu days={shown} points={detail} checks={stats.checks} />
+        </div>
+        <TabsContent value="trend">
+          <PriceTrend
+            days={shown}
             points={points}
-            days={rows}
-            levels={levels}
-            reference={referenceLabel}
+            jumps={jumps}
+            benchmark={benchmark}
             label={label}
+            stats={stats}
           />
-        ) : (
-          <RangeChart
-            days={rows}
-            weekly={weekly}
-            now={points[points.length - 1].price}
-            levels={levels}
-            jumps={weekly ? [] : jumps}
-            reference={referenceLabel}
-            label={label}
-          />
-        )}
-        {counted && (
-          <div className="flex flex-col gap-2 border-t pt-4">
-            <div className="flex flex-wrap items-baseline gap-x-5 gap-y-1 text-xs text-muted-foreground">
-              <h3 className="text-sm font-medium text-foreground">
-                {weekly ? m.history_moves_week() : m.history_moves()}
-              </h3>
-              <Key mark="bg-tier-4">{m.history_raised()}</Key>
-              <Key mark="bg-tier-0">{m.history_cut()}</Key>
+        </TabsContent>
+        {reference && comparison && (
+          <TabsContent value="gap">
+            <div className={PANEL}>
+              <div className="min-w-0">
+                <Keys>
+                  <span>{m.history_gap_title({ region: reference })}</span>
+                  <span className="ml-auto">¢/L</span>
+                </Keys>
+                <GapChart
+                  days={shown}
+                  label={m.history_gap_title({ region: reference })}
+                />
+                <p className="text-muted-foreground">
+                  {m.history_gap_method()}
+                </p>
+              </div>
+              <ComparisonStats comparison={comparison} place={reference} />
             </div>
-            <MovesChart days={rows} weekly={weekly} label={m.history_moves()} />
+          </TabsContent>
+        )}
+        <TabsContent value="distribution">
+          <div className={PANEL}>
+            <div className="min-w-0">
+              <Keys>
+                <Key mark="bg-muted-foreground">{m.history_histogram()}</Key>
+                <Key mark="bg-chart-line">
+                  {m.history_latest_day({
+                    price: price(shown[shown.length - 1].average),
+                  })}
+                </Key>
+                <span className="ml-auto">¢/L</span>
+              </Keys>
+              <DistributionChart days={shown} label={m.history_histogram()} />
+              <p className="text-muted-foreground">{m.history_method()}</p>
+            </div>
+            <PeriodStats stats={stats} />
           </div>
-        )}
-      </div>
-      <Numbers>
-        {moves && RANGE_DAYS[range] <= 30 ? (
-          <MoveTable
-            points={points.filter((p) => p.at >= shown[0].at - DAY / 2)}
-          />
-        ) : (
-          <DayTable days={shown} />
-        )}
-      </Numbers>
+        </TabsContent>
+        <TabsContent value="data" className="flex min-w-0 flex-col gap-3 pt-4">
+          <p className="text-muted-foreground">{m.history_method()}</p>
+          {station && detail && (
+            <Numbers>
+              <MoveTable points={detail} count={stats.checks} />
+            </Numbers>
+          )}
+          <div className="border [&_[data-slot=table-container]]:max-h-96">
+            <DayTable days={shown} benchmark={benchmark} />
+          </div>
+        </TabsContent>
+      </Tabs>
     </Section>
   )
 }
 
+function PriceTrend({
+  days,
+  points,
+  jumps,
+  benchmark,
+  label,
+  stats,
+}: {
+  days: Array<DayPrices>
+  points: ReadonlyArray<PricePoint>
+  jumps: ReadonlyArray<Jump>
+  benchmark?: string
+  label: string
+  stats: DayStats
+}) {
+  const week = useHistorySearch().range === '1w'
+  const { comparison } = stats
+  return (
+    <>
+      <div className={PANEL}>
+        <div className="min-w-0">
+          <Keys>
+            <span className="flex items-center gap-1.5">
+              <span aria-hidden className="h-0.5 w-4 bg-chart-line" />
+              {week ? m.history_each_check() : m.history_daily_mean()}
+            </span>
+            {!week && <Key mark="bg-chart-line/20">{m.history_low_high()}</Key>}
+            {benchmark && (
+              <span className="flex items-center gap-1.5">
+                <span
+                  aria-hidden
+                  className="w-4 border-t-[1.5px] border-dashed border-muted-foreground"
+                />
+                {benchmark}
+              </span>
+            )}
+            <span className="ml-auto">¢/L</span>
+          </Keys>
+          {week ? (
+            <WeekChart
+              points={points}
+              days={days}
+              reference={benchmark}
+              label={label}
+            />
+          ) : (
+            <RangeChart
+              days={days}
+              jumps={jumps}
+              reference={benchmark}
+              label={label}
+            />
+          )}
+          {comparison && benchmark && (
+            <p className="mt-2 text-[13px] text-muted-foreground">
+              {m.history_cheaper_days({
+                benchmark,
+                below: comparison.below,
+                total: comparison.paired,
+              })}
+            </p>
+          )}
+        </div>
+        <PeriodStats stats={stats} />
+      </div>
+      {days.some((d) => d.raised != null) && <MarketMoves days={days} />}
+    </>
+  )
+}
+
+function ExportMenu({
+  days,
+  points,
+  checks,
+}: {
+  days: ReadonlyArray<DayPrices>
+  points?: ReadonlyArray<PricePoint>
+  checks: number
+}) {
+  const { fuel, station, city, region } = useHistorySearch()
+  const download = (grain: 'daily' | 'checks', csv: string) => {
+    const url = URL.createObjectURL(
+      new Blob([csv], { type: 'text/csv;charset=utf-8' }),
+    )
+    const link = document.createElement('a')
+    const from = new Date(days[0].at * 1000).toISOString().slice(0, 10)
+    const to = new Date(days[days.length - 1].at * 1000)
+      .toISOString()
+      .slice(0, 10)
+    link.href = url
+    link.download = `gas-${station ?? city ?? region ?? 'quebec'}-${fuel}-${grain}-${from}-${to}.csv`
+    link.click()
+    setTimeout(() => URL.revokeObjectURL(url), 0)
+  }
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-label={m.history_csv()}
+          title={m.history_csv()}
+          className="shrink-0 px-2 text-muted-foreground"
+        >
+          <IconDownload />
+          <span className="hidden sm:inline">{m.history_csv()}</span>
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-auto">
+        <DropdownMenuItem onSelect={() => download('daily', dailyCsv(days))}>
+          {m.history_csv_days()}
+        </DropdownMenuItem>
+        {points ? (
+          <DropdownMenuItem
+            onSelect={() => download('checks', checksCsv(points, checks))}
+          >
+            {m.history_csv_checks()}
+          </DropdownMenuItem>
+        ) : (
+          <DropdownMenuItem disabled>
+            {m.history_csv_shorter()}
+          </DropdownMenuItem>
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
+
+function MarketMoves({ days }: { days: Array<DayPrices> }) {
+  const weekly = days.length > 120
+  return (
+    <div className="mt-4 flex flex-col gap-2 border-t pt-4">
+      <div className="flex flex-wrap items-baseline gap-x-5 gap-y-1 text-xs text-muted-foreground">
+        <h3 className="text-sm font-medium text-foreground">
+          {weekly ? m.history_moves_week() : m.history_moves()}
+        </h3>
+        <Key mark="bg-tier-4">{m.history_raised()}</Key>
+        <Key mark="bg-tier-0">{m.history_cut()}</Key>
+      </div>
+      <MovesChart
+        days={weekly ? weeklyPrices(days) : days}
+        weekly={weekly}
+        label={m.history_moves()}
+      />
+    </div>
+  )
+}
+
 /** Every price a station posted, latest first, with its move. */
-function MoveTable({ points }: { points: ReadonlyArray<PricePoint> }) {
+function MoveTable({
+  points,
+  count,
+}: {
+  points: ReadonlyArray<PricePoint>
+  count: number
+}) {
   return (
     <Table>
       <TableHeader>
@@ -241,7 +433,7 @@ function MoveTable({ points }: { points: ReadonlyArray<PricePoint> }) {
         </TableRow>
       </TableHeader>
       <TableBody>
-        {priceMoves(points)
+        {priceMoves(points.slice(-count))
           .reverse()
           .map((move) => (
             <TableRow key={move.at}>
@@ -259,19 +451,34 @@ function MoveTable({ points }: { points: ReadonlyArray<PricePoint> }) {
   )
 }
 
-function DayTable({ days }: { days: ReadonlyArray<DayPrices> }) {
+function DayTable({
+  days,
+  benchmark,
+}: {
+  days: ReadonlyArray<DayPrices>
+  benchmark?: string
+}) {
   const counted = days.some((d) => d.raised != null)
   return (
     <Table>
-      <TableHeader>
+      <TableHeader className="sticky top-0 z-10 bg-background">
         <TableRow>
-          <TableHead>{m.history_col_date()}</TableHead>
-          <TableHead className="text-right">{m.history_lowest()}</TableHead>
-          <TableHead className="text-right">{m.history_highest()}</TableHead>
+          <TableHead className="sticky left-0 bg-background">
+            {m.history_col_date()}
+          </TableHead>
           <TableHead className="text-right">
-            {m.history_col_average()}
+            {m.history_col_average()} · ¢/L
           </TableHead>
           <TableHead className="text-right">{m.history_col_change()}</TableHead>
+          <TableHead className="text-right">{m.history_lowest()}</TableHead>
+          <TableHead className="text-right">{m.history_highest()}</TableHead>
+          {benchmark && (
+            <>
+              <TableHead className="text-right">{benchmark}</TableHead>
+              <TableHead className="text-right">{m.history_gap()}</TableHead>
+            </>
+          )}
+          <TableHead className="text-right">{m.history_checks()}</TableHead>
           {counted && (
             <>
               <TableHead className="text-right">{m.history_raised()}</TableHead>
@@ -284,17 +491,15 @@ function DayTable({ days }: { days: ReadonlyArray<DayPrices> }) {
         {days
           .map((d, i) => {
             const before = i ? days[i - 1].average : null
+            const gap = dailyGap(d)
             return (
-              <TableRow key={d.at}>
-                <TableCell>{formatDay(d.at, getLocale())}</TableCell>
-                {[d.low, d.high, d.average].map((value, column) => (
-                  <TableCell
-                    key={['low', 'high', 'average'][column]}
-                    className="text-right tabular-nums"
-                  >
-                    {price(value)}
-                  </TableCell>
-                ))}
+              <TableRow key={d.at} className="tabular-nums">
+                <TableCell className="sticky left-0 bg-background">
+                  {formatDay(d.at, getLocale())}
+                </TableCell>
+                <TableCell className="text-right font-medium">
+                  {price(d.average)}
+                </TableCell>
                 <TableCell className="text-right">
                   {before == null || d.average == null ? (
                     '—'
@@ -302,6 +507,19 @@ function DayTable({ days }: { days: ReadonlyArray<DayPrices> }) {
                     <Delta cents={medianGap(d.average, before)} />
                   )}
                 </TableCell>
+                <TableCell className="text-right">{price(d.low)}</TableCell>
+                <TableCell className="text-right">{price(d.high)}</TableCell>
+                {benchmark && (
+                  <>
+                    <TableCell className="text-right">
+                      {price(d.reference)}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      {gap == null ? '—' : <Delta cents={gap} />}
+                    </TableCell>
+                  </>
+                )}
+                <TableCell className="text-right">{d.checks}</TableCell>
                 {counted && (
                   <>
                     <TableCell className="text-right tabular-nums">
@@ -346,7 +564,9 @@ export function HourSection({
               lower: swing.lower,
               total: swing.total,
             })} ${tankDollars(swing.cents)}.`
-          : m.history_hours_flat()
+          : swing
+            ? m.history_hours_flat()
+            : m.history_hours_short()
       }
     >
       <Keys>

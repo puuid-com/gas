@@ -18,6 +18,75 @@ import { m } from '#/paraglide/messages'
 // and reuse the `m.*` labels the real UI shows. Tooling, docs and refactor
 // releases get none. `previews.test.ts` checks every key is a real release.
 export const previews: Record<string, ComponentType> = {
+  '1.13.0': () => (
+    <Figure>
+      <BeforeAfter
+        className="flex flex-col gap-3 p-4"
+        before={
+          <>
+            <strong>{m.history_trend()}</strong>
+            <svg viewBox="0 0 200 82" className="w-full" aria-hidden>
+              {DAILY_RANGES.map(([high, low], i) => (
+                <rect
+                  key={i}
+                  x={i * 17}
+                  y={high + 6}
+                  width={12}
+                  height={low - high}
+                  className={
+                    high < 16
+                      ? 'fill-tier-4'
+                      : low > 50
+                        ? 'fill-tier-0'
+                        : 'fill-tier-2'
+                  }
+                />
+              ))}
+              <path
+                d="M0 34H200"
+                className="stroke-muted-foreground"
+                strokeDasharray="4 3"
+              />
+            </svg>
+            <span className="text-muted-foreground">
+              {m.history_region_median({ region: 'Laval' })}
+            </span>
+          </>
+        }
+        after={
+          <>
+            <div className="flex flex-wrap gap-x-3 text-muted-foreground">
+              <span>{m.history_price()}</span>
+              <strong className="border-b-2 border-foreground text-foreground">
+                {m.history_gap()}
+              </strong>
+              <span>{m.history_distribution()}</span>
+              <span>{m.history_data()}</span>
+            </div>
+            <svg viewBox="0 0 200 82" className="w-full" aria-hidden>
+              {[-7, -16, -24, -29, -36, 24, 17, 9, 4, -12, -17, -24].map(
+                (gap, i) => (
+                  <rect
+                    key={i}
+                    x={i * 17}
+                    y={36 - Math.max(0, gap)}
+                    width={12}
+                    height={Math.abs(gap)}
+                    className={gap < 0 ? 'fill-tier-0' : 'fill-tier-4'}
+                  />
+                ),
+              )}
+              <path d="M0 36H200" className="stroke-foreground" />
+            </svg>
+            <div className="flex items-baseline justify-between gap-2">
+              <span className="text-muted-foreground">{m.history_below()}</span>
+              <strong>8 / 12</strong>
+            </div>
+          </>
+        }
+      />
+    </Figure>
+  ),
   '1.12.0': () => (
     <Figure>
       <BeforeAfter

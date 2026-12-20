@@ -1,9 +1,17 @@
+import { IconChevronDown } from '@tabler/icons-react'
+import { Button } from '#/components/ui/button'
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from '#/components/ui/collapsible'
 import { PumpPrice } from '#/components/PumpPrice'
 import { Delta, Keys, LevelKeys } from '#/components/history/parts'
 import { formatDay, formatDayTime, formatHour } from '#/lib/format'
 import { DAY } from '#/lib/history'
 import { fuelLabel, cents, price, tankDollars } from '#/lib/i18n'
 import { changeOver, clock } from '#/lib/price-patterns'
+import { medianGap } from '#/lib/pricing'
 import { cn } from '#/lib/utils'
 import { m } from '#/paraglide/messages'
 import { getLocale } from '#/paraglide/runtime'
@@ -31,6 +39,7 @@ function levelTitle(level: Level) {
 /** Where the latest price sits in the past month, in a sentence. */
 function standingText(standing: Standing) {
   const { now, min, max, days, level } = standing
+  if (min === max) return m.history_standing_flat({ days })
   const percent = (share: number) => Math.min(99, Math.round(share * 100))
   const dearer = percent(standing.dearer)
   const cheaper = percent(standing.cheaper)
@@ -54,6 +63,7 @@ export function Verdict({
   place,
   fuel,
   priceLabel,
+  reference,
 }: {
   points: ReadonlyArray<PricePoint>
   standing: Standing | null
@@ -62,6 +72,7 @@ export function Verdict({
   place: string
   fuel: Fuel
   priceLabel: string
+  reference?: string
 }) {
   const locale = getLocale()
   const now = points[points.length - 1]
@@ -71,64 +82,94 @@ export function Verdict({
     { label: m.history_change_month(), change: changeOver(points, 30) },
   ]
   return (
-    <div className="border">
-      <div className="grid lg:grid-cols-2">
-        <div className="flex flex-col gap-4 p-5 sm:p-6">
-          <div className="text-sm">
-            <h2 className="font-semibold">
-              {place} · {fuelLabel(fuel)}
-            </h2>
-            <p className="text-muted-foreground">
-              {priceLabel} · {formatDayTime(now.at, locale)}
-            </p>
-          </div>
-          <PumpPrice price={now.price} unit className="text-7xl sm:text-8xl" />
-          <div className="flex flex-col gap-1">
+    <Collapsible className="grid items-center gap-x-10 border-y md:grid-cols-2">
+      <div className="flex min-w-0 flex-col gap-3 py-4 sm:py-5">
+        <h2 className="flex flex-wrap items-baseline gap-x-2 text-sm">
+          <span className="font-semibold">
+            {place} · {fuelLabel(fuel)}
+          </span>
+          <span className="text-xs text-muted-foreground">
+            {priceLabel} · {formatDayTime(now.at, locale)}
+          </span>
+        </h2>
+        <div className="flex items-center gap-4 sm:gap-6">
+          <PumpPrice price={now.price} unit className="text-5xl sm:text-6xl" />
+          <div className="text-[13px] text-muted-foreground">
             {standing ? (
               <>
-                <p className="flex items-center gap-2 text-xl font-semibold tracking-tight">
+                <p className="mb-0.5 flex items-center gap-2 text-base font-semibold tracking-tight text-foreground">
                   <span
                     aria-hidden
-                    className={cn('size-3', LEVEL_FILL[standing.level])}
+                    className={cn(
+                      'size-2.5 shrink-0',
+                      LEVEL_FILL[standing.level],
+                    )}
                   />
                   {levelTitle(standing.level)}
                 </p>
-                <p className="text-sm text-muted-foreground">
-                  {standingText(standing)}
-                </p>
+                <p>{standingText(standing)}</p>
               </>
             ) : (
-              <p className="text-sm text-muted-foreground">
-                {m.history_standing_short()}
-              </p>
+              m.history_standing_short()
             )}
           </div>
         </div>
-        {standing && <PriceScale standing={standing} />}
+        {reference && now.reference != null && (
+          <p className="flex flex-wrap items-center gap-x-2 text-[13px] text-muted-foreground">
+            {m.history_region_median({ region: reference })}
+            <strong className="font-medium text-foreground tabular-nums">
+              {price(now.reference)}
+            </strong>
+            <Delta cents={medianGap(now.price, now.reference)} />
+          </p>
+        )}
       </div>
-      <dl className="grid grid-cols-2 gap-px border-t bg-border lg:grid-cols-4">
-        {changes.map(({ label, change }) => (
-          <Stat
-            key={label}
-            label={label}
-            value={change ? <Delta cents={change.cents} /> : '—'}
-          >
-            {change
-              ? m.history_change_from({
-                  price: price(change.price),
-                  time: formatDayTime(change.at, locale),
-                })
-              : m.history_change_unknown()}
-          </Stat>
-        ))}
-        <Moment
-          swing={swing}
-          jump={jumps.at(-1)}
-          standing={standing}
-          now={now.at}
-        />
-      </dl>
-    </div>
+      <CollapsibleTrigger asChild>
+        <Button
+          variant="ghost"
+          className="h-10 justify-between rounded-none border-t px-0 md:hidden [&[aria-expanded=true]>svg]:rotate-180"
+        >
+          <span className="flex items-center gap-2">
+            {changes[0].label}
+            {changes[0].change ? (
+              <Delta cents={changes[0].change.cents} />
+            ) : (
+              '—'
+            )}
+          </span>
+          <span className="ml-auto">{m.history_details()}</span>
+          <IconChevronDown aria-hidden />
+        </Button>
+      </CollapsibleTrigger>
+      <CollapsibleContent
+        forceMount
+        className="contents max-md:data-[state=closed]:hidden"
+      >
+        {standing && <PriceScale standing={standing} />}
+        <dl className="col-span-full grid grid-cols-2 gap-px border-t bg-border sm:grid-cols-4">
+          {changes.map(({ label, change }) => (
+            <Stat
+              key={label}
+              label={label}
+              value={change ? <Delta cents={change.cents} /> : '—'}
+            >
+              {change
+                ? m.history_change_from({
+                    price: price(change.price),
+                    time: formatDayTime(change.at, locale),
+                  })
+                : m.history_change_unknown()}
+            </Stat>
+          ))}
+          <Moment
+            swing={swing}
+            jump={jumps.at(-1)}
+            standing={standing}
+            now={now.at}
+          />
+        </dl>
+      </CollapsibleContent>
+    </Collapsible>
   )
 }
 
@@ -190,12 +231,12 @@ function Stat({
   children: React.ReactNode
 }) {
   return (
-    <div className="flex min-w-0 flex-col gap-1 bg-background px-5 py-4 sm:px-6 sm:py-5">
-      <dt className="text-sm text-muted-foreground">{label}</dt>
-      <dd className="text-2xl font-semibold tracking-tight whitespace-nowrap">
+    <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5 bg-background px-3 py-3 odd:max-sm:pl-0 sm:px-4 sm:first:pl-0 sm:last:pr-0">
+      <dt className="text-xs text-muted-foreground">{label}</dt>
+      <dd className="text-base font-semibold tracking-tight whitespace-nowrap">
         {value}
       </dd>
-      <dd className="text-xs text-muted-foreground">{children}</dd>
+      <dd className="w-full text-xs text-muted-foreground">{children}</dd>
     </div>
   )
 }
@@ -206,7 +247,7 @@ const EDGE_CENTS = 0.5
 /** The past month from its lowest to its highest price, and the latest on it. */
 function PriceScale({ standing }: { standing: Standing }) {
   const { now, days, min, max, minAt, maxAt, typical, levels } = standing
-  const gap = now.price - typical
+  const gap = medianGap(now.price, typical)
   const start = min - EDGE_CENTS
   const end = max + EDGE_CENTS
   const limit = (value: number) => Math.min(end, Math.max(start, value))
@@ -221,11 +262,13 @@ function PriceScale({ standing }: { standing: Standing }) {
   ]
   const left = ((now.price - start) / (end - start)) * 100
   return (
-    <figure className="flex min-w-0 flex-col gap-6 border-t p-5 sm:p-6 lg:border-t-0 lg:border-l">
-      <figcaption className="text-sm">
-        <strong className="font-semibold">{m.history_scale({ days })}</strong>
-        <span className="block text-muted-foreground">
-          {Math.abs(gap) < EDGE_CENTS
+    <figure className="flex min-w-0 flex-col gap-2 border-t py-4 md:border-t-0">
+      <figcaption className="text-[13px]">
+        <strong className="font-semibold">
+          {m.history_scale({ days })} ·{' '}
+        </strong>
+        <span className="text-muted-foreground">
+          {gap === 0
             ? m.history_scale_typical({ typical: price(typical) })
             : (gap > 0 ? m.history_scale_above : m.history_scale_below)({
                 amount: cents(gap),
@@ -234,22 +277,22 @@ function PriceScale({ standing }: { standing: Standing }) {
               })}
         </span>
       </figcaption>
-      <div className="my-auto flex flex-col gap-2">
-        <div className="relative pt-7">
+      <div className="flex flex-col gap-1.5">
+        <div className="relative pt-5">
           <div
             aria-hidden
             className="pointer-events-none absolute inset-y-0 z-10 -translate-x-1/2 border-l-2 border-foreground"
             style={{ left: `${left}%` }}
           />
           <span
-            className="absolute top-0 px-2 text-sm leading-5 font-semibold whitespace-nowrap"
+            className="absolute top-0 px-2 text-xs font-semibold whitespace-nowrap"
             style={
               left > 50 ? { right: `${100 - left}%` } : { left: `${left}%` }
             }
           >
             {m.history_now_price({ price: price(now.price) })}
           </span>
-          <div aria-hidden className="flex h-12 gap-0.5">
+          <div aria-hidden className="flex h-2 gap-0.5">
             {zones
               .filter((zone) => zone.width > 0)
               .map((zone) => (
@@ -271,9 +314,11 @@ function PriceScale({ standing }: { standing: Standing }) {
           />
         </dl>
       </div>
-      <Keys>
-        <LevelKeys levels={levels} />
-      </Keys>
+      {min !== max && (
+        <Keys>
+          <LevelKeys levels={levels} />
+        </Keys>
+      )}
     </figure>
   )
 }
@@ -290,11 +335,17 @@ function Extreme({
   className?: string
 }) {
   return (
-    <div className={className}>
+    <div
+      className={cn(
+        'flex flex-wrap items-baseline gap-x-1.5',
+        className && 'flex-row-reverse',
+        className,
+      )}
+    >
       <dt className="text-xs text-muted-foreground">
         {label} · {formatDay(at, getLocale())}
       </dt>
-      <dd className="font-semibold tabular-nums">{price(value)}</dd>
+      <dd className="text-xs font-semibold tabular-nums">{price(value)}</dd>
     </div>
   )
 }

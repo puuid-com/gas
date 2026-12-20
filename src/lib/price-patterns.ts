@@ -58,6 +58,8 @@ const tenth = (value: number) => Math.round(value * 10) / 10
 export interface DayPrices {
   /** Noon of that day, unix seconds. */
   at: number
+  /** How many checks went into the average, including unchanged prices. */
+  checks: number
   /** Null, like the others, for a day without a reading. */
   low: number | null
   high: number | null
@@ -90,10 +92,15 @@ export function dailyPrices(
     const counted = day.some((p) => p.raised != null)
     rows.push({
       at,
+      checks: prices.length,
       low: prices.length ? Math.min(...prices) : null,
       high: prices.length ? Math.max(...prices) : null,
       average: prices.length ? tenth(average(prices)) : null,
-      reference: references.length ? tenth(average(references)) : null,
+      // Only compare the same checks, never one full day with half of one.
+      reference:
+        references.length && references.length === prices.length
+          ? tenth(average(references))
+          : null,
       raised: counted ? day.reduce((sum, p) => sum + (p.raised ?? 0), 0) : null,
       cut: counted ? day.reduce((sum, p) => sum + (p.cut ?? 0), 0) : null,
     })
@@ -112,6 +119,7 @@ export function weeklyPrices(days: ReadonlyArray<DayPrices>) {
     const total = (values: Array<number>) => values.reduce((a, b) => a + b, 0)
     weeks.unshift({
       at: week[0].at,
+      checks: week.reduce((count, day) => count + day.checks, 0),
       low: all('low', (v) => Math.min(...v)),
       high: all('high', (v) => Math.max(...v)),
       average: all('average', (v) => tenth(average(v))),
