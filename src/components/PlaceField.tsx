@@ -113,9 +113,12 @@ export function PlaceField({
           }}
           className="h-full min-w-0 flex-1 truncate bg-transparent pr-2 text-base outline-none lg:text-sm placeholder:text-muted-foreground"
         />
-        {editing && places.isFetching && (
-          <InputGroupAddon align="inline-end">
-            <IconLoader2 className="animate-spin" />
+        {editing && (
+          <InputGroupAddon
+            align="inline-end"
+            className={cn(!places.isFetching && 'invisible')}
+          >
+            <IconLoader2 aria-hidden className="motion-safe:animate-spin" />
           </InputGroupAddon>
         )}
       </InputGroup>

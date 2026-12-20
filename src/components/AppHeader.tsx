@@ -16,7 +16,8 @@ import { MapSearch } from '#/components/MapSearch'
 import { Button } from '#/components/ui/button'
 import { useAppSearch, useSetSearch } from '#/hooks/use-app-search'
 import { useNow } from '#/hooks/use-now'
-import { useStations } from '#/hooks/use-stations'
+import type { City } from '#/lib/cities'
+import { Skeleton } from '#/components/ui/skeleton'
 import { formatRelative } from '#/lib/format'
 import { fuelLabel } from '#/lib/i18n'
 import { locationStore, stopDriving } from '#/stores/location'
@@ -24,17 +25,27 @@ import { mapStore, setPanelOpen } from '#/stores/map'
 import { getLocale } from '#/paraglide/runtime'
 import { m } from '#/paraglide/messages'
 
-export function AppHeader({ onPlanTrip }: { onPlanTrip: () => void }) {
-  const { generatedAt } = useStations()
+export function AppHeader({
+  onPlanTrip,
+  generatedAt,
+  city: selectedCity,
+}: {
+  onPlanTrip: () => void
+  generatedAt?: string
+  city?: City | null
+}) {
   const { view, fuel, city, to } = useAppSearch()
   const setSearch = useSetSearch()
   const now = useNow()
-  const open = useSelector(mapStore, (s) => s.panelOpen)
+  const open = useSelector(mapStore, (s) => generatedAt == null || s.panelOpen)
   const driving = useSelector(locationStore, (s) => s.driving)
   const list = view === 'list'
   const compact = driving && !list
   return (
-    <header className="relative z-30 flex shrink-0 flex-wrap items-center gap-1.5 border-b bg-background px-3 pt-[max(env(safe-area-inset-top),0.5rem)] pb-2 lg:flex-nowrap lg:gap-4 lg:px-5 lg:py-3 mounted:flex-nowrap">
+    <header
+      inert={generatedAt == null}
+      className="relative z-30 flex shrink-0 flex-wrap items-center gap-1.5 border-b bg-background px-3 pt-[max(env(safe-area-inset-top),0.5rem)] pb-2 lg:flex-nowrap lg:gap-4 lg:px-5 lg:py-3 mounted:flex-nowrap"
+    >
       <div
         className={cn(
           'items-center gap-2.5 lg:flex lg:w-[calc(var(--panel)-2.25rem)] lg:pr-4',
@@ -43,14 +54,18 @@ export function AppHeader({ onPlanTrip }: { onPlanTrip: () => void }) {
       >
         <Logo />
         <h1 className="text-xl font-semibold tracking-tight">{m.app_name()}</h1>
-        <span
-          className="hidden truncate text-xs text-muted-foreground lg:inline"
+        <div
+          className="hidden truncate text-xs text-muted-foreground lg:block"
           title={generatedAt}
         >
-          {m.updated({
-            time: formatRelative(new Date(generatedAt), getLocale(), now),
-          })}
-        </span>
+          {generatedAt ? (
+            m.updated({
+              time: formatRelative(new Date(generatedAt), getLocale(), now),
+            })
+          ) : (
+            <Skeleton className="h-3 w-28" />
+          )}
+        </div>
         <Button
           variant="ghost"
           size="icon"
@@ -63,6 +78,7 @@ export function AppHeader({ onPlanTrip }: { onPlanTrip: () => void }) {
         </Button>
       </div>
       <MapSearch
+        city={selectedCity}
         className={cn(
           'min-w-0 flex-1 lg:max-w-xl',
           (list || compact) && 'max-lg:hidden',
@@ -117,6 +133,7 @@ export function AppHeader({ onPlanTrip }: { onPlanTrip: () => void }) {
         </Link>
       </Button>
       <AppMenu
+        generatedAt={generatedAt}
         className="size-11 [&_svg]:size-6 lg:size-10 lg:[&_svg]:size-5"
         onPlanTrip={onPlanTrip}
       />

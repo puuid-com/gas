@@ -3,7 +3,7 @@ import { IconMapPin } from '@tabler/icons-react'
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { SpreadChart } from '#/components/history/lazy-charts'
-import { Delta, Key, Section } from '#/components/history/parts'
+import { ChartSlot, Delta, Key, Section } from '#/components/history/parts'
 import { StaleNotice, StaleTag } from '#/components/StaleMark'
 import { Button } from '#/components/ui/button'
 import {
@@ -101,6 +101,12 @@ function StationUpdated({ station, first, last }: StationSummary) {
 /** Too few stations for a shape: the list says it all. */
 const SPREAD_STATIONS = 12
 const CHEAPEST_SHOWN = 6
+const SPREAD_GRID =
+  'grid gap-x-10 gap-y-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]'
+const SPREAD_TITLE = 'border-b pb-2 text-sm font-medium'
+// The price summary and chart key each wrap to two lines on phones.
+const SPREAD_CAPTION = 'block min-h-10 sm:min-h-5'
+const SPREAD_KEY = 'min-h-9 sm:min-h-4'
 
 /** What each station charges now, from the live feed, and the cheapest. */
 export function SpreadSection({
@@ -122,8 +128,36 @@ export function SpreadSection({
   const { data: stale } = useQuery(staleStationsQueryOptions)
   if (isPending)
     return (
-      <Section title={title}>
-        <Skeleton className="h-60 w-full" />
+      <Section
+        title={title}
+        caption={<span className={SPREAD_CAPTION}>{m.loading_prices()}</span>}
+      >
+        <div className={SPREAD_GRID} aria-busy="true">
+          <div className="flex min-w-0 flex-col gap-3">
+            <h3 className={SPREAD_TITLE}>{m.history_spread_chart()}</h3>
+            <ChartSlot size="spread" />
+            <div className={SPREAD_KEY}>
+              <Skeleton className="h-4 w-2/3" />
+            </div>
+          </div>
+          <div>
+            <h3 className={SPREAD_TITLE}>{m.history_cheapest()}</h3>
+            <div className="divide-y">
+              {Array.from({ length: CHEAPEST_SHOWN }, (_, i) => (
+                <div
+                  key={i}
+                  className="flex h-13.25 items-center gap-3 last:h-13"
+                >
+                  <div className="grid flex-1 gap-2">
+                    <Skeleton className="h-3.5 w-2/5" />
+                    <Skeleton className="h-3 w-4/5" />
+                  </div>
+                  <Skeleton className="h-4 w-12" />
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
       </Section>
     )
   const stations = (
@@ -182,13 +216,11 @@ function Spread({
     .sort((a, b) => a.prices[fuel]! - b.prices[fuel]!)
     .slice(0, few ? SPREAD_STATIONS : CHEAPEST_SHOWN)
   return (
-    <Section title={title} caption={caption}>
-      <div
-        className={cn(
-          'grid gap-x-10 gap-y-6',
-          !few && 'lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]',
-        )}
-      >
+    <Section
+      title={title}
+      caption={<span className={SPREAD_CAPTION}>{caption}</span>}
+    >
+      <div className={few ? 'grid' : SPREAD_GRID}>
         {!few && (
           <SpreadFigure
             spread={spread}
@@ -214,11 +246,16 @@ function SpreadFigure({
 }) {
   return (
     <div className="flex min-w-0 flex-col gap-3">
-      <h3 className="border-b pb-2 text-sm font-medium">
-        {m.history_spread_chart()}
-      </h3>
-      <SpreadChart spread={spread} price={own} label={label} />
-      <p className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted-foreground">
+      <h3 className={SPREAD_TITLE}>{m.history_spread_chart()}</h3>
+      <ChartSlot size="spread">
+        <SpreadChart spread={spread} price={own} label={label} />
+      </ChartSlot>
+      <p
+        className={cn(
+          SPREAD_KEY,
+          'flex flex-wrap content-start gap-x-5 gap-y-1 text-xs text-muted-foreground',
+        )}
+      >
         <Key mark="bg-tier-0">
           {m.history_spread_key({ price: price(spread.cheap) })}
         </Key>
@@ -256,9 +293,7 @@ function CheapestList({
   const pickPlace = usePickPlace()
   return (
     <div className="min-w-0">
-      <h3 className="border-b pb-2 text-sm font-medium">
-        {m.history_cheapest()}
-      </h3>
+      <h3 className={SPREAD_TITLE}>{m.history_cheapest()}</h3>
       <ol className="divide-y">
         {stations.map((s) => (
           <li key={s.id}>

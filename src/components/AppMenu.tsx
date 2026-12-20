@@ -19,7 +19,6 @@ import { fuelLabel } from '#/lib/i18n'
 import { FUELS } from '#/lib/stations'
 import type { Fuel } from '#/lib/stations'
 import { useNow } from '#/hooks/use-now'
-import { useStations } from '#/hooks/use-stations'
 import { formatRelative } from '#/lib/format'
 import { appVersion } from '#/lib/version'
 import { prefsStore, setCostco, setNavApp } from '#/stores/prefs'
@@ -35,9 +34,11 @@ const LANGUAGES = [
 ] as const
 
 export function AppMenu({
+  generatedAt,
   onPlanTrip,
   className,
 }: {
+  generatedAt?: string
   onPlanTrip?: () => void
   /** Sizes the trigger to the bar it sits in. */
   className?: string
@@ -47,7 +48,6 @@ export function AppMenu({
   const preference = useSelector(themeStore, (s) => s.preference)
   const costco = useSelector(prefsStore, (s) => s.costco)
   const navApp = useSelector(prefsStore, (s) => s.navApp)
-  const { generatedAt } = useStations()
   const now = useNow()
 
   return (
@@ -135,11 +135,13 @@ export function AppMenu({
           </DropdownMenuRadioItem>
         </DropdownMenuRadioGroup>
         <DropdownMenuSeparator />
-        <DropdownMenuLabel className="font-normal" title={generatedAt}>
-          {m.updated({
-            time: formatRelative(new Date(generatedAt), getLocale(), now),
-          })}
-        </DropdownMenuLabel>
+        {generatedAt && (
+          <DropdownMenuLabel className="font-normal" title={generatedAt}>
+            {m.updated({
+              time: formatRelative(new Date(generatedAt), getLocale(), now),
+            })}
+          </DropdownMenuLabel>
+        )}
         <DropdownMenuItem asChild className="font-mono text-xs tabular-nums">
           <Link
             to="/changelog"

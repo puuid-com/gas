@@ -4,6 +4,7 @@ import { BeforeAfter, Chip, Figure, Footer, Header, Shot } from './kit'
 import quebecRoad from '#/assets/quebec-road.webp'
 import { Logo } from '#/components/Logo'
 import { PriceSign, PumpPrice } from '#/components/PumpPrice'
+import { Skeleton } from '#/components/ui/skeleton'
 import { formatPrice } from '#/lib/format'
 import { formatDistance } from '#/lib/geo'
 import { getLocale } from '#/paraglide/runtime'
@@ -18,6 +19,54 @@ import { m } from '#/paraglide/messages'
 // and reuse the `m.*` labels the real UI shows. Tooling, docs and refactor
 // releases get none. `previews.test.ts` checks every key is a real release.
 export const previews: Record<string, ComponentType> = {
+  '1.14.0': () => (
+    <Figure>
+      <BeforeAfter
+        before={
+          <div className="grid gap-3 p-3">
+            <Skeleton className="h-8" />
+            <Skeleton className="h-12" />
+            <Skeleton className="h-12" />
+            <Skeleton className="h-12" />
+          </div>
+        }
+        after={
+          <>
+            <div className="flex justify-around border-b px-2 text-muted-foreground">
+              <strong className="border-b-2 border-foreground py-2 text-foreground">
+                {m.tab_stations()}
+              </strong>
+              <span className="py-2">{m.tab_trip()}</span>
+              <span className="py-2">{m.tab_regions()}</span>
+            </div>
+            <div className="grid gap-2 border-b p-3">
+              <div className="truncate border p-2 text-muted-foreground">
+                {m.search_placeholder()}
+              </div>
+              <div className="flex gap-2">
+                <Chip>{m.sort_price()}</Chip>
+                <Chip>{m.sort_distance()}</Chip>
+                <Chip className="ml-auto">{m.all_regions()}</Chip>
+              </div>
+            </div>
+            {[0, 1].map((i) => (
+              <div
+                key={i}
+                className="flex items-center gap-3 border-b p-3 last:border-0"
+              >
+                <Skeleton className="h-8 w-1" />
+                <div className="grid flex-1 gap-1.5">
+                  <Skeleton className="h-3 w-2/5" />
+                  <Skeleton className="h-2.5 w-3/5" />
+                </div>
+                <Skeleton className="h-5 w-12" />
+              </div>
+            ))}
+          </>
+        }
+      />
+    </Figure>
+  ),
   '1.13.0': () => (
     <Figure>
       <BeforeAfter

@@ -15,7 +15,14 @@ import {
   SlideChart,
   WeekChart,
 } from '#/components/history/lazy-charts'
-import { Delta, Key, Keys, Numbers, Section } from '#/components/history/parts'
+import {
+  ChartSlot,
+  Delta,
+  Key,
+  Keys,
+  Numbers,
+  Section,
+} from '#/components/history/parts'
 import {
   Table,
   TableBody,
@@ -221,10 +228,12 @@ export function TrendSection({
                   <span>{m.history_gap_title({ region: reference })}</span>
                   <span className="ml-auto">¢/L</span>
                 </Keys>
-                <GapChart
-                  days={shown}
-                  label={m.history_gap_title({ region: reference })}
-                />
+                <ChartSlot size="trend">
+                  <GapChart
+                    days={shown}
+                    label={m.history_gap_title({ region: reference })}
+                  />
+                </ChartSlot>
                 <p className="text-muted-foreground">
                   {m.history_gap_method()}
                 </p>
@@ -245,7 +254,9 @@ export function TrendSection({
                 </Key>
                 <span className="ml-auto">¢/L</span>
               </Keys>
-              <DistributionChart days={shown} label={m.history_histogram()} />
+              <ChartSlot size="trend">
+                <DistributionChart days={shown} label={m.history_histogram()} />
+              </ChartSlot>
               <p className="text-muted-foreground">{m.history_method()}</p>
             </div>
             <PeriodStats stats={stats} />
@@ -305,21 +316,23 @@ function PriceTrend({
             )}
             <span className="ml-auto">¢/L</span>
           </Keys>
-          {week ? (
-            <WeekChart
-              points={points}
-              days={days}
-              reference={benchmark}
-              label={label}
-            />
-          ) : (
-            <RangeChart
-              days={days}
-              jumps={jumps}
-              reference={benchmark}
-              label={label}
-            />
-          )}
+          <ChartSlot size="trend">
+            {week ? (
+              <WeekChart
+                points={points}
+                days={days}
+                reference={benchmark}
+                label={label}
+              />
+            ) : (
+              <RangeChart
+                days={days}
+                jumps={jumps}
+                reference={benchmark}
+                label={label}
+              />
+            )}
+          </ChartSlot>
           {comparison && benchmark && (
             <p className="mt-2 text-[13px] text-muted-foreground">
               {m.history_cheaper_days({
@@ -406,11 +419,13 @@ function MarketMoves({ days }: { days: Array<DayPrices> }) {
         <Key mark="bg-tier-4">{m.history_raised()}</Key>
         <Key mark="bg-tier-0">{m.history_cut()}</Key>
       </div>
-      <MovesChart
-        days={weekly ? weeklyPrices(days) : days}
-        weekly={weekly}
-        label={m.history_moves()}
-      />
+      <ChartSlot size="moves">
+        <MovesChart
+          days={weekly ? weeklyPrices(days) : days}
+          weekly={weekly}
+          label={m.history_moves()}
+        />
+      </ChartSlot>
     </div>
   )
 }
@@ -582,11 +597,13 @@ export function HourSection({
           {m.history_hours_usual({ days: HOUR_DAYS })}
         </Key>
       </Keys>
-      <HourChart
-        hours={hourlyPrices(points)}
-        levels={levels}
-        label={`${m.history_hours()}: ${place}`}
-      />
+      <ChartSlot size="comparison">
+        <HourChart
+          hours={hourlyPrices(points)}
+          levels={levels}
+          label={`${m.history_hours()}: ${place}`}
+        />
+      </ChartSlot>
     </Section>
   )
 }
@@ -724,7 +741,9 @@ export function SlideSection({ jumps }: { jumps: ReadonlyArray<Jump> }) {
           {m.history_slide_before()}
         </span>
       </Keys>
-      <SlideChart jumps={jumps} label={m.history_slide()} />
+      <ChartSlot size="comparison">
+        <SlideChart jumps={jumps} label={m.history_slide()} />
+      </ChartSlot>
     </Section>
   )
 }

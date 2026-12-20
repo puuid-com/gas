@@ -5,7 +5,9 @@ import { TripPanel } from '#/components/TripPanel'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '#/components/ui/tabs'
 import { useAppSearch, useSetSearch } from '#/hooks/use-app-search'
 import { useNow } from '#/hooks/use-now'
-import { useStations } from '#/hooks/use-stations'
+import type { City } from '#/lib/cities'
+import type { StationsData } from '#/lib/stations'
+import type { Trip } from '#/hooks/use-trip'
 import { formatRelative } from '#/lib/format'
 import { SOURCE_URL } from '#/lib/stations'
 import { appVersion } from '#/lib/version'
@@ -14,10 +16,18 @@ import { getLocale } from '#/paraglide/runtime'
 import { m } from '#/paraglide/messages'
 
 /** Stations / Trip / Regions: a sidebar on desktop, a full screen on phones. */
-export function Panel() {
+export function Panel({
+  feed,
+  city,
+  trip,
+}: {
+  feed?: StationsData
+  city?: City | null
+  trip?: Trip
+}) {
   const { tab } = useAppSearch()
   const setSearch = useSetSearch()
-  const { generatedAt } = useStations()
+  const generatedAt = feed?.generatedAt
   const now = useNow()
 
   return (
@@ -47,19 +57,19 @@ export function Panel() {
         value="stations"
         className="flex min-h-0 flex-col data-[state=inactive]:hidden"
       >
-        <StationList />
+        <StationList stations={feed?.stations} city={city} />
       </TabsContent>
       <TabsContent
         value="trip"
         className="flex min-h-0 flex-col data-[state=inactive]:hidden"
       >
-        <TripPanel />
+        <TripPanel trip={trip} />
       </TabsContent>
       <TabsContent
         value="regions"
         className="flex min-h-0 flex-col data-[state=inactive]:hidden"
       >
-        <RegionList />
+        <RegionList pending={!feed} />
       </TabsContent>
       <footer className="flex flex-wrap gap-x-3 border-t mounted:hidden px-4 py-3 pb-[max(env(safe-area-inset-bottom),0.5rem)] text-[11px] text-muted-foreground lg:pb-2">
         <a
@@ -71,9 +81,10 @@ export function Panel() {
           {m.source_credit()}
         </a>
         <span className="ml-auto max-sm:hidden lg:hidden" title={generatedAt}>
-          {m.updated({
-            time: formatRelative(new Date(generatedAt), getLocale(), now),
-          })}
+          {generatedAt &&
+            m.updated({
+              time: formatRelative(new Date(generatedAt), getLocale(), now),
+            })}
         </span>
         <Link
           to="/changelog"

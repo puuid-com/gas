@@ -1,10 +1,12 @@
 import { PriceRange } from '#/components/PriceRange'
-import { IconX } from '@tabler/icons-react'
+import { IconChartLine, IconX } from '@tabler/icons-react'
+import { Link } from '@tanstack/react-router'
 import { DirectionsButton } from '#/components/DirectionsButton'
 import { StaleTag, useStaleDays } from '#/components/StaleMark'
 import { StationFreshness } from '#/components/StationFreshness'
 import { RegionStar, TierBar } from '#/components/TierMark'
 import { Button } from '#/components/ui/button'
+import { Skeleton } from '#/components/ui/skeleton'
 import { useSelector } from '@tanstack/react-store'
 import { alongKmLabel, offsetLabel } from '#/components/TripParts'
 import { useAppSearch, useSetSearch } from '#/hooks/use-app-search'
@@ -22,6 +24,63 @@ import { FUELS } from '#/lib/stations'
 import { cn } from '#/lib/utils'
 import { getLocale } from '#/paraglide/runtime'
 import { m } from '#/paraglide/messages'
+
+const COMPACT = 'flex flex-col gap-4 p-4'
+const ADDRESS = 'flex min-h-17 items-start gap-3'
+const PRICE =
+  'flex min-h-27 flex-wrap items-end justify-between gap-x-4 gap-y-3'
+
+export function StationDetailSkeleton() {
+  const { fuel } = useAppSearch()
+  return (
+    <>
+      <div className={cn(COMPACT, 'lg:hidden')}>
+        <div className={ADDRESS}>
+          <div className="grid flex-1 gap-3 pt-1">
+            <Skeleton className="h-5 w-1/2" />
+            <Skeleton className="h-3 w-4/5" />
+          </div>
+          <IconX className="m-3.5 size-5" />
+        </div>
+        <div className={PRICE}>
+          <div className="grid min-h-27 content-start gap-1">
+            <p className="text-sm text-muted-foreground">{fuelLabel(fuel)}</p>
+            <Skeleton className="h-20 w-28" />
+          </div>
+        </div>
+        <Skeleton className="h-16 mounted:h-14" />
+      </div>
+      <div className="hidden lg:block">
+        <div className="grid min-h-24 content-start gap-3 p-4">
+          <Skeleton className="h-5 w-1/2" />
+          <Skeleton className="h-3 w-4/5" />
+        </div>
+        <div className="grid grid-cols-3 divide-x border-y">
+          {FUELS.map((f) => (
+            <div key={f} className="p-3 text-xs text-muted-foreground">
+              {fuelLabel(f)}
+              <Skeleton className="mt-1 h-7.5 w-16" />
+            </div>
+          ))}
+        </div>
+        <div className="grid gap-5 p-4">
+          <div className="grid gap-4">
+            <div className="grid h-10.5 content-center gap-2">
+              <Skeleton className="h-4 w-3/4" />
+              <Skeleton className="h-3 w-1/2" />
+            </div>
+            <PriceRange
+              range={null}
+              className="border-y bg-muted/30 py-3 text-center"
+            />
+          </div>
+          <Skeleton className="h-7 w-30" />
+          <Skeleton className="h-14" />
+        </div>
+      </div>
+    </>
+  )
+}
 
 export function StationDetail({
   id,
@@ -62,7 +121,7 @@ export function StationDetail({
         aria-label={stationTitle(station)}
         className="hidden flex-col lg:flex"
       >
-        <div className="flex items-start gap-3 px-4 pt-4 pb-3">
+        <div className="flex min-h-24 items-start gap-3 px-4 pt-4 pb-3">
           <div className="min-w-0 flex-1">
             <h2 className="truncate text-xl font-semibold tracking-tight">
               {stationTitle(station)}
@@ -138,8 +197,14 @@ export function StationDetail({
 
         <div className="flex flex-col gap-5 p-4">
           <RegionalPrice station={station} />
-          <StationFreshness id={id} fuel={fuel} />
+          <Button variant="outline" size="sm" className="self-start" asChild>
+            <Link to="/history" search={{ station: id, fuel }}>
+              <IconChartLine data-icon="inline-start" />
+              {m.price_history()}
+            </Link>
+          </Button>
           <DirectionsButton size="lg" to={station} then={then} />
+          <StationFreshness id={id} />
         </div>
       </section>
     </>
@@ -166,9 +231,9 @@ function CompactDetail({
   return (
     <section
       aria-label={stationTitle(station)}
-      className={cn('flex flex-col gap-4 p-4', !driving && 'lg:hidden')}
+      className={cn(COMPACT, !driving && 'lg:hidden')}
     >
-      <div className="flex items-start gap-3">
+      <div className={ADDRESS}>
         <div className="min-w-0 flex-1">
           <h2 className="text-xl font-semibold tracking-tight break-words">
             {stationTitle(station)}
@@ -187,7 +252,7 @@ function CompactDetail({
           <IconX className="size-5" />
         </Button>
       </div>
-      <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
+      <div className={PRICE}>
         {fix && (
           <div>
             <p className="text-sm text-muted-foreground">
@@ -198,7 +263,7 @@ function CompactDetail({
             </p>
           </div>
         )}
-        <div className="grid gap-1">
+        <div className="grid min-h-27 content-start gap-1">
           <p className="text-sm text-muted-foreground">{fuelLabel(fuel)}</p>
           {price == null ? (
             <p className="text-xl">{m.unavailable()}</p>
@@ -229,7 +294,7 @@ function RegionalPrice({ station }: { station: Station }) {
   const delta = medianGap(price, region.median)
   return (
     <div className="grid gap-4">
-      <div className="flex items-stretch gap-2.5 text-sm">
+      <div className="flex min-h-10.5 items-stretch gap-2.5 text-sm">
         <TierBar tier={rank.tier} />
         <div className="flex flex-col gap-0.5">
           <span className="flex items-center gap-1.5 font-medium">

@@ -18,7 +18,6 @@ import {
 } from '#/components/history/trends'
 import { Verdict } from '#/components/history/verdict'
 import { Button } from '#/components/ui/button'
-import { Skeleton } from '#/components/ui/skeleton'
 import {
   useHistorySearch,
   useSetHistorySearch,
@@ -91,15 +90,8 @@ export const Route = createFileRoute('/_site/history')({
   head: () => ({
     meta: [{ title: `${m.history_title()} — ${m.app_name()}` }],
   }),
-  pendingComponent: () => (
-    <Shell>
-      <div className="flex flex-col gap-4">
-        <Skeleton className="h-9 w-full max-w-lg" />
-        <Skeleton className="h-96 w-full" />
-        <Skeleton className="h-72 w-full" />
-      </div>
-    </Shell>
-  ),
+  // Retain the last complete view on slow navigations, including its scroll position.
+  pendingMs: Infinity,
   errorComponent: ({ reset }) => (
     <Shell>
       <div className="flex flex-col items-start gap-3">

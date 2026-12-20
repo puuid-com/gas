@@ -1,20 +1,22 @@
 import { useRef, useState } from 'react'
 import { useSelector } from '@tanstack/react-store'
+import { useHydrated } from '@tanstack/react-router'
 import { IconChevronUp, IconRoute, IconX } from '@tabler/icons-react'
 import { AppHeader } from '#/components/AppHeader'
 import { DriveCard } from '#/components/DriveCard'
 import { MapControls } from '#/components/MapControls'
-import { StationMap } from '#/components/map/StationMap'
 import { NearbyCard } from '#/components/NearbyCard'
 import { Panel } from '#/components/Panel'
-import { StationDetail } from '#/components/StationDetail'
+import {
+  StationDetail,
+  StationDetailSkeleton,
+} from '#/components/StationDetail'
 import { TripCard } from '#/components/TripCard'
 import { Button } from '#/components/ui/button'
 import { useAppSearch, useSetSearch } from '#/hooks/use-app-search'
-import { useGeoErrorToasts } from '#/hooks/use-geo-error-toasts'
-import { useMapPrices } from '#/hooks/use-map-prices'
 import type { MapPrices } from '#/hooks/use-map-prices'
-import { useCity, useStations } from '#/hooks/use-stations'
+import type { useStations } from '#/hooks/use-stations'
+import type { City } from '#/lib/cities'
 import { useTripActions } from '#/hooks/use-trip'
 import { cn } from '#/lib/utils'
 import { locationStore } from '#/stores/location'
@@ -24,16 +26,25 @@ import { m } from '#/paraglide/messages'
 const CHIP =
   'h-11 min-w-0 bg-background px-3 text-sm shadow-md shadow-black/10 lg:h-9 dark:bg-background'
 
-export function MapChrome() {
+/** The same frame surrounds the browser map and its server-rendered first paint. */
+export function MapChrome({
+  data,
+  children,
+}: {
+  data?: {
+    feed: ReturnType<typeof useStations>
+    city: City | null
+    prices: MapPrices
+  }
+  children?: React.ReactNode
+}) {
+  const { feed, city, prices } = data ?? {}
   const { station: selected, view, to } = useAppSearch()
-  const { byId } = useStations()
-  const station = selected && byId.has(selected) ? selected : undefined
+  const station =
+    selected && feed && !feed.byId.has(selected) ? undefined : selected
   const setSearch = useSetSearch()
   const driving = useSelector(locationStore, (s) => s.driving)
-  const panelOpen = useSelector(mapStore, (s) => s.panelOpen)
-  const nearby = !station && !driving && !to
-  const prices = useMapPrices()
-  useGeoErrorToasts()
+  const mode = driving ? 'drive' : to ? 'trip' : 'nearby'
 
   const openTrip = () => {
     setPanelOpen(true)
@@ -41,29 +52,35 @@ export function MapChrome() {
   }
 
   return (
-    <main className="flex h-dvh flex-col overflow-hidden bg-background pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)] [--panel:clamp(24rem,32vw,32rem)]">
-      <AppHeader onPlanTrip={openTrip} />
-      <div className="relative flex min-h-0 flex-1">
-        <aside
-          className={cn(
-            'flex-col border-r bg-background max-lg:absolute max-lg:inset-0 max-lg:z-20 lg:w-(--panel) lg:shrink-0',
-            view === 'list' ? 'max-lg:flex' : 'max-lg:hidden',
-            panelOpen ? 'lg:flex' : 'lg:hidden',
-          )}
-        >
-          <Panel />
-        </aside>
+    <main
+      aria-busy={!data}
+      aria-label={data ? m.view_map() : m.loading_prices()}
+      className="flex h-dvh flex-col overflow-hidden bg-background pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)] [--panel:clamp(24rem,32vw,32rem)]"
+    >
+      <AppHeader
+        onPlanTrip={openTrip}
+        generatedAt={feed?.generatedAt}
+        city={city}
+      />
+      <div inert={!data} className="relative flex min-h-0 flex-1">
+        <Sidebar>
+          <Panel feed={feed} city={city} trip={prices?.trip} />
+        </Sidebar>
         <div
           className={cn(
             'flex min-w-0 flex-1 flex-col mounted:flex-row',
-            !nearby && 'lg:flex-row',
+            (station || mode !== 'nearby') && 'lg:flex-row',
             view === 'list' && 'max-lg:invisible',
           )}
         >
           <div className="relative min-h-0 min-w-0 flex-1 overflow-hidden bg-muted">
-            <StationMap prices={prices} />
+            {children ?? (
+              <div className="absolute inset-0 grid place-items-center text-sm text-muted-foreground">
+                {m.loading_prices()}
+              </div>
+            )}
             <div className="pointer-events-none absolute inset-x-3 top-3 flex flex-wrap gap-2 *:pointer-events-auto lg:inset-x-5 lg:top-5">
-              <ActiveChips />
+              <ActiveChips city={city} />
             </div>
             <div className="absolute right-3 bottom-3 z-10 lg:right-5 lg:bottom-5">
               <MapControls />
@@ -71,12 +88,17 @@ export function MapChrome() {
           </div>
           {station ? (
             <div className={SIDE}>
-              <StationDetail id={station} median={prices.median} />
+              {prices ? (
+                <StationDetail id={station} median={prices.median} />
+              ) : (
+                <StationDetailSkeleton />
+              )}
             </div>
           ) : (
             <Sheet
-              key={driving ? 'drive' : to ? 'trip' : 'nearby'}
+              key={mode}
               prices={prices}
+              city={city}
               driving={driving}
               trip={!!to}
               onSeeList={openTrip}
@@ -85,6 +107,27 @@ export function MapChrome() {
         </div>
       </div>
     </main>
+  )
+}
+
+function Sidebar({ children }: { children: React.ReactNode }) {
+  const { view } = useAppSearch()
+  const open = useSelector(mapStore, (s) => s.panelOpen)
+  const hydrated = useHydrated()
+  return (
+    <aside
+      className={cn(
+        'flex-col border-r bg-background max-lg:absolute max-lg:inset-0 max-lg:z-20 lg:w-(--panel) lg:shrink-0',
+        view === 'list' ? 'max-lg:flex' : 'max-lg:hidden',
+        !hydrated
+          ? 'lg:flex lg:in-[.panel-closed]:hidden'
+          : open
+            ? 'lg:flex'
+            : 'lg:hidden',
+      )}
+    >
+      {children}
+    </aside>
   )
 }
 
@@ -97,11 +140,13 @@ const SIDE = cn(
 
 function Sheet({
   prices,
+  city,
   driving,
   trip,
   onSeeList,
 }: {
-  prices: MapPrices
+  prices?: MapPrices
+  city?: City | null
   driving: boolean
   trip: boolean
   onSeeList: () => void
@@ -132,25 +177,32 @@ function Sheet({
           )}
         />
       </Button>
-      {driving ? (
+      {driving && prices ? (
         <DriveCard
           view={prices.drive}
           trip={prices.trip}
           collapsed={!expanded}
         />
       ) : trip ? (
-        <TripCard collapsed={!expanded} onSeeList={onSeeList} />
+        <TripCard
+          trip={prices?.trip}
+          collapsed={!expanded}
+          onSeeList={onSeeList}
+        />
       ) : (
-        <NearbyCard result={prices.nearby} collapsed={!expanded} />
+        <NearbyCard
+          city={city ?? null}
+          result={prices?.nearby ?? null}
+          collapsed={!expanded}
+        />
       )}
     </div>
   )
 }
 
 /** What the map is narrowed to, each with its way out, and the trip on offer. */
-function ActiveChips() {
+function ActiveChips({ city }: { city?: City | null }) {
   const { region, to, toName } = useAppSearch()
-  const city = useCity()
   const setSearch = useSetSearch()
   const { clear: clearTrip, setDestination } = useTripActions()
   const driving = useSelector(locationStore, (s) => s.driving)

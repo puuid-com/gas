@@ -34,6 +34,9 @@ const TANK_L = 50
 /** Rows in the list; the road beyond them is still on the strip. */
 const LISTED = 30
 
+const STOP =
+  'flex min-h-30 items-center gap-3 border-y border-border bg-muted/40 px-4 py-3 mounted:min-h-26 mounted:gap-2 mounted:py-2'
+
 /** Keep the recommendation and directions in view. Put comparisons below. */
 export function DriveCard({
   view,
@@ -73,9 +76,19 @@ export function DriveCard({
       )}
 
       {!view && !error && (
-        <div className="px-4" aria-hidden>
-          <Skeleton className="h-28" />
-        </div>
+        <>
+          <div className={STOP} aria-hidden>
+            <Skeleton className="h-20 w-28" />
+            <div className="grid flex-1 gap-2">
+              <Skeleton className="h-7 w-3/5" />
+              <Skeleton className="h-4 w-2/3" />
+              <Skeleton className="h-3 w-4/5" />
+            </div>
+          </div>
+          <div className="px-4">
+            <Skeleton className="h-14" />
+          </div>
+        </>
       )}
 
       {view && decision && (
@@ -182,7 +195,7 @@ function RecommendedStop({
     <Button
       variant="ghost"
       onClick={() => onSelect(stop.station.id)}
-      className="h-auto w-full gap-3 border-x-0 border-y border-border bg-muted/40 px-4 py-3 text-left mounted:gap-2 mounted:py-2"
+      className={cn(STOP, 'h-auto w-full border-x-0 text-left')}
     >
       <span className="sr-only">{m.drive_recommended()}</span>
       <PriceSign
@@ -262,7 +275,13 @@ function DriveHeading({
   const verdict = view && verdictText(view)
   return (
     <div className="flex items-start gap-3 px-4 lg:pt-5">
-      <div className="min-w-0 flex-1" aria-live="polite">
+      <div
+        className={cn(
+          'min-w-0 flex-1',
+          !error && 'min-h-22 mounted:min-h-19 lg:min-h-14',
+        )}
+        aria-live="polite"
+      >
         {verdict ? (
           <>
             <h2 className="text-[clamp(1.25rem,6vw,1.625rem)] leading-tight font-semibold tracking-tight text-balance mounted:text-xl">

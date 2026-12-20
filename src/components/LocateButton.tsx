@@ -2,8 +2,7 @@ import { useSelector } from '@tanstack/react-store'
 import { useMap } from 'react-map-gl/maplibre'
 import { IconCurrentLocation, IconLoader2 } from '@tabler/icons-react'
 import { Button } from '#/components/ui/button'
-import { MAP_ID } from '#/components/map/StationMap'
-import { mapPadding } from '#/stores/map'
+import { MAP_ID, mapPadding } from '#/stores/map'
 import { locateOnce, locationStore, setFollow } from '#/stores/location'
 import { m } from '#/paraglide/messages'
 
@@ -47,7 +46,7 @@ export function LocateButton() {
       }}
     >
       {locating ? (
-        <IconLoader2 className="animate-spin" />
+        <IconLoader2 className="size-6 motion-safe:animate-spin lg:size-5" />
       ) : (
         <IconCurrentLocation className="size-6 lg:size-5" />
       )}

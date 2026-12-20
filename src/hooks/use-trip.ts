@@ -53,13 +53,14 @@ function getAlong(stops: Array<RouteStop>, fuel: Fuel, corridorKm: number) {
  */
 export function useTrip() {
   const { stations } = useStations()
-  const { fuel, to, toName, from, fromName } = useAppSearch()
+  const { fuel, to, from } = useAppSearch()
   const corridorKm = useSelector(tripStore, (s) => s.corridorKm)
   const start = useSelector(tripStore, (s) => s.start)
 
   const destination = parseLatLng(to)
   const origin = from ? parseLatLng(from) : start
   const route = useQuery(routeQueryOptions(origin, destination))
+  const locating = useSelector(locationStore, (s) => s.status === 'locating')
   const line = route.data?.line ?? null
   const along = line
     ? getAlong(getStops(stations, line), fuel, corridorKm)
@@ -75,11 +76,9 @@ export function useTrip() {
 
   return {
     active: destination != null,
+    pending: destination != null && (origin ? route.isPending : locating),
     destination,
-    destinationName: toName,
     origin,
-    originName: from ? fromName : undefined,
-    fromMyLocation: !from,
     route,
     along,
     /** Extra driving minutes to stop there, by station id, when known. */

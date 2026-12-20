@@ -15,7 +15,6 @@ import {
   IconX,
 } from '@tabler/icons-react'
 import { Logo } from '#/components/Logo'
-import { MAP_ID } from '#/components/map/StationMap'
 import { frameCity } from '#/components/map/use-map-camera'
 import { SavedPlaces, useHasSavedPlaces } from '#/components/SavedPlaces'
 import { Button } from '#/components/ui/button'
@@ -26,7 +25,7 @@ import {
   CommandList,
 } from '#/components/ui/command'
 import { useAppSearch, useSetSearch } from '#/hooks/use-app-search'
-import { useCities, useCity, useStations } from '#/hooks/use-stations'
+import { useCities, useStations } from '#/hooks/use-stations'
 import { useTripActions } from '#/hooks/use-trip'
 import { findCities, isListedCity } from '#/lib/cities'
 import { PumpPrice } from '#/components/PumpPrice'
@@ -35,7 +34,7 @@ import { stationTitle, stationsCount } from '#/lib/i18n'
 import { placesQueryOptions } from '#/lib/trip.query'
 import { cn } from '#/lib/utils'
 import { locationStore, setFollow } from '#/stores/location'
-import { mapPadding, mapStore, setPlace } from '#/stores/map'
+import { MAP_ID, mapPadding, mapStore, setPlace } from '#/stores/map'
 import { getLocale } from '#/paraglide/runtime'
 import { m } from '#/paraglide/messages'
 import type { City } from '#/lib/cities'
@@ -81,21 +80,27 @@ function findStations(
  * move the map there, or a station to open it. Before anything is typed it
  * offers the addresses navigated to before, one tap from a trip.
  */
-export function MapSearch({ className }: { className?: string }) {
+export function MapSearch({
+  city,
+  className,
+}: {
+  city?: City | null
+  className?: string
+}) {
   const map = useMap()[MAP_ID]
   const setSearch = useSetSearch()
   const { setDestination } = useTripActions()
-  const city = useCity()
   const fix = useSelector(locationStore, (s) => s.fix)
   const place = useSelector(mapStore, (s) => s.place)
   const inputRef = useRef<HTMLInputElement>(null)
   // null while not editing, so the bar shows the place it went to.
   const [query, setQuery] = useState<string | null>(null)
   const [focused, setFocused] = useState(false)
-  const [debounced] = useDebouncedValue(query ?? '', { wait: 250 })
+  const draft = query ?? ''
+  const [debounced] = useDebouncedValue(draft, { wait: 250 })
   const places = useQuery(placesQueryOptions(debounced, getLocale(), fix))
 
-  const text = (query ?? '').trim()
+  const text = draft.trim()
   const searching = text.length >= 2
   /** What the bar shows when it isn't being edited. */
   const current = city?.name ?? place?.name ?? ''
@@ -208,25 +213,15 @@ export function MapSearch({ className }: { className?: string }) {
           }}
           className="h-full min-w-0 flex-1 truncate bg-transparent px-2.5 text-base outline-none lg:text-sm placeholder:text-muted-foreground"
         />
-        {focused && places.isFetching && (
-          <IconLoader2 className="mx-2 size-4 shrink-0 animate-spin text-muted-foreground" />
-        )}
         {(current || text) && (
-          <Button
-            variant="ghost"
-            size="icon"
-            className="size-11 lg:size-9"
-            aria-label={m.search_clear()}
-            // Keep focus in the field so clearing doesn't close the keyboard.
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => {
+          <SearchActions
+            busy={focused && places.isFetching}
+            onClear={() => {
               setPlace(null)
               if (city) setSearch({ city: undefined })
               setQuery(focused ? '' : null)
             }}
-          >
-            <IconX />
-          </Button>
+          />
         )}
       </div>
 
@@ -235,7 +230,7 @@ export function MapSearch({ className }: { className?: string }) {
       {focused && searching && (
         <SearchResults
           text={text}
-          draft={query ?? ''}
+          draft={draft}
           debounced={debounced}
           places={places}
           onCity={showCity}
@@ -244,6 +239,37 @@ export function MapSearch({ className }: { className?: string }) {
         />
       )}
     </Command>
+  )
+}
+
+function SearchActions({
+  busy,
+  onClear,
+}: {
+  busy: boolean
+  onClear: () => void
+}) {
+  return (
+    <>
+      <IconLoader2
+        aria-hidden
+        className={cn(
+          'mx-2 size-4 shrink-0 text-muted-foreground',
+          busy ? 'motion-safe:animate-spin' : 'invisible',
+        )}
+      />
+      <Button
+        variant="ghost"
+        size="icon"
+        className="size-11 lg:size-9"
+        aria-label={m.search_clear()}
+        // Keep focus in the field so clearing doesn't close the keyboard.
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={onClear}
+      >
+        <IconX />
+      </Button>
+    </>
   )
 }
 

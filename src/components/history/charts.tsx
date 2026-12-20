@@ -176,7 +176,6 @@ const daysLabel = (at: number, weekly: boolean, locale: string) =>
     ? m.history_week_of({ date: formatDay(at, locale) })
     : `${formatWeekday((new Date(at * 1000).getUTCDay() + 6) % 7, locale, 'short')} ${formatDay(at, locale)}`
 
-const TREND_HEIGHT = 'aspect-auto h-56 w-full sm:h-72'
 const TREND_MARGIN = { ...MARGIN, right: 20 }
 
 /** Daily means and the full spread of checks, never a smoothed pump price. */
@@ -209,7 +208,7 @@ export function RangeChart({
       config={{}}
       role="figure"
       aria-label={label}
-      className={TREND_HEIGHT}
+      className="aspect-auto size-full"
     >
       <ComposedChart accessibilityLayer data={data} margin={TREND_MARGIN}>
         <CartesianGrid vertical={false} />
@@ -345,7 +344,7 @@ export function GapChart({
       config={{}}
       role="figure"
       aria-label={label}
-      className={TREND_HEIGHT}
+      className="aspect-auto size-full"
     >
       <BarChart
         accessibilityLayer
@@ -433,7 +432,7 @@ export function DistributionChart({
       config={{}}
       role="figure"
       aria-label={label}
-      className={TREND_HEIGHT}
+      className="aspect-auto size-full"
     >
       <BarChart
         accessibilityLayer
@@ -522,7 +521,7 @@ export function WeekChart({
       config={{}}
       role="figure"
       aria-label={label}
-      className={TREND_HEIGHT}
+      className="aspect-auto size-full"
     >
       <LineChart accessibilityLayer data={data} margin={TREND_MARGIN}>
         <CartesianGrid
@@ -612,7 +611,7 @@ export function MovesChart({
       config={{}}
       role="figure"
       aria-label={label}
-      className="aspect-auto h-32 w-full"
+      className="aspect-auto size-full"
     >
       <BarChart
         accessibilityLayer
@@ -696,7 +695,7 @@ export function HourChart({
       config={{}}
       role="figure"
       aria-label={label}
-      className="aspect-auto h-64 w-full"
+      className="aspect-auto size-full"
     >
       <ComposedChart accessibilityLayer data={[...hours]} margin={MARGIN}>
         <LevelPaint id={paint} levels={levels} line />
@@ -791,7 +790,7 @@ export function SlideChart({
       config={{}}
       role="figure"
       aria-label={label}
-      className="aspect-auto h-64 w-full"
+      className="aspect-auto size-full"
     >
       <LineChart
         accessibilityLayer
@@ -906,7 +905,7 @@ export function SpreadChart({
       config={{}}
       role="figure"
       aria-label={label}
-      className="aspect-auto h-60 w-full"
+      className="aspect-auto size-full"
     >
       <BarChart
         accessibilityLayer

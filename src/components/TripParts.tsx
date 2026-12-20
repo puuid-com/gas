@@ -1,15 +1,12 @@
-import { useSelector } from '@tanstack/react-store'
 import { IconRefresh } from '@tabler/icons-react'
 import { StationRow } from '#/components/StationRow'
 import { Button } from '#/components/ui/button'
-import { Skeleton } from '#/components/ui/skeleton'
 import { ToggleGroup, ToggleGroupItem } from '#/components/ui/toggle-group'
 import { formatDistance } from '#/lib/geo'
 import { formatDuration, formatPrice } from '#/lib/format'
 import { stationsCount } from '#/lib/i18n'
 import { RouteError } from '#/lib/routing'
 import { cn } from '#/lib/utils'
-import { locationStore } from '#/stores/location'
 import { CORRIDORS_KM, setCorridor } from '#/stores/trip'
 import { getLocale } from '#/paraglide/runtime'
 import { m } from '#/paraglide/messages'
@@ -115,54 +112,33 @@ export function corridorSummary(along: AlongRoute) {
     : `${count} · ${m.median_short()} ${formatPrice(along.median, locale)}`
 }
 
-/**
- * Whatever stands between the trip and its results: no start, a route still
- * loading, a failed route or an empty corridor. Null once there is a list.
- */
+/** A missing start, failed route or empty corridor. */
 export function TripStatus({
   trip,
-  rows = 1,
   onChooseStart,
   className,
 }: {
   trip: Trip
-  rows?: number
-  onChooseStart?: () => void
-  className?: string
+  onChooseStart: () => void
+  className: string
 }) {
-  const geoStatus = useSelector(locationStore, (s) => s.status)
   const { route, along } = trip
 
   if (!trip.origin) {
-    if (geoStatus === 'locating')
-      return (
-        <LoadingRows
-          rows={rows}
-          label={m.trip_loading()}
-          className={className}
-        />
-      )
     return (
       <div className={cn('flex flex-col items-start gap-2 py-3', className)}>
         <p className="text-xs text-muted-foreground">{m.trip_need_start()}</p>
-        {onChooseStart && (
-          <Button
-            variant="outline"
-            size="sm"
-            className="h-11 lg:h-9"
-            onClick={onChooseStart}
-          >
-            {m.trip_from_placeholder()}
-          </Button>
-        )}
+        <Button
+          variant="outline"
+          size="sm"
+          className="h-11 lg:h-9"
+          onClick={onChooseStart}
+        >
+          {m.trip_from_placeholder()}
+        </Button>
       </div>
     )
   }
-
-  if (route.isPending)
-    return (
-      <LoadingRows rows={rows} label={m.trip_loading()} className={className} />
-    )
 
   if (route.isError) {
     const noRoute =
@@ -196,32 +172,4 @@ export function TripStatus({
   }
 
   return null
-}
-
-function LoadingRows({
-  rows,
-  label,
-  className,
-}: {
-  rows: number
-  label: string
-  className?: string
-}) {
-  return (
-    <div className="flex flex-col" aria-busy="true" aria-label={label}>
-      {Array.from({ length: rows }, (_, i) => (
-        <div
-          key={i}
-          className={cn('flex items-center gap-3 py-2.5', className)}
-        >
-          <Skeleton className="h-9 w-1" />
-          <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-            <Skeleton className="h-3.5 w-2/5" />
-            <Skeleton className="h-3 w-1/3" />
-          </div>
-          <Skeleton className="h-5 w-14" />
-        </div>
-      ))}
-    </div>
-  )
 }

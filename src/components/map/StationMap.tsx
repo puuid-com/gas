@@ -22,7 +22,7 @@ import { stationTitle } from '#/lib/i18n'
 import { cn } from '#/lib/utils'
 import type { MapPrices } from '#/hooks/use-map-prices'
 import type { Station } from '#/lib/stations'
-import { mapPadding, mapStore } from '#/stores/map'
+import { MAP_ID, mapPadding, mapStore } from '#/stores/map'
 import { locationStore, setFollow } from '#/stores/location'
 import { themeStore } from '#/stores/theme'
 import type { Bounds } from '#/lib/geo'
@@ -58,8 +58,6 @@ const INITIAL_BOUNDS: Bounds = [
   [-79.6, 45.0],
   [-64.2, 49.2],
 ]
-
-export const MAP_ID = 'main'
 
 // MapLibre resolves its worker relative to its own module, which breaks once
 // Vite pre-bundles it; point it at the emitted asset instead.

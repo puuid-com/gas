@@ -9,29 +9,32 @@ import {
   routeSummary,
 } from '#/components/TripParts'
 import { Button } from '#/components/ui/button'
+import { StationRowSkeleton } from '#/components/StationRow'
+import { Skeleton } from '#/components/ui/skeleton'
+import { useSelector } from '@tanstack/react-store'
+import { tripStore } from '#/stores/trip'
 import { ToggleGroup, ToggleGroupItem } from '#/components/ui/toggle-group'
 import { useAppSearch, useSetSearch } from '#/hooks/use-app-search'
-import { useTrip, useTripActions } from '#/hooks/use-trip'
+import { useTripActions } from '#/hooks/use-trip'
 import type { Trip } from '#/hooks/use-trip'
 import { m } from '#/paraglide/messages'
 
 type SortKey = 'price' | 'along'
 
 /** Trip tab: pick where you're going, then every station along the way. */
-export function TripPanel() {
-  const trip = useTrip()
-  const { station: selected } = useAppSearch()
+export function TripPanel({ trip }: { trip?: Trip }) {
+  const { station: selected, to } = useAppSearch()
+  const pending = !trip || trip.pending
   const setSearch = useSetSearch()
   const [sort, setSort] = useState<SortKey>('price')
   const [focusFrom, setFocusFrom] = useState(false)
-  const { along } = trip
+  const along = trip?.along
 
   const stops = along
     ? sort === 'price'
       ? along.candidates
       : [...along.candidates].sort((a, b) => a.alongKm - b.alongKm)
     : []
-  const summary = routeSummary(trip)
 
   return (
     <div className="flex min-h-0 flex-1 flex-col mounted:overflow-y-auto">
@@ -41,54 +44,31 @@ export function TripPanel() {
           focusFrom={focusFrom}
           onOriginSelect={() => setFocusFrom(false)}
         />
-        {!trip.active && (
+        {to ? (
+          <TripFilters trip={trip} sort={sort} setSort={setSort} />
+        ) : (
           <p className="text-sm text-muted-foreground">{m.trip_intro()}</p>
-        )}
-
-        {trip.active && (
-          <div className="flex items-center gap-2">
-            <CorridorToggle value={trip.corridorKm} />
-            {summary && (
-              <p className="ml-auto truncate text-xs text-muted-foreground tabular-nums">
-                {summary}
-              </p>
-            )}
-          </div>
-        )}
-
-        {along && along.candidates.length > 0 && (
-          <div className="flex items-center gap-2">
-            <ToggleGroup
-              type="single"
-              variant="outline"
-              size="sm"
-              spacing={0}
-              value={sort}
-              aria-label={m.sort_label()}
-              onValueChange={(value) => value && setSort(value as SortKey)}
-            >
-              <ToggleGroupItem value="price" className="h-11 px-3 lg:h-9">
-                {m.sort_price()}
-              </ToggleGroupItem>
-              <ToggleGroupItem value="along" className="h-11 px-3 lg:h-9">
-                {m.sort_along()}
-              </ToggleGroupItem>
-            </ToggleGroup>
-            <p className="ml-auto truncate text-xs text-muted-foreground tabular-nums">
-              {corridorSummary(along)}
-            </p>
-          </div>
         )}
       </div>
 
-      {trip.active && (
-        <TripStatus
-          trip={trip}
-          rows={6}
-          onChooseStart={() => setFocusFrom(true)}
-          className="px-3"
-        />
-      )}
+      {to &&
+        (pending ? (
+          <div
+            aria-busy="true"
+            aria-label={m.trip_loading()}
+            className="min-h-0 flex-1 divide-y overflow-hidden"
+          >
+            {Array.from({ length: 8 }, (_, i) => (
+              <StationRowSkeleton key={i} />
+            ))}
+          </div>
+        ) : (
+          <TripStatus
+            trip={trip}
+            onChooseStart={() => setFocusFrom(true)}
+            className="px-4"
+          />
+        ))}
 
       {along && (
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain mounted:flex-none mounted:overflow-visible">
@@ -110,30 +90,88 @@ export function TripPanel() {
   )
 }
 
+function TripFilters({
+  trip,
+  sort,
+  setSort,
+}: {
+  trip?: Trip
+  sort: SortKey
+  setSort: (sort: SortKey) => void
+}) {
+  const corridorKm = useSelector(tripStore, (s) => s.corridorKm)
+  const pending = !trip || trip.pending
+  const summary = trip && routeSummary(trip)
+  const along = trip?.along
+  return (
+    <>
+      <div className="flex items-center gap-2">
+        <CorridorToggle value={corridorKm} />
+        {pending ? (
+          <Skeleton className="ml-auto h-3 w-24" />
+        ) : (
+          summary && (
+            <p className="ml-auto truncate text-xs text-muted-foreground tabular-nums">
+              {summary}
+            </p>
+          )
+        )}
+      </div>
+      {(pending || (along && along.candidates.length > 0)) && (
+        <div className="flex items-center gap-2">
+          <ToggleGroup
+            type="single"
+            variant="outline"
+            size="sm"
+            spacing={0}
+            value={sort}
+            aria-label={m.sort_label()}
+            onValueChange={(value) => value && setSort(value as SortKey)}
+          >
+            <ToggleGroupItem value="price" className="h-11 px-3 lg:h-9">
+              {m.sort_price()}
+            </ToggleGroupItem>
+            <ToggleGroupItem value="along" className="h-11 px-3 lg:h-9">
+              {m.sort_along()}
+            </ToggleGroupItem>
+          </ToggleGroup>
+          {along ? (
+            <p className="ml-auto truncate text-xs text-muted-foreground tabular-nums">
+              {corridorSummary(along)}
+            </p>
+          ) : (
+            <Skeleton className="ml-auto h-3 w-32" />
+          )}
+        </div>
+      )}
+    </>
+  )
+}
+
 function TripFields({
   trip,
   focusFrom,
   onOriginSelect,
 }: {
-  trip: Trip
+  trip?: Trip
   focusFrom: boolean
   onOriginSelect: () => void
 }) {
   const actions = useTripActions()
-  const { view } = useAppSearch()
+  const { view, from, fromName, to, toName } = useAppSearch()
   return (
     <div className="flex items-stretch border bg-background">
       <div className="flex min-w-0 flex-1 flex-col divide-y">
         <PlaceField
           label={m.trip_from()}
           icon={<IconCircleDot className="text-user" />}
-          value={trip.fromMyLocation ? m.my_location() : trip.originName}
-          editValue={trip.originName}
+          value={from ? fromName : m.my_location()}
+          editValue={from ? fromName : undefined}
           placeholder={m.trip_from_placeholder()}
           allowMyLocation
           // Also when the map's card sends us here for a missing start.
           autoFocus={
-            focusFrom || (trip.active && !trip.origin && view === 'list')
+            focusFrom || (trip?.active && !trip.origin && view === 'list')
           }
           onSelect={(place) => {
             onOriginSelect()
@@ -143,15 +181,15 @@ function TripFields({
         <PlaceField
           label={m.trip_to()}
           icon={<IconMapPinFilled />}
-          value={trip.destinationName}
-          editValue={trip.destinationName}
+          value={toName}
+          editValue={toName}
           placeholder={m.trip_to_placeholder()}
           // Phones arrive here from the map's trip button: type right away.
-          autoFocus={!trip.active && view === 'list'}
+          autoFocus={!!trip && !to && view === 'list'}
           onSelect={(place) => place && actions.setDestination(place)}
         />
       </div>
-      {trip.active && (
+      {to && (
         <Button
           variant="ghost"
           size="icon"

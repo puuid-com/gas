@@ -108,8 +108,10 @@ function PlaceResults({
         onValueChange={setQuery}
         placeholder={m.history_place_search()}
       />
-      <CommandList>
-        {settled && <CommandEmpty>{m.no_results()}</CommandEmpty>}
+      <CommandList aria-busy={!settled} className="min-h-16">
+        <CommandEmpty>
+          {settled ? m.no_results() : m.places_searching()}
+        </CommandEmpty>
         {!key && (
           <CommandItem
             value="quebec"

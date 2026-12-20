@@ -1,6 +1,7 @@
 import { IconClockExclamation } from '@tabler/icons-react'
 import { useStaleDays } from '#/components/StaleMark'
 import { Button } from '#/components/ui/button'
+import { Skeleton } from '#/components/ui/skeleton'
 import { RegionStar, TierBar } from '#/components/TierMark'
 import { formatDistance } from '#/lib/geo'
 import { MedianGap, PumpPrice } from '#/components/PumpPrice'
@@ -31,6 +32,37 @@ interface StationRowProps {
   className?: string
 }
 
+// Leave room for the highlighted price and its comparison, even when a
+// delayed freshness check replaces them with a smaller warning.
+const ROW = 'flex min-h-23.5 w-full items-center gap-2.5 px-4 lg:min-h-21'
+const COMPARE = 'lg:min-h-16'
+
+export function StationRowSkeleton({ compare }: { compare?: boolean }) {
+  return (
+    <div aria-hidden className={cn(ROW, compare && COMPARE)}>
+      <Skeleton className="h-9 w-1" />
+      <div className="grid min-w-0 flex-1 gap-2">
+        <Skeleton className="h-3.5 w-2/3 max-w-36" />
+        <Skeleton className="h-3 w-1/2 max-w-24" />
+      </div>
+      {compare && (
+        <div className="hidden grid-cols-(--prices) justify-items-center lg:grid">
+          {FUELS.map((fuel) => (
+            <Skeleton key={fuel} className="h-5 w-10" />
+          ))}
+          <Skeleton className="h-3 w-10 self-center" />
+        </div>
+      )}
+      <div
+        className={cn('grid justify-items-end gap-2', compare && 'lg:hidden')}
+      >
+        <Skeleton className="h-6 w-16" />
+        <Skeleton className="h-3 w-12" />
+      </div>
+    </div>
+  )
+}
+
 export function StationRow({
   station,
   compare,
@@ -56,7 +88,9 @@ export function StationRow({
       type="button"
       onClick={() => onSelect(station.id)}
       className={cn(
-        'flex h-auto w-full items-center justify-start gap-2.5 border-0 px-4 py-3.5 lg:py-3 text-left whitespace-normal transition-colors outline-none hover:bg-muted/70 focus-visible:bg-muted',
+        ROW,
+        compare && COMPARE,
+        'h-auto justify-start border-0 py-2.5 lg:py-2 text-left whitespace-normal transition-colors outline-none hover:bg-muted/70 focus-visible:bg-muted',
         className,
       )}
     >

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { Suspense, useState } from 'react'
 import { IconArrowDownRight, IconArrowUpRight } from '@tabler/icons-react'
 import { Button } from '#/components/ui/button'
 import {
@@ -60,6 +60,45 @@ export function Section({
       </div>
       {children}
     </section>
+  )
+}
+
+const CHART_HEIGHT = {
+  trend: 'h-56 sm:h-72',
+  moves: 'h-32',
+  comparison: 'h-64',
+  spread: 'h-60',
+}
+
+/** Only the plot waits for Recharts. Its axes occupy the same space from first paint. */
+export function ChartSlot({
+  size,
+  children,
+}: {
+  size: keyof typeof CHART_HEIGHT
+  children?: React.ReactNode
+}) {
+  return (
+    <div className={cn('w-full', CHART_HEIGHT[size])}>
+      <Suspense fallback={<ChartGrid />}>{children ?? <ChartGrid />}</Suspense>
+    </div>
+  )
+}
+
+function ChartGrid() {
+  return (
+    <div
+      aria-busy="true"
+      aria-label={m.loading_prices()}
+      className="flex h-full flex-col justify-between py-6"
+    >
+      {Array.from({ length: 5 }, (_, i) => (
+        <div key={i} className="flex items-center gap-3">
+          <span aria-hidden className="h-2 w-7 bg-foreground/8" />
+          <span aria-hidden className="flex-1 border-t" />
+        </div>
+      ))}
+    </div>
   )
 }
 

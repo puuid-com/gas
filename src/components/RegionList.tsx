@@ -1,4 +1,5 @@
 import { RegionStar } from '#/components/TierMark'
+import { Skeleton } from '#/components/ui/skeleton'
 import { useAppSearch, useSetSearch } from '#/hooks/use-app-search'
 import { useFuelStats, useStations } from '#/hooks/use-stations'
 import { formatPrice } from '#/lib/format'
@@ -12,7 +13,26 @@ import type { RegionStat } from '#/lib/pricing'
  * Every region on one province-wide price scale, so the spread and the
  * cheapest region are visible at a glance (cheapest first).
  */
-export function RegionList() {
+export function RegionList({ pending }: { pending: boolean }) {
+  if (!pending) return <Regions />
+  return (
+    <div className="min-h-0 flex-1 overflow-hidden">
+      <div className="border-b px-4 pt-3 pb-2">
+        <p className="text-xs text-muted-foreground">{m.regions_caption()}</p>
+        <Skeleton className="mt-3 h-4" />
+      </div>
+      {Array.from({ length: 10 }, (_, i) => (
+        <div key={i} className="grid gap-3.5 border-b px-4 py-3">
+          <Skeleton className="h-4 w-2/5" />
+          <Skeleton className="h-2" />
+          <Skeleton className="h-3 w-3/5" />
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function Regions() {
   const { byId } = useStations()
   const { fuel, region: selected } = useAppSearch()
   const setSearch = useSetSearch()

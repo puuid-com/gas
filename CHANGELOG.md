@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.14.0] - 2026-12-20
+
+### Changed
+
+- The map, station list and trip cards now leave room for prices and directions as they load, so the controls stay put.
+- Keep reading price history while a new place, fuel or date range loads. Charts fill in without replacing the page.
+
 ## [1.13.0] - 2026-12-20
 
 ### Added

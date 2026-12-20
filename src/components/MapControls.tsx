@@ -1,7 +1,7 @@
 import { useMap } from 'react-map-gl/maplibre'
 import { IconMinus, IconPlus } from '@tabler/icons-react'
 import { LocateButton } from '#/components/LocateButton'
-import { MAP_ID } from '#/components/map/StationMap'
+import { MAP_ID } from '#/stores/map'
 import { Button } from '#/components/ui/button'
 import { m } from '#/paraglide/messages'
 

@@ -8,7 +8,12 @@ export interface PinnedPlace extends LngLat {
   detail: string
 }
 
+export const MAP_ID = 'main'
+
 const PANEL_KEY = 'plein:panel'
+
+// Match the stored desktop layout before React can read the map store.
+export const panelScript = `try{if(localStorage.getItem('${PANEL_KEY}')==='0')document.documentElement.classList.add('panel-closed')}catch{}`
 
 // Read up front so the first camera fit already knows how much map is free.
 function storedPanelOpen() {

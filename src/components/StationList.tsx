@@ -20,7 +20,8 @@ import type {
   SortingState,
 } from '@tanstack/react-table'
 
-import { StationRow } from '#/components/StationRow'
+import { StationRow, StationRowSkeleton } from '#/components/StationRow'
+import { Skeleton } from '#/components/ui/skeleton'
 import { Button } from '#/components/ui/button'
 import { Input } from '#/components/ui/input'
 import {
@@ -32,7 +33,8 @@ import {
 } from '#/components/ui/select'
 import { ToggleGroup, ToggleGroupItem } from '#/components/ui/toggle-group'
 import { useAppSearch, useSetSearch } from '#/hooks/use-app-search'
-import { useCity, useFuelStats, useStations } from '#/hooks/use-stations'
+import { getFuelStats } from '#/hooks/use-stations'
+import type { City } from '#/lib/cities'
 import { PriceRange } from '#/components/PriceRange'
 import { medianGap, priceRange } from '#/lib/pricing'
 import { FUELS } from '#/lib/stations'
@@ -104,15 +106,38 @@ const SORTS: Record<SortKey, SortingState> = {
 const ALL = '__all'
 const ROW_HEIGHT = 65
 
-export function StationList() {
+function CityFilter({ city }: { city?: City | null }) {
+  const { city: cityId, to } = useAppSearch()
+  const setSearch = useSetSearch()
+  if (!cityId || to || city === null) return null
+  if (!city) return <Skeleton className="h-7 w-20" />
+  return (
+    <Button
+      variant="secondary"
+      size="sm"
+      className="min-w-0 max-w-full shrink px-1.5"
+      onClick={() => setSearch({ city: undefined })}
+    >
+      <span className="truncate">{city.name}</span>
+      <IconX data-icon="inline-end" />
+      <span className="sr-only">{m.city_clear()}</span>
+    </Button>
+  )
+}
+
+export function StationList({
+  stations,
+  city,
+}: {
+  stations?: ReadonlyArray<Station>
+  city?: City | null
+}) {
   // Table reads go through builder methods on a stable instance; opt this
   // component out of compiler memoization so the row model stays live.
   'use no memo'
-  const { stations } = useStations()
   const { fuel, region, station: selected, view } = useAppSearch()
-  const city = useCity()
   const setSearch = useSetSearch()
-  const stats = useFuelStats(fuel)
+  const stats = stations && getFuelStats(stations, fuel)
   const fix = useSelector(locationStore, (s) => s.fix)
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState<SortKey>('price')
@@ -120,13 +145,14 @@ export function StationList() {
   const inputRef = useRef<HTMLInputElement>(null)
 
   // Phones reach this list from the map's search bar: start typing right away.
+  const focusSearch = view === 'list' && !!stations
   useEffect(() => {
-    if (view === 'list') inputRef.current?.focus()
-  }, [view])
+    if (focusSearch) inputRef.current?.focus()
+  }, [focusSearch])
 
   const data = useMemo<Array<ListRow>>(
     () =>
-      (city?.stations ?? stations).map((s) => ({
+      (city?.stations ?? stations ?? []).map((s) => ({
         station: s,
         price: s.prices[fuel] ?? undefined,
         distance: fix ? distanceKm(fix, s) : undefined,
@@ -176,9 +202,9 @@ export function StationList() {
     overscan: 8,
   })
 
-  const regionNames = [...stats.byRegion.keys()].sort((a, b) =>
-    a.localeCompare(b, getLocale()),
-  )
+  const regionNames = stats
+    ? [...stats.byRegion.keys()].sort((a, b) => a.localeCompare(b, getLocale()))
+    : []
 
   return (
     <div className="flex min-h-0 flex-1 flex-col [--prices:repeat(3,3.5rem)_4rem] 2xl:[--prices:repeat(3,4rem)_5rem]">
@@ -236,7 +262,7 @@ export function StationList() {
               aria-label={m.history_region()}
               className="min-w-0 flex-1 text-sm data-[size=sm]:h-11 lg:text-[13px] lg:data-[size=sm]:h-9"
             >
-              <SelectValue />
+              <SelectValue>{region ?? m.all_regions()}</SelectValue>
             </SelectTrigger>
             <SelectContent position="popper" align="end">
               <SelectItem value={ALL}>{m.all_regions()}</SelectItem>
@@ -248,7 +274,7 @@ export function StationList() {
             </SelectContent>
           </Select>
         </div>
-        {range && (
+        {(range || !stations) && (
           <PriceRange
             range={range}
             className="mt-1 hidden divide-x lg:grid [&>div:not(:first-child)]:pl-4"
@@ -257,21 +283,16 @@ export function StationList() {
       </div>
       <div className="flex shrink-0 items-center gap-2 border-b bg-muted/40 px-4 py-2.5">
         <div className="flex min-w-0 items-center gap-2 lg:flex-col lg:items-start lg:gap-1">
-          <p className="shrink-0 text-xs text-muted-foreground tabular-nums">
-            {stationsCount(rows.length)}
-          </p>
-          {city && (
-            <Button
-              variant="secondary"
-              size="sm"
-              className="min-w-0 max-w-full shrink px-1.5"
-              onClick={() => setSearch({ city: undefined })}
-            >
-              <span className="truncate">{city.name}</span>
-              <IconX data-icon="inline-end" />
-              <span className="sr-only">{m.city_clear()}</span>
-            </Button>
+          {stations ? (
+            <p className="shrink-0 text-xs text-muted-foreground tabular-nums">
+              {stationsCount(rows.length)}
+            </p>
+          ) : (
+            <div className="flex h-4 items-center">
+              <Skeleton className="h-3 w-18" />
+            </div>
           )}
+          <CityFilter city={city} />
         </div>
         <div className="ml-auto hidden shrink-0 grid-cols-(--prices) text-center text-xs text-muted-foreground lg:grid">
           {FUELS.map((f) => (
@@ -293,7 +314,15 @@ export function StationList() {
         ref={scrollRef}
         className="min-h-0 flex-1 overflow-y-auto overscroll-contain"
       >
-        {rows.length === 0 ? (
+        {!stats ? (
+          <div className="h-full overflow-hidden">
+            {Array.from({ length: 12 }, (_, i) => (
+              <div key={i} className="border-b">
+                <StationRowSkeleton compare />
+              </div>
+            ))}
+          </div>
+        ) : rows.length === 0 ? (
           <p className="p-4 text-sm text-muted-foreground">{m.no_results()}</p>
         ) : (
           <div
