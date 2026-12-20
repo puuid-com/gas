@@ -1,17 +1,33 @@
-const priceFormats = new Map<string, Intl.NumberFormat>()
+const numberFormats = new Map<string, Intl.NumberFormat>()
+
+function numberFormat(
+  locale: string,
+  key: string,
+  options?: Intl.NumberFormatOptions,
+) {
+  const id = `${locale}|${key}`
+  let f = numberFormats.get(id)
+  if (!f) {
+    f = new Intl.NumberFormat(locale, options)
+    numberFormats.set(id, f)
+  }
+  return f
+}
+
+/** 1384 → "1,384" (en) / "1 384" (fr). */
+export const formatNumber = (value: number, locale: string) =>
+  numberFormat(locale, 'number').format(value)
+
+/** 1384 → "1.4K" (en) / "1,4 k" (fr), for chart axes. */
+export const formatCompact = (value: number, locale: string) =>
+  numberFormat(locale, 'compact', { notation: 'compact' }).format(value)
 
 /** 189.9 → "189,9" (fr) / "189.9" (en). Prices are cents per litre. */
-export function formatPrice(cents: number, locale: string) {
-  let f = priceFormats.get(locale)
-  if (!f) {
-    f = new Intl.NumberFormat(locale, {
-      minimumFractionDigits: 1,
-      maximumFractionDigits: 1,
-    })
-    priceFormats.set(locale, f)
-  }
-  return f.format(cents)
-}
+export const formatPrice = (cents: number, locale: string) =>
+  numberFormat(locale, 'price', {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  }).format(cents)
 
 /** MapLibre renders the entire price as one collision-aware label. */
 export function mapPrice(cents: number) {
@@ -54,7 +70,7 @@ export function formatDuration(minutes: number, locale: string) {
 
 /** 4.5 → "$4.50" (en) / "4,50 $" (fr). */
 export function formatDollars(amount: number, locale: string) {
-  return new Intl.NumberFormat(locale, {
+  return numberFormat(locale, 'dollars', {
     style: 'currency',
     currency: 'CAD',
     currencyDisplay: 'narrowSymbol',
@@ -92,20 +108,32 @@ export function formatDay(seconds: number, locale: string, now = Date.now()) {
   }).format(date)
 }
 
-/** Unix seconds → "17 nov., 18 h" (fr) / "Nov 17, 6 PM" (en). */
+/** Canada writes "6 p.m.", not "6 PM". */
+const hourLocale = (locale: string) => (locale === 'en' ? 'en-CA' : locale)
+
+/** "09 h" → "9 h", as Quebec writes it, kept on one line. */
+const tidyHour = (text: string) =>
+  text.replace(/\b0(?=\d)/, '').replace(/ (?=\S+$)/, '\u00a0')
+
+/** Unix seconds → "17 nov., 18 h" (fr) / "Nov 17, 6 p.m." (en). */
 export function formatDayTime(seconds: number, locale: string) {
-  return dateFormat(locale, 'mdh', {
-    month: 'short',
-    day: 'numeric',
-    hour: 'numeric',
-  }).format(new Date(seconds * 1000))
+  return tidyHour(
+    dateFormat(hourLocale(locale), 'mdh', {
+      month: 'short',
+      day: 'numeric',
+      hour: 'numeric',
+    }).format(new Date(seconds * 1000)),
+  )
 }
 
-/** Unix seconds → "18 h" (fr) / "6 p.m." (en). */
-export function formatHour(seconds: number, locale: string) {
-  return dateFormat(locale === 'en' ? 'en-CA' : locale, 'h', {
-    hour: 'numeric',
-  }).format(new Date(seconds * 1000))
+/** An hour of the day: 18 → "18 h" (fr) / "6 p.m." (en). */
+export function formatHour(hour: number, locale: string) {
+  return tidyHour(
+    dateFormat(hourLocale(locale), 'h', {
+      hour: 'numeric',
+      timeZone: 'UTC',
+    }).format(Date.UTC(1970, 0, 1, hour)),
+  )
 }
 
 /** 0 → "Monday" / "lundi", 6 → "Sunday"; short for column headings. */

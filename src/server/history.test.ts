@@ -3,7 +3,13 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { DAY } from '#/lib/history'
-import { getStationHistory, takeSnapshot } from './history'
+import {
+  getCityHistory,
+  getMarket,
+  getRegionHistory,
+  getStationHistory,
+  takeSnapshot,
+} from './history'
 import type { SQLInputValue } from 'node:sqlite'
 import type { Station } from '#/lib/stations'
 
@@ -62,13 +68,13 @@ beforeEach(() => {
 })
 
 describe('takeSnapshot', () => {
-  it('saves only the prices that moved between readings', async () => {
+  it('saves the medians every hour, and only the prices that moved', async () => {
     await save(START, true, station('a', 150), station('b', 160))
     await save(START + HOUR, false, station('a', 152), station('b', 160))
     expect(count('price_changes')).toBe(3)
     expect(count('snapshots')).toBe(1)
-    expect(count('region_stats')).toBe(2)
-    expect(count('city_stats')).toBe(2)
+    expect(count('region_stats')).toBe(4)
+    expect(count('city_stats')).toBe(3)
     expect(
       sqlite.prepare('SELECT id, seen_at FROM stations ORDER BY id').all(),
     ).toMatchObject([
@@ -77,25 +83,52 @@ describe('takeSnapshot', () => {
     ])
   })
 
-  it("gives a station's every price, not only those at readings", async () => {
+  it('counts the stations that raised or cut their price', async () => {
+    await save(START, true, station('a', 150), station('b', 160))
+    await save(START + HOUR, false, station('a', 152), station('b', 155))
+    await save(START + 2 * HOUR, false, station('a', 153), station('b', 155))
+    const { days } = await getRegionHistory(db, {
+      fuel: 'regular',
+      range: '1w',
+    })
+    expect(days).toMatchObject([{ raised: 2, cut: 1, low: 153.5, high: 155 }])
+  })
+
+  it('gives every price at each check, up to the latest', async () => {
     await save(START, true, station('a', 150))
     await save(START + HOUR, false, station('a', 152))
     await save(START + 2 * HOUR, false, station('a', 149))
     await save(START + 3 * HOUR, false, station('a', 149))
-    const history = await getStationHistory(db, {
-      id: 'a',
-      fuel: 'regular',
-      range: '1w',
+    const points = [150, 152, 149, 149].map((price, i) => ({
+      at: START + i * HOUR,
+      price,
+      reference: price,
+    }))
+    const input = { fuel: 'regular', range: '1w' } as const
+    const history = await getStationHistory(db, { id: 'a', ...input })
+    expect(history).toMatchObject({ last: START, points })
+    // A city is only saved when it moves: its price holds in between.
+    expect(await getCityHistory(db, { city: 'a', ...input })).toMatchObject({
+      name: 'a',
+      points,
     })
-    expect(history).toMatchObject({
-      last: START,
-      checkedAt: START + 3 * HOUR,
-      changes: [
-        { at: START, price: 150 },
-        { at: START + HOUR, price: 152 },
-        { at: START + 2 * HOUR, price: 149 },
+    expect(
+      await getRegionHistory(db, { region: 'Laval', ...input }),
+    ).toMatchObject({ points })
+  })
+
+  it('compares every region with the same hour before', async () => {
+    for (let day = 0; day < 9; day++) {
+      await save(START + day * DAY, true, station('a', 150 + day))
+      await save(START + day * DAY + HOUR, false, station('a', 140 + day))
+    }
+    expect(await getMarket(db, { fuel: 'regular' })).toMatchObject({
+      first: START,
+      checkedAt: START + 8 * DAY + HOUR,
+      regions: [
+        { region: '', median: 148, day: 1, week: 7, month: null },
+        { region: 'Laval', median: 148 },
       ],
-      points: [{ at: START, price: 150, reference: 150 }],
     })
   })
 

@@ -41,15 +41,17 @@ refreshed every few minutes).
   Google Maps or Apple Maps. On a trip, Google Maps and Apple Maps get the
   station as a stop on the way to the destination; Waze links take one
   destination, so they go to the station.
-- **Price history** — a Worker cron saves every station price change to D1,
-  checking once an hour, and the medians twice a day (10 AM, the daytime price,
-  and 10 PM, after the evening price cuts). A year is kept. The history page (`/history`, also
-  in the menu and on each station) is about one place at a time: Quebec, a
-  region, a city or a station. It draws the morning and evening medians as two
-  lines, or every price a station posted, says whether the latest is low or high for the period, finds the
-  cheapest times of the week (each reading against the seven days around it,
-  `src/lib/price-patterns.ts`), and compares the place with the median around
-  it. A table puts every region on one scale.
+- **Price history** — a Worker cron checks every station once an hour and saves
+  the prices that moved to D1, with the medians. A year is kept. The history
+  page (`/history`, also in the menu and on each station) is about one place at
+  a time: Quebec, a region, a city or a station. It opens on the latest price
+  and whether it is low, usual or high: where it falls among the prices of the
+  past 30 days, each counting for as long as it lasted
+  (`src/lib/price-patterns.ts`). Then come each day's range with the jumps
+  marked, how many stations raised or cut their price, today hour by hour
+  beside the usual, the cheapest times of the week, what every station charges
+  now, and all the regions with their changes. Places whose prices jump then
+  slide back for days also get the current slide beside the previous one.
 - **Probably not updated** — a station whose prices haven't changed in 7 days
   (`STALE_DAYS` in `src/lib/history.ts`) is flagged in the list, on its card
   and on the history page, and its low price is no longer highlighted. The feed
@@ -81,13 +83,16 @@ Start server functions over D1).
 ## Price history
 
 - `wrangler.jsonc` — the `DB` D1 binding (`gas-history`) and the hourly cron.
-  Every run saves the prices that moved; the two that are 10 AM and 10 PM in
-  Quebec (`isReadingHour`) are readings, which also save the medians and delete
-  what is more than a year old (`KEPT_DAYS`).
+  Every run saves the prices that moved and the medians; the two that are 10 AM
+  and 10 PM in Quebec (`isReadingHour`) are readings, which also rewrite every
+  station and city and delete what is more than a year old (`KEPT_DAYS`). Up to
+  December 19, 2026 those two were the only checks.
 - `migrations/` — the schema. `stations` has each station's current prices and
   when they last changed, and `price_changes` a row only when they differ from
-  the previous check. `snapshots` has one row per reading, `region_stats` and
-  `city_stats` the spread per fuel and place at each reading.
+  the previous check. `snapshots` has one row per reading. `region_stats` has
+  the spread per fuel and region at each check, with how many stations raised or
+  cut their price since the one before; `city_stats` gets a row between readings
+  only when one of the city's stations moved.
 - It has to stay within D1's free plan: 100,000 rows written and 5 million read
   a day for the whole account, and 500 MB per database. That is why stations
   are only rewritten between readings when they moved, and why deletes seek by
@@ -124,7 +129,9 @@ tunnel.
 - `src/lib/history.ts` — staleness rule, region stats, history types
 - `src/server/history.ts` — D1 snapshot job and history queries; exposed as
   server functions in `src/lib/history.functions.ts`
-- `src/routes/history.tsx`, `src/components/history/` — the history page
+- `src/lib/price-patterns.ts` — low or high, daily ranges, jumps and times of
+  the week, worked out from the saved prices
+- `src/routes/_site/history.tsx`, `src/components/history/` — the history page
 - `src/hooks/use-trip.ts` — the trip in the URL, its route and corridor
 - `src/stores/location.ts` — live position, drive mode, follow, radius
 - `src/stores/trip.ts` — corridor width, trip start

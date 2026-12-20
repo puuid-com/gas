@@ -1,7 +1,8 @@
 import { keepPreviousData, queryOptions } from '@tanstack/react-query'
 import {
-  fetchPriceHistory,
   fetchCityHistory,
+  fetchMarket,
+  fetchRegionHistory,
   fetchStaleList,
   fetchStaleStations,
   fetchStation,
@@ -11,17 +12,25 @@ import {
 import type { Range } from './history'
 import type { Fuel } from './stations'
 
-// Prices are saved once an hour; nothing here goes stale quickly.
+// Prices are checked once an hour; nothing here goes stale quickly.
 const staleTime = 10 * 60_000
 
-export const priceHistoryQueryOptions = (input: {
+/** Every region side by side. */
+export const marketQueryOptions = (fuel: Fuel) =>
+  queryOptions({
+    queryKey: ['history', 'market', fuel],
+    queryFn: () => fetchMarket({ data: { fuel } }),
+    staleTime,
+  })
+
+export const regionHistoryQueryOptions = (input: {
   fuel: Fuel
   region?: string
   range: Range
 }) =>
   queryOptions({
-    queryKey: ['history', 'prices', input],
-    queryFn: () => fetchPriceHistory({ data: input }),
+    queryKey: ['history', 'region', input],
+    queryFn: () => fetchRegionHistory({ data: input }),
     staleTime,
   })
 

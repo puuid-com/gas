@@ -1,5 +1,6 @@
 import { median } from './pricing'
 import { FUELS } from './stations'
+import type { DayPrices } from './price-patterns'
 import type { Fuel, Station } from './stations'
 
 /** Snapshot times are unix seconds. */
@@ -12,11 +13,12 @@ export const DAY = 86_400
 export const STALE_DAYS = 7
 
 /**
- * Station prices are checked every hour. The medians are read at these hours
- * only, Quebec time: the daytime price, after the overnight increases, and the
- * evening low, after stations cut prices.
+ * Prices are checked every hour. At these two, Quebec time, the check also
+ * goes over every station and city and drops what is too old. Before December
+ * 19, 2026 they were the only checks: the daytime price, after the overnight
+ * increases, and the evening low, after stations cut prices.
  */
-const READING_HOURS = [10, 22]
+export const READING_HOURS = [10, 22]
 
 /** Older history is deleted, which keeps the database within its free size. */
 export const KEPT_DAYS = 365
@@ -41,21 +43,17 @@ export const QUEBEC = ''
 export const RANGES = ['1w', '1m', '3m', '1y'] as const
 export type Range = (typeof RANGES)[number]
 
-const RANGE_DAYS: Record<Range, number> = {
+/** Calendar days each range shows, today included. */
+export const RANGE_DAYS: Record<Range, number> = {
   '1w': 7,
   '1m': 30,
   '3m': 90,
   '1y': KEPT_DAYS,
 }
 
-/** Earliest snapshot time a range covers, as of `now` (seconds). */
-export function rangeStart(range: Range, now: number) {
-  return now - RANGE_DAYS[range] * DAY
-}
-
 /** Pages also need the weekly pattern's window, however short the range. */
-export function historyStart(range: Range, last: number) {
-  return Math.min(rangeStart(range, last), last - PATTERN_DAYS * DAY)
+export function historyStart(range: Range, now: number) {
+  return now - Math.max(RANGE_DAYS[range], PATTERN_DAYS) * DAY
 }
 
 /** Whole days a station's prices stayed the same, as of the latest snapshot. */
@@ -73,7 +71,7 @@ export interface PriceChange {
   price: number | null
 }
 
-/** A place's price at one reading, beside the price it is compared with. */
+/** A place's price at one check, beside the price it is compared with. */
 export interface PricePoint {
   at: number
   price: number
@@ -94,6 +92,8 @@ export function searchKey(value: string) {
 
 export interface SnapshotStation {
   station: Station
+  /** Its prices at the check before; null for a new station. */
+  before: Prices | null
   /** When its current prices first appeared. */
   changedAt: number
 }
@@ -107,6 +107,9 @@ export interface RegionStatRow {
   mean: number
   max: number
   stale: number
+  /** Stations that raised or cut their price since the check before. */
+  raised: number
+  cut: number
 }
 
 const round2 = (n: number) => Math.round(n * 100) / 100
@@ -118,20 +121,29 @@ export function computeRegionStats(
 ): Array<RegionStatRow> {
   const rows: Array<RegionStatRow> = []
   for (const fuel of FUELS) {
-    const groups = new Map<string, { prices: Array<number>; stale: number }>()
-    for (const { station, changedAt } of entries) {
+    const groups = new Map<
+      string,
+      { prices: Array<number>; stale: number; raised: number; cut: number }
+    >()
+    for (const { station, before, changedAt } of entries) {
       const price = station.prices[fuel]
       if (price == null) continue
-      const stale = isStale(changedAt, at) ? 1 : 0
+      const previous = before?.[fuel] ?? price
       for (const region of [QUEBEC, station.region]) {
-        const group = groups.get(region)
-        if (group) {
-          group.prices.push(price)
-          group.stale += stale
-        } else groups.set(region, { prices: [price], stale })
+        const group = groups.get(region) ?? {
+          prices: [],
+          stale: 0,
+          raised: 0,
+          cut: 0,
+        }
+        group.prices.push(price)
+        if (isStale(changedAt, at)) group.stale++
+        if (price > previous) group.raised++
+        if (price < previous) group.cut++
+        groups.set(region, group)
       }
     }
-    for (const [region, { prices, stale }] of groups) {
+    for (const [region, { prices, ...counts }] of groups) {
       prices.sort((a, b) => a - b)
       rows.push({
         fuel,
@@ -141,7 +153,7 @@ export function computeRegionStats(
         median: median(prices),
         mean: round2(prices.reduce((sum, p) => sum + p, 0) / prices.length),
         max: prices[prices.length - 1],
-        stale,
+        ...counts,
       })
     }
   }
@@ -154,29 +166,35 @@ export interface RegionSummary {
   /** QUEBEC ('') for the whole province. */
   region: string
   count: number
-  /** Median at the latest snapshot. */
+  /** Median at the latest check. */
   median: number
-  /** Medians at the latest 10 AM and 10 PM snapshots. */
+  /** Its move in ¢/L over a day, a week and 30 days; null without history. */
   day: number | null
-  evening: number | null
-  /** Median at the range's first snapshot taken at the latest one's hour. */
-  start: number | null
+  week: number | null
+  month: number | null
+  /** Its average on each of the past 30 days. */
+  trend: Array<number>
 }
 
-export interface PriceHistory {
-  /** First and latest reading times; null before the first one. */
+/** Every region side by side, for one fuel. */
+export interface Market {
+  /** When prices were first and last checked; null before the first time. */
   first: number | null
-  last: number | null
-  snapshots: number
-  /** Medians since `historyStart`, beside Quebec's for a region. */
-  points: Array<PricePoint>
+  checkedAt: number | null
   /** Every region and Quebec, cheapest first. */
   regions: Array<RegionSummary>
 }
 
-export interface CityHistory {
-  name: string
+/** One place's price, whatever its size, for one fuel. */
+export interface PlaceHistory {
+  /** At every check of the last PATTERN_DAYS. */
   points: Array<PricePoint>
+  /** Day by day, over the range asked for at least. */
+  days: Array<DayPrices>
+}
+
+export interface CityHistory extends PlaceHistory {
+  name: string
 }
 
 export interface StationRecord {
@@ -196,17 +214,9 @@ export interface StationSummary {
   /** First and latest reading times. */
   first: number
   last: number
-  /** When its prices were last checked, at or after the latest reading. */
-  checkedAt: number
 }
 
-/** A station over one range, for one fuel. */
-export interface StationHistory extends StationSummary {
-  /** Its price at each reading since `historyStart`, beside its region's. */
-  points: Array<PricePoint>
-  /** Every price since then, starting with the one already posted. */
-  changes: Array<PriceChange>
-}
+export interface StationHistory extends StationSummary, PlaceHistory {}
 
 export interface StaleStations {
   /** Latest snapshot time; null before the first run. */

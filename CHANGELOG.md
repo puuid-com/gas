@@ -1,5 +1,22 @@
 # Changelog
 
+## [1.11.0] - 2026-12-20
+
+### Added
+
+- See at a glance whether gas is low, usual or expensive right now, and where the price sits among everything charged over the past 30 days.
+- See how the price moved in 24 hours, 7 days and 30 days, with the cheapest time of day or the latest jump.
+- Follow today's price hour by hour, next to yesterday's and what each hour is usually like.
+- See what every station in a region or city charges right now, with the cheapest ones listed.
+- Where prices jump and then slide for days, compare the current slide with the previous one.
+- See how many stations raised or cut their price each day.
+
+### Changed
+
+- Region and city prices now update every hour. They used to wait for 10 a.m. and 10 p.m., so a morning jump could show up hours late.
+- The price chart shows each day's lowest to highest price, coloured by low, usual and high, with the big jumps marked.
+- The region table shows each region's price now, its past month and its changes, cheapest first.
+
 ## [1.10.1] - 2026-12-19
 
 ### Fixed

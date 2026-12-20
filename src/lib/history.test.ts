@@ -3,9 +3,9 @@ import {
   DAY,
   QUEBEC,
   computeRegionStats,
+  historyStart,
   isReadingHour,
   isStale,
-  rangeStart,
   samePrices,
   searchKey,
   unchangedDays,
@@ -47,10 +47,10 @@ describe('samePrices', () => {
   })
 })
 
-describe('rangeStart', () => {
-  it('counts back from the latest snapshot', () => {
-    expect(rangeStart('1w', 100 * DAY)).toBe(93 * DAY)
-    expect(rangeStart('1y', 400 * DAY)).toBe(35 * DAY)
+describe('historyStart', () => {
+  it("covers the range, and at least the weekly pattern's weeks", () => {
+    expect(historyStart('1w', 100 * DAY)).toBe(37 * DAY)
+    expect(historyStart('1y', 400 * DAY)).toBe(35 * DAY)
   })
 })
 
@@ -62,12 +62,17 @@ describe('searchKey', () => {
 
 describe('computeRegionStats', () => {
   const at = 30 * DAY
+  const was = (regular: number, diesel: number | null = null) => ({
+    regular,
+    super: null,
+    diesel,
+  })
   const entries = [
-    { station: station('A', 170, 200), changedAt: at },
-    { station: station('A', 172), changedAt: at - 10 * DAY },
-    { station: station('A', 180), changedAt: at - DAY },
-    { station: station('B', 160), changedAt: at - 8 * DAY },
-    { station: station('B', null), changedAt: 0 },
+    { station: station('A', 170, 200), before: was(175, 200), changedAt: at },
+    { station: station('A', 172), before: was(172), changedAt: at - 10 * DAY },
+    { station: station('A', 180), before: was(178), changedAt: at },
+    { station: station('B', 160), before: null, changedAt: at - 8 * DAY },
+    { station: station('B', null), before: null, changedAt: 0 },
   ]
   const rows = computeRegionStats(entries, at)
   const find = (fuel: string, region: string) =>
@@ -83,6 +88,8 @@ describe('computeRegionStats', () => {
       mean: 174,
       max: 180,
       stale: 1,
+      raised: 1,
+      cut: 1,
     })
     expect(find('regular', QUEBEC)).toMatchObject({
       count: 4,
@@ -90,11 +97,17 @@ describe('computeRegionStats', () => {
       median: 171,
       max: 180,
       stale: 2,
+      raised: 1,
+      cut: 1,
     })
   })
 
   it('skips fuels a region does not sell', () => {
-    expect(find('diesel', 'A')).toMatchObject({ count: 1, median: 200 })
+    expect(find('diesel', 'A')).toMatchObject({
+      count: 1,
+      median: 200,
+      cut: 0,
+    })
     expect(find('diesel', 'B')).toBeUndefined()
     expect(find('super', QUEBEC)).toBeUndefined()
   })

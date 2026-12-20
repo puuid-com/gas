@@ -3,40 +3,47 @@ import { useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute, stripSearchParams } from '@tanstack/react-router'
 import { z } from 'zod'
 import { FuelToggleGroup } from '#/components/FuelToggle'
-import { PlacePicker } from '#/components/history/place-picker'
 import {
-  CompareSection,
   RegionSection,
   SpreadSection,
   StaleList,
   StationDetails,
-  StationTrend,
-  Summary,
+} from '#/components/history/places'
+import { PlacePicker } from '#/components/history/place-picker'
+import {
+  HourSection,
+  SlideSection,
   TrendSection,
   WeekSection,
-} from '#/components/history/sections'
+} from '#/components/history/trends'
+import { Verdict } from '#/components/history/verdict'
 import { Button } from '#/components/ui/button'
 import { Skeleton } from '#/components/ui/skeleton'
-import { ToggleGroup, ToggleGroupItem } from '#/components/ui/toggle-group'
 import {
   useHistorySearch,
   useSetHistorySearch,
 } from '#/hooks/use-history-search'
 import { formatDay } from '#/lib/format'
-import { QUEBEC, RANGES, rangeStart } from '#/lib/history'
+import { QUEBEC, RANGES } from '#/lib/history'
 import {
   cityHistoryQueryOptions,
-  priceHistoryQueryOptions,
+  marketQueryOptions,
+  regionHistoryQueryOptions,
   staleListQueryOptions,
   stationHistoryQueryOptions,
 } from '#/lib/history.query'
 import { fuelLabel } from '#/lib/i18n'
-import { priceSteps } from '#/lib/price-patterns'
+import {
+  dailyPrices,
+  dailySwing,
+  priceJumps,
+  priceStanding,
+} from '#/lib/price-patterns'
 import { FUELS } from '#/lib/stations'
 import { getLocale } from '#/paraglide/runtime'
 import { m } from '#/paraglide/messages'
-import type { PriceHistory, PricePoint, Range } from '#/lib/history'
-import type { PriceStep } from '#/lib/price-patterns'
+import type { Market, PlaceHistory } from '#/lib/history'
+import type { Levels } from '#/lib/price-patterns'
 
 const searchDefaults = { fuel: 'regular', range: '1m' } as const
 
@@ -62,34 +69,25 @@ export const Route = createFileRoute('/_site/history')({
   validateSearch: searchSchema,
   search: { middlewares: [stripSearchParams(searchDefaults)] },
   loaderDeps: ({ search }) => search,
-  loader: ({ context: { queryClient }, deps }) =>
-    Promise.all([
-      queryClient.ensureQueryData(
-        priceHistoryQueryOptions({
-          fuel: deps.fuel,
-          region: shownRegion(deps),
-          range: deps.range,
-        }),
-      ),
-      queryClient.ensureQueryData(staleListQueryOptions(shownRegion(deps))),
-      deps.city &&
-        !deps.station &&
-        queryClient.ensureQueryData(
-          cityHistoryQueryOptions({
-            city: deps.city,
-            fuel: deps.fuel,
-            range: deps.range,
-          }),
-        ),
-      deps.station &&
-        queryClient.ensureQueryData(
-          stationHistoryQueryOptions({
-            id: deps.station,
-            fuel: deps.fuel,
-            range: deps.range,
-          }),
-        ),
-    ]),
+  loader: ({ context: { queryClient }, deps }) => {
+    const { city, station, fuel, range } = deps
+    const region = shownRegion(deps)
+    return Promise.all([
+      queryClient.ensureQueryData(marketQueryOptions(fuel)),
+      queryClient.ensureQueryData(staleListQueryOptions(region)),
+      station
+        ? queryClient.ensureQueryData(
+            stationHistoryQueryOptions({ id: station, fuel, range }),
+          )
+        : city
+          ? queryClient.ensureQueryData(
+              cityHistoryQueryOptions({ city, fuel, range }),
+            )
+          : queryClient.ensureQueryData(
+              regionHistoryQueryOptions({ region, fuel, range }),
+            ),
+    ])
+  },
   head: () => ({
     meta: [{ title: `${m.history_title()} — ${m.app_name()}` }],
   }),
@@ -97,9 +95,8 @@ export const Route = createFileRoute('/_site/history')({
     <Shell>
       <div className="flex flex-col gap-4">
         <Skeleton className="h-9 w-full max-w-lg" />
-        <Skeleton className="h-4 w-48" />
-        <Skeleton className="h-12 w-40" />
-        <Skeleton className="h-64 w-full" />
+        <Skeleton className="h-96 w-full" />
+        <Skeleton className="h-72 w-full" />
       </div>
     </Shell>
   ),
@@ -130,13 +127,8 @@ function Shell({ children }: { children: React.ReactNode }) {
 
 function HistoryPage() {
   const search = useHistorySearch()
-  const { fuel, range, station, city } = search
-  const region = shownRegion(search)
-  const { data: history } = useSuspenseQuery(
-    priceHistoryQueryOptions({ fuel, region, range }),
-  )
-
-  if (history.last == null)
+  const { data: market } = useSuspenseQuery(marketQueryOptions(search.fuel))
+  if (market.checkedAt == null)
     return (
       <Shell>
         <p className="border p-6 text-sm text-muted-foreground">
@@ -144,13 +136,21 @@ function HistoryPage() {
         </p>
       </Shell>
     )
-  if (station) return <StationPage id={station} history={history} />
-  if (city) return <CityPage city={city} history={history} />
+  if (search.station) return <StationPage id={search.station} market={market} />
+  if (search.city) return <CityPage city={search.city} market={market} />
+  return <RegionPage region={shownRegion(search)} market={market} />
+}
+
+function RegionPage({ region, market }: { region?: string; market: Market }) {
+  const { fuel, range } = useHistorySearch()
+  const { data } = useSuspenseQuery(
+    regionHistoryQueryOptions({ region, fuel, range }),
+  )
   return (
     <PlacePage
-      history={history}
+      market={market}
       name={region ?? m.whole_province()}
-      points={history.points}
+      history={data}
       reference={region && m.history_quebec()}
       region={region}
     >
@@ -159,16 +159,16 @@ function HistoryPage() {
   )
 }
 
-function CityPage({ city, history }: { city: string; history: PriceHistory }) {
+function CityPage({ city, market }: { city: string; market: Market }) {
   const { fuel, range } = useHistorySearch()
   const { data } = useSuspenseQuery(
     cityHistoryQueryOptions({ city, fuel, range }),
   )
   return (
     <PlacePage
-      history={history}
+      market={market}
       name={data?.name ?? city}
-      points={data?.points ?? []}
+      history={data}
       reference={m.history_quebec()}
     >
       <SpreadSection fuel={fuel} city={city} />
@@ -176,7 +176,7 @@ function CityPage({ city, history }: { city: string; history: PriceHistory }) {
   )
 }
 
-function StationPage({ id, history }: { id: string; history: PriceHistory }) {
+function StationPage({ id, market }: { id: string; market: Market }) {
   const { fuel, range } = useHistorySearch()
   const { data } = useSuspenseQuery(
     stationHistoryQueryOptions({ id, fuel, range }),
@@ -184,46 +184,41 @@ function StationPage({ id, history }: { id: string; history: PriceHistory }) {
   if (!data)
     return (
       <Shell>
-        <Controls history={history} name={m.history_station()} />
+        <Controls market={market} name={m.history_station()} />
         <p className="border p-6 text-sm text-muted-foreground">
           {m.history_station_unknown()}
         </p>
       </Shell>
     )
   const { station } = data
-  const price = station.prices[fuel] ?? undefined
   return (
     <PlacePage
-      history={history}
+      market={market}
       name={station.brand ?? station.name}
-      points={data.points}
-      steps={priceSteps(
-        data.changes,
-        rangeStart(range, data.last),
-        // A station that left the feed has no price after that.
-        station.seenAt < data.last ? station.seenAt : data.checkedAt,
-      )}
+      history={data}
       reference={station.region}
       region={station.region}
       priceLabel={m.history_pump_price()}
       details={<StationDetails {...data} fuel={fuel} />}
       empty={
-        price == null
+        station.prices[fuel] == null
           ? m.history_not_sold({ fuel: fuelLabel(fuel).toLowerCase() })
           : undefined
       }
     >
-      <SpreadSection fuel={fuel} region={station.region} price={price} />
+      <SpreadSection fuel={fuel} region={station.region} station={station} />
     </PlacePage>
   )
 }
 
+/** With too little history to say what's low, every price is a usual one. */
+const NO_LEVELS: Levels = { low: -Infinity, high: Infinity }
+
 /** One place, whatever its size: its price, its trend, and what's around it. */
 function PlacePage({
-  history,
+  market,
   name,
-  points,
-  steps,
+  history,
   reference,
   region,
   priceLabel = m.history_median_price(),
@@ -231,13 +226,10 @@ function PlacePage({
   empty = m.history_place_empty(),
   children,
 }: {
-  history: PriceHistory
+  market: Market
   name: string
-  /** Its prices since `historyStart`, which can reach past the range. */
-  points: ReadonlyArray<PricePoint>
-  /** Every price over the range, for a station. */
-  steps?: ReadonlyArray<PriceStep>
-  /** What its prices are compared with, if anything. */
+  history: PlaceHistory | null
+  /** The place whose median its prices are compared with, if any. */
   reference?: string
   /** Marked in the regions table. */
   region?: string
@@ -247,52 +239,33 @@ function PlacePage({
   empty?: string
   children: React.ReactNode
 }) {
-  const { fuel, range, station, city } = useHistorySearch()
-  const since = rangeStart(range, history.last ?? 0)
-  const shown = points.filter((p) => p.at >= since)
-
+  const { fuel, station, city } = useHistorySearch()
   return (
     <Shell>
-      <Controls history={history} name={name} />
+      <Controls market={market} name={name} />
       {details}
-      {(steps ?? shown).length > 0 ? (
-        <>
-          <Summary
-            points={shown}
-            steps={steps}
-            place={name}
-            fuel={fuel}
-            priceLabel={priceLabel}
-          />
-          <div className="mt-6 flex flex-col gap-14">
-            {steps ? (
-              <StationTrend steps={steps} place={name} />
-            ) : (
-              <TrendSection points={shown} place={name} />
-            )}
-            <div className="grid gap-x-10 gap-y-14 lg:grid-cols-2">
-              <WeekSection points={points} />
-              {children}
-            </div>
-            {reference && (
-              <CompareSection points={shown} reference={reference} />
-            )}
-          </div>
-        </>
+      {history?.points.length ? (
+        <PlaceTrends
+          history={history}
+          name={name}
+          reference={reference}
+          priceLabel={priceLabel}
+        >
+          {children}
+        </PlaceTrends>
       ) : (
         <p className="border p-6 text-sm text-muted-foreground">{empty}</p>
       )}
       <div className="mt-8 flex flex-col gap-10">
         <RegionSection
-          regions={history.regions}
+          regions={market.regions}
           selected={region ?? (city ? undefined : QUEBEC)}
         />
         {!station && !city && <StaleList fuel={fuel} region={region} />}
-        {history.first != null && (
+        {market.first != null && (
           <p className="text-xs text-muted-foreground">
             {m.history_tracking({
-              date: formatDay(history.first, getLocale()),
-              count: history.snapshots,
+              date: formatDay(market.first, getLocale()),
             })}
           </p>
         )}
@@ -301,15 +274,72 @@ function PlacePage({
   )
 }
 
-/** Where, which fuel and how far back: these scope the whole page. */
-function Controls({ history, name }: { history: PriceHistory; name: string }) {
-  const { fuel, range } = useHistorySearch()
+function PlaceTrends({
+  history,
+  name,
+  reference,
+  priceLabel,
+  children,
+}: {
+  history: PlaceHistory
+  name: string
+  reference?: string
+  priceLabel: string
+  children: React.ReactNode
+}) {
+  const { fuel, station } = useHistorySearch()
+  const { points } = history
+  const standing = priceStanding(points)
+  const swing = dailySwing(points)
+  // From the same weeks whatever the range, so the page doesn't change story.
+  const jumps = priceJumps(dailyPrices(points))
+  const levels = standing?.levels ?? NO_LEVELS
+  return (
+    <>
+      <Verdict
+        points={points}
+        standing={standing}
+        swing={swing}
+        jumps={jumps}
+        place={name}
+        fuel={fuel}
+        priceLabel={priceLabel}
+      />
+      <div className="mt-6 flex flex-col gap-14">
+        <TrendSection
+          history={history}
+          levels={levels}
+          jumps={jumps}
+          reference={reference}
+          place={name}
+          moves={station != null}
+        />
+        <div className="grid gap-x-10 gap-y-14 lg:grid-cols-2">
+          <HourSection
+            points={points}
+            swing={swing}
+            levels={levels}
+            place={name}
+          />
+          <WeekSection points={points} />
+        </div>
+        {/* Where prices fall every evening, the day is the cycle. */}
+        {jumps.length > 1 && !swing?.reliable && <SlideSection jumps={jumps} />}
+        {children}
+      </div>
+    </>
+  )
+}
+
+/** Where and which fuel: these scope the whole page. */
+function Controls({ market, name }: { market: Market; name: string }) {
+  const { fuel } = useHistorySearch()
   const setSearch = useSetHistorySearch()
   return (
     <div className="flex flex-wrap items-center gap-2">
       <PlacePicker
         name={name}
-        regions={history.regions
+        regions={market.regions
           .map((r) => r.region)
           .filter((r) => r !== QUEBEC)
           .sort((a, b) => a.localeCompare(b))}
@@ -320,39 +350,6 @@ function Controls({ history, name }: { history: PriceHistory; name: string }) {
         className="w-auto"
         itemClassName="flex-none px-3"
       />
-      <ToggleGroup
-        type="single"
-        variant="outline"
-        spacing={0}
-        value={range}
-        onValueChange={(value) => {
-          if (value) void setSearch({ range: value as Range })
-        }}
-        aria-label={m.history_range()}
-      >
-        {RANGES.map((r) => (
-          <ToggleGroupItem
-            key={r}
-            value={r}
-            className="h-9 px-3 text-[13px] data-[state=on]:bg-foreground data-[state=on]:text-background"
-          >
-            {rangeLabel(r)}
-          </ToggleGroupItem>
-        ))}
-      </ToggleGroup>
     </div>
   )
-}
-
-function rangeLabel(range: Range) {
-  switch (range) {
-    case '1w':
-      return m.range_1w()
-    case '1m':
-      return m.range_1m()
-    case '3m':
-      return m.range_3m()
-    case '1y':
-      return m.range_1y()
-  }
 }

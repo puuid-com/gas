@@ -1,303 +1,389 @@
 import { describe, expect, it } from 'vitest'
 import { DAY } from './history'
 import {
+  changeOver,
+  clock,
   dailyPrices,
-  eveningDrop,
-  latestStanding,
-  noons,
+  dailySwing,
+  hourlyPrices,
+  levelOf,
+  pointsAt,
+  priceJumps,
+  priceMoves,
   priceSpread,
-  priceSteps,
+  priceStanding,
   priceTicks,
-  slotOf,
-  stationPoints,
-  stepStanding,
   summarizeRegions,
   weekPattern,
+  weeklyPrices,
 } from './price-patterns'
 
-/** 10 AM in Quebec on Monday 16 November 2026, after the clocks went back. */
-const MONDAY = Date.UTC(2026, 10, 16, 15) / 1000
+/** Midnight in Quebec, at the start of Monday 16 November 2026. */
+const MONDAY = Date.UTC(2026, 10, 16, 5) / 1000
+const HOUR = 3600
 
-/** Two readings a day from that Monday, priced by day number and slot. */
-const readings = (
+/** One price an hour from that Monday, by day number and hour. */
+const hourly = (
   days: number,
-  price: (day: number, evening: boolean) => number,
+  price: (day: number, hour: number) => number,
   reference: number | null = null,
 ) =>
-  Array.from({ length: days * 2 }, (_, i) => ({
-    at: MONDAY + i * (DAY / 2),
-    price: price(i >> 1, i % 2 === 1),
+  Array.from({ length: days * 24 }, (_, i) => ({
+    at: MONDAY + i * HOUR,
+    price: price(Math.floor(i / 24), i % 24),
     reference,
   }))
 
-describe('slotOf', () => {
-  it('follows the Quebec clock in winter and summer', () => {
-    expect(slotOf(MONDAY)).toBe('day')
-    expect(slotOf(MONDAY + DAY / 2)).toBe('evening')
-    expect(slotOf(Date.parse('2026-07-15T14:00:00Z') / 1000)).toBe('day')
-    expect(slotOf(Date.parse('2026-07-16T02:00:00Z') / 1000)).toBe('evening')
+/** As prices were checked before: at 10 AM and 10 PM only. */
+const twiceDaily = (...args: Parameters<typeof hourly>) =>
+  hourly(...args).filter((_, i) => i % 24 === 10 || i % 24 === 22)
+
+describe('clock', () => {
+  it('follows Quebec through both clock changes', () => {
+    const hour = (iso: string) => clock(Date.parse(iso) / 1000).hour
+    expect(hour('2026-07-15T14:00:00Z')).toBe(10)
+    expect(hour('2026-11-18T15:00:00Z')).toBe(10)
+    // 1 a.m. twice on November 1, then no 2 a.m. on March 14.
+    expect(hour('2026-11-01T05:30:00Z')).toBe(1)
+    expect(hour('2026-11-01T06:30:00Z')).toBe(1)
+    expect(hour('2027-03-14T06:30:00Z')).toBe(1)
+    expect(hour('2027-03-14T07:30:00Z')).toBe(3)
+  })
+
+  it('puts late evenings on the right day', () => {
+    const noon = Date.UTC(2026, 10, 18, 17) / 1000
+    expect(clock(Date.parse('2026-11-19T03:00:00Z') / 1000)).toEqual({
+      hour: 22,
+      noon,
+      progress: 22 / 24,
+    })
   })
 })
 
 describe('dailyPrices', () => {
-  it('pairs the two readings of a day and averages their gap', () => {
-    const days = dailyPrices(
-      readings(2, (d, pm) => 160 + d - (pm ? 4 : 0), 158),
-    )
+  it("keeps each day's lowest, highest and average price", () => {
+    const days = dailyPrices(hourly(2, (d, h) => 150 + d + (h < 12 ? 4 : 0), 1))
     expect(days).toHaveLength(2)
-    expect(days[0]).toMatchObject({ day: 160, evening: 156, gap: 0 })
-    expect(days[1]).toMatchObject({ day: 161, evening: 157, gap: 1 })
+    expect(days[1]).toMatchObject({
+      low: 151,
+      high: 155,
+      average: 153,
+      reference: 1,
+      raised: null,
+    })
   })
 
-  it('leaves the gap out until the evening is in', () => {
-    const days = dailyPrices(readings(2, () => 160, 158).slice(0, -1))
-    expect(days.map((d) => d.gap)).toEqual([2, null])
+  it('adds up the moves where they are counted', () => {
+    const points = hourly(1, () => 150).map((p) => ({
+      ...p,
+      raised: 2,
+      cut: 1,
+    }))
+    expect(dailyPrices(points)[0]).toMatchObject({ raised: 48, cut: 24 })
   })
 
   it('keeps a missed day as a hole', () => {
-    const points = readings(3, () => 160).filter((_, i) => i < 2 || i > 3)
-    expect(dailyPrices(points).map((d) => d.day)).toEqual([160, null, 160])
+    const points = hourly(3, () => 160).filter((_, i) => i < 24 || i >= 48)
+    expect(dailyPrices(points).map((d) => d.low)).toEqual([160, null, 160])
   })
 
   it('is evenly spaced when the clocks change', () => {
-    const days = dailyPrices(
-      ['2026-10-31T14:00:00Z', '2026-11-01T15:00:00Z'].map((iso) => ({
-        at: Date.parse(iso) / 1000,
-        price: 160,
-        reference: null,
-      })),
-    )
-    expect(days).toHaveLength(2)
+    const at = Date.parse('2026-10-31T14:00:00Z') / 1000
+    const points = Array.from({ length: 60 }, (_, i) => ({
+      at: at + i * HOUR,
+      price: 160,
+      reference: null,
+    }))
+    const days = dailyPrices(points)
+    expect(days).toHaveLength(3)
+    expect(days.every((d) => d.low != null)).toBe(true)
   })
 
-  it('handles no readings', () => {
+  it('handles no prices', () => {
     expect(dailyPrices([])).toEqual([])
   })
 })
 
-describe('eveningDrop', () => {
-  it('counts only days with both readings', () => {
-    const points = readings(3, (d, pm) => (pm ? 160 - d * 3 : 160)).slice(0, -1)
-    expect(eveningDrop(dailyPrices(points))).toEqual({
-      typical: -1.5,
-      lower: 1,
-      total: 2,
-    })
-    expect(eveningDrop([])).toBeNull()
+describe('weeklyPrices', () => {
+  it('groups by seven, ending on the latest day', () => {
+    const days = dailyPrices(hourly(9, (d) => 150 + d))
+    const weeks = weeklyPrices(days)
+    expect(weeks).toHaveLength(2)
+    expect(weeks[0]).toMatchObject({ at: days[0].at, low: 150, high: 151 })
+    expect(weeks[1]).toMatchObject({ low: 152, high: 158, average: 155 })
   })
 })
 
-describe('latestStanding', () => {
-  it('ignores readings from the other time of day', () => {
-    // Evenings are always cheaper; the last evening is the dearest of them.
-    const points = readings(8, (d, pm) => (pm ? 140 + d : 170))
-    expect(latestStanding(points)).toMatchObject({
-      higher: 0,
-      total: 7,
+describe('priceStanding', () => {
+  it('judges the latest price by the time spent at each', () => {
+    const standing = priceStanding(hourly(20, (d) => 140 + d))!
+    expect(standing).toMatchObject({
       level: 'high',
-      first: { price: 140 },
+      min: 140,
+      max: 159,
+      dearer: 0,
+    })
+    expect(standing.levels).toEqual({ low: 145, high: 154 })
+    expect(standing.cheaper).toBeCloseTo(0.95, 1)
+  })
+
+  it('counts a reading for as long as it stood', () => {
+    // Twice a day at 150, then a day of hourly checks at 160: a tenth of the
+    // time, though more than half of the readings.
+    const points = [
+      ...twiceDaily(9, () => 150),
+      ...hourly(10, () => 160).slice(9 * 24),
+    ]
+    const standing = priceStanding(points)!
+    expect(standing.cheaper).toBeGreaterThan(0.85)
+    expect(standing.level).toBe('high')
+  })
+
+  it('calls the lowest price low, even after weeks of it', () => {
+    const points = hourly(20, (d) => (d < 7 ? 160 : 150))
+    expect(priceStanding(points)?.level).toBe('low')
+  })
+
+  it('calls a flat price usual, and a brief one high', () => {
+    expect(priceStanding(hourly(20, () => 150))?.level).toBe('usual')
+    const jump = hourly(20, (d, h) => (d === 19 && h > 20 ? 151 : 150))
+    expect(priceStanding(jump)?.level).toBe('high')
+  })
+
+  it('says nothing from a few days', () => {
+    expect(priceStanding(hourly(4, (d) => 150 + d))).toBeNull()
+    expect(priceStanding([])).toBeNull()
+  })
+
+  it('shares the month between its bars', () => {
+    const { bins, levels } = priceStanding(hourly(20, (d) => 140.9 + d))!
+    expect(bins).toHaveLength(20)
+    expect(bins.reduce((sum, b) => sum + b.share, 0)).toBeCloseTo(1)
+    expect(bins.filter((b) => b.level === 'low').at(-1)?.price).toBe(
+      Math.floor(levels.low),
+    )
+  })
+})
+
+describe('levelOf', () => {
+  it('includes both limits', () => {
+    const levels = { low: 150, high: 160 }
+    expect([150, 150.1, 160].map((p) => levelOf(p, levels))).toEqual([
+      'low',
+      'usual',
+      'high',
+    ])
+  })
+})
+
+describe('changeOver', () => {
+  it('compares with the same hour once prices are hourly', () => {
+    const points = hourly(3, (d, h) => 150 + d + (h < 12 ? 8 : 0))
+    expect(changeOver(points, 1)).toMatchObject({ cents: 1, price: 151 })
+  })
+
+  it('takes the closest reading before that', () => {
+    const points = twiceDaily(9, (d, h) => 150 + d + (h < 12 ? 8 : 0)).slice(
+      0,
+      -1,
+    )
+    const now = { at: points.at(-1)!.at - HOUR, price: 166, reference: null }
+    expect(changeOver([...points.slice(0, -1), now], 7)).toMatchObject({
+      price: 159,
+      cents: 7,
     })
   })
 
-  it('says nothing from a handful of readings', () => {
-    expect(latestStanding(readings(4, () => 160))?.level).toBeNull()
-    expect(latestStanding([])).toBeNull()
+  it('stays quiet before the history starts', () => {
+    expect(
+      changeOver(
+        hourly(3, () => 150),
+        7,
+      ),
+    ).toBeNull()
+    expect(changeOver([], 1)).toBeNull()
+  })
+})
+
+describe('hourlyPrices', () => {
+  it('sets today beside yesterday and the usual range', () => {
+    const points = hourly(10, (d, h) => 150 + d + (h < 12 ? 8 : 0))
+    const hours = hourlyPrices(points.slice(0, -10))
+    expect(hours[9]).toEqual({
+      hour: 9,
+      usual: [159, 165],
+      yesterday: 166,
+      today: 167,
+    })
+    expect(hours[20]).toMatchObject({ yesterday: 158, today: null })
   })
 
-  it('calls a flat price usual', () => {
-    expect(latestStanding(readings(8, () => 160))?.level).toBe('usual')
+  it('knows only the hours that were checked', () => {
+    const hours = hourlyPrices(twiceDaily(10, () => 150))
+    expect(hours.filter((h) => h.usual).map((h) => h.hour)).toEqual([10, 22])
+  })
+})
+
+describe('dailySwing', () => {
+  it('finds the cheap and dear hours of falling prices', () => {
+    const swing = dailySwing(
+      hourly(15, (d, h) => 180 - d * 2 + (h < 5 || h > 20 ? -6 : 0)),
+    )
+    expect(swing).toMatchObject({
+      cents: 6,
+      lower: 14,
+      total: 14,
+      reliable: true,
+    })
+    expect(swing!.cheap).toBe(0)
+  })
+
+  it('works from two checks a day', () => {
+    expect(
+      dailySwing(twiceDaily(15, (_, h) => (h === 22 ? 150 : 158))),
+    ).toMatchObject({ cheap: 22, dear: 10, cents: 8, reliable: true })
+  })
+
+  it('promises nothing from a flat day or one good evening', () => {
+    expect(dailySwing(hourly(15, () => 150))?.reliable).toBe(false)
+    const once = twiceDaily(15, (d, h) => (h === 22 && d === 3 ? 140 : 150))
+    expect(dailySwing(once)?.reliable).toBe(false)
+    expect(dailySwing([])).toBeNull()
+  })
+})
+
+describe('priceJumps', () => {
+  it('finds each jump and the slide after it', () => {
+    // Down a cent a day, up nine every ten days.
+    const days = dailyPrices(hourly(25, (d) => 160 - (d % 10)))
+    const jumps = priceJumps(days)
+    expect(jumps.map((j) => j.rise)).toEqual([9, 9])
+    expect(jumps[0]).toMatchObject({ at: days[10].at })
+    expect(jumps[0].slide).toEqual([0, -1, -2, -3, -4, -5, -6, -7, -8, -9])
+    expect(jumps[1].slide).toHaveLength(5)
+  })
+
+  it('counts a rise over two days once, and ignores small ones', () => {
+    const prices = [150, 150, 154, 158, 157, 159, 157]
+    const jumps = priceJumps(dailyPrices(hourly(7, (d) => prices[d])))
+    expect(jumps).toHaveLength(1)
+    expect(jumps[0]).toMatchObject({ rise: 8, slide: [0, -1, 1, -1] })
   })
 })
 
 describe('weekPattern', () => {
+  const price = (d: number, h: number) =>
+    180 - d * 0.5 - (h >= 12 ? 4 : 0) - (d % 7 === 2 ? 5 : 0)
+
   it('finds the weekly low in prices that fall all month', () => {
-    const points = readings(
-      35,
-      (d, pm) => 180 - d * 0.5 - (pm ? 4 : 0) - (d % 7 === 2 ? 5 : 0),
-    )
-    const pattern = weekPattern(points)!
-    expect(pattern).toHaveLength(14)
+    const pattern = weekPattern(hourly(35, price))!
+    expect(pattern).toHaveLength(7 * 8)
     const best = pattern.reduce((a, b) => (b.average < a.average ? b : a))
-    expect(best).toMatchObject({ slot: 'evening', weekday: 2 })
+    expect(best.weekday).toBe(2)
+    expect(best.hour).toBeGreaterThanOrEqual(12)
     expect(best.below).toBe(best.weeks)
-    // Other days differ only by the time of day, not by the falling trend.
-    const days = pattern.filter((c) => c.slot === 'day' && c.weekday !== 2)
-    const averages = days.map((c) => c.average)
-    expect(Math.max(...averages) - Math.min(...averages)).toBeLessThan(0.01)
+    const monday = pattern.find((c) => c.weekday === 0 && c.hour === 12)!
+    const sunday = pattern.find((c) => c.weekday === 6 && c.hour === 12)!
+    expect(monday.average).toBeCloseTo(sunday.average, 0)
   })
 
-  it('waits for two measured weeks', () => {
-    expect(weekPattern(readings(14, () => 160))).toBeNull()
+  it('shows only the parts of the day that were checked', () => {
+    const pattern = weekPattern(twiceDaily(35, price))!
+    expect([...new Set(pattern.map((c) => c.hour))]).toEqual([9, 21])
+  })
+
+  it('waits for two weeks of every weekday', () => {
+    expect(weekPattern(hourly(13, () => 160))).toBeNull()
     expect(weekPattern([])).toBeNull()
   })
 })
 
+describe('priceMoves', () => {
+  it('lists each price once, with its change', () => {
+    const points = hourly(1, (_, h) => (h < 5 ? 150 : h < 9 ? 158 : 157))
+    expect(priceMoves(points)).toEqual([
+      { at: MONDAY, price: 150, cents: null },
+      { at: MONDAY + 5 * HOUR, price: 158, cents: 8 },
+      { at: MONDAY + 9 * HOUR, price: 157, cents: -1 },
+    ])
+  })
+})
+
 describe('priceTicks', () => {
-  it('covers the prices with round steps', () => {
-    expect(priceTicks([149.9, 166.9])).toEqual([145, 150, 155, 160, 165, 170])
-    expect(priceTicks([160, 160])).toEqual([160, 161])
+  it('covers the numbers with round values', () => {
+    expect(priceTicks([151.2, 158.9])).toEqual([150, 152, 154, 156, 158, 160])
+    expect(priceTicks([0, 1421])).toEqual([0, 500, 1000, 1500])
+    expect(priceTicks([160])).toEqual([160, 161])
   })
 })
 
 describe('priceSpread', () => {
-  it('counts every station tied at the low price', () => {
-    const prices = [149.9, 149.9, 149.9, 155.9, 156.9]
-    expect(priceSpread(prices)).toMatchObject({
-      cheap: 149.9,
-      cheapCount: 3,
-      total: 5,
-    })
+  it('counts stations at each price and leaves outliers out', () => {
+    const prices = Array.from({ length: 199 }, (_, i) => 150.9 + (i % 10))
+    const spread = priceSpread([...prices, 239.9])
+    expect(spread.bins).toHaveLength(10)
+    expect(spread.step).toBe(1)
+    expect(spread.outside).toBe(1)
+    expect(spread.max).toBe(239.9)
+    expect(spread.cheapCount).toBe(40)
   })
 
-  it('leaves outliers off the scale but counts them', () => {
-    const prices = [
-      ...Array.from({ length: 199 }, (_, i) => 150.9 + (i % 5)),
-      239.3,
-    ]
-    const spread = priceSpread(prices)
-    expect(spread.bins.map((b) => b.price)).toEqual([150, 151, 152, 153, 154])
-    expect(spread.outside).toBe(1)
-    expect(spread.max).toBe(239.3)
-    expect(spread.cheap).toBe(150.9)
+  it('widens the bars when prices are far apart', () => {
+    const prices = Array.from({ length: 100 }, (_, i) => 200.9 + i)
+    const { step, bins } = priceSpread(prices)
+    expect(step).toBe(5)
+    expect(bins.reduce((sum, b) => sum + b.count, 0)).toBe(100)
   })
 })
 
 describe('summarizeRegions', () => {
-  const H = DAY / 2
-  const row = (region: string, at: number, price: number) => ({
-    region,
-    at,
-    count: 9,
-    median: price,
-  })
+  const rows = (region: string, prices: Array<number>) =>
+    prices.map((median, i) => ({
+      region,
+      at: MONDAY + i * DAY,
+      count: 5,
+      median,
+    }))
 
-  it('compares the latest morning with the first morning', () => {
-    const last = MONDAY + 10 * DAY
-    const rows = [
-      // The range opens on an evening, which isn't comparable.
-      row('B', MONDAY + H, 150),
-      row('B', MONDAY + 2 * H, 170),
-      row('B', last - H, 155),
-      row('B', last, 165),
-      row('A', last, 140),
-      row('Gone', last - H, 130),
-    ]
-    expect(summarizeRegions(rows, last)).toEqual([
-      {
-        region: 'A',
-        count: 9,
-        median: 140,
-        day: 140,
-        evening: null,
-        start: null,
-      },
-      {
-        region: 'B',
-        count: 9,
-        median: 165,
-        day: 165,
-        evening: 155,
-        start: 170,
-      },
-    ])
+  it('gives each region its moves and trend, cheapest first', () => {
+    const now = MONDAY + 8 * DAY
+    const regions = summarizeRegions(
+      [
+        ...rows('A', [160, 161, 162, 163, 164, 165, 166, 167, 168]),
+        ...rows('B', [170, 170, 170, 170, 170, 170, 170, 170, 150]),
+        ...rows('Gone', [140, 140]),
+      ],
+      now,
+    )
+    expect(regions.map((r) => r.region)).toEqual(['B', 'A'])
+    expect(regions[0]).toMatchObject({ median: 150, day: -20, week: -20 })
+    expect(regions[1]).toMatchObject({ day: 1, week: 7, month: null })
+    expect(regions[1].trend).toHaveLength(9)
   })
 })
 
-describe('stationPoints', () => {
-  const medians = [1, 2, 3, 4].map((at) => ({ at, median: 160 }))
+describe('pointsAt', () => {
+  const checks = [0, 1, 2, 3].map((at) => ({ at, median: 160 + at }))
 
-  it('holds each price until the next change', () => {
+  it('holds a price until the next change', () => {
     const changes = [
-      { at: 0, price: 150 },
-      { at: 3, price: 155 },
+      { at: -5, price: 150 },
+      { at: 2, price: 155 },
     ]
-    expect(stationPoints(changes, medians, 4).map((p) => p.price)).toEqual([
+    expect(pointsAt(changes, checks, 3).map((p) => p.price)).toEqual([
       150, 150, 155, 155,
     ])
   })
 
-  it('leaves out snapshots without the station or the fuel', () => {
+  it('stops when the fuel or the place is gone', () => {
     const changes = [
-      { at: 2, price: 150 },
-      { at: 3, price: null },
-      { at: 4, price: 152 },
+      { at: 0, price: 150 },
+      { at: 1, price: null },
+      { at: 2, price: 152 },
     ]
-    expect(stationPoints(changes, medians, 4).map((p) => p.at)).toEqual([2, 4])
-    expect(stationPoints(changes, medians, 2).map((p) => p.at)).toEqual([2])
-  })
-})
-
-describe('priceSteps', () => {
-  it('opens on the price already posted and runs to the last check', () => {
-    const changes = [
-      { at: 10, price: 150 },
-      { at: 30, price: 155 },
-      { at: 40, price: 148 },
-    ]
-    expect(priceSteps(changes, 20, 50)).toEqual([
-      { at: 20, until: 30, price: 150 },
-      { at: 30, until: 40, price: 155 },
-      { at: 40, until: 50, price: 148 },
-    ])
-  })
-
-  it('joins changes that only concerned another fuel', () => {
-    const changes = [
-      { at: 10, price: 150 },
-      { at: 20, price: 150 },
-      { at: 30, price: 151 },
-    ]
-    expect(priceSteps(changes, 0, 40)).toEqual([
-      { at: 10, until: 30, price: 150 },
-      { at: 30, until: 40, price: 151 },
-    ])
-  })
-
-  it('shows a price that changed at the very last check', () => {
-    const changes = [
-      { at: 10, price: 150 },
-      { at: 40, price: 151 },
-    ]
-    expect(priceSteps(changes, 0, 40).at(-1)).toEqual({
-      at: 40,
-      until: 40,
-      price: 151,
-    })
-  })
-
-  it('is empty for a fuel the station never sold', () => {
-    expect(priceSteps([{ at: 10, price: null }], 0, 40)).toEqual([])
-    expect(priceSteps([], 0, 40)).toEqual([])
-  })
-})
-
-describe('stepStanding', () => {
-  it('compares with the price at the same hour on earlier days', () => {
-    // Dear by day, cheap by night; the last check is during the seventh day.
-    const changes = Array.from({ length: 13 }, (_, i) => ({
-      at: MONDAY + i * (DAY / 2),
-      price: i === 12 ? 160 : i % 2 ? 140 : 170,
-    }))
-    const steps = priceSteps(changes, 0, MONDAY + 6 * DAY + 3600)
-    expect(stepStanding(steps)).toMatchObject({
-      latest: { at: MONDAY + 6 * DAY + 3600, price: 160 },
-      first: { at: MONDAY + 3600, price: 170 },
-      higher: 6,
-      total: 6,
-      level: 'low',
-    })
-  })
-
-  it('handles no prices', () => {
-    expect(stepStanding([])).toBeNull()
-  })
-})
-
-describe('noons', () => {
-  it('lists the days between two times', () => {
-    expect(noons(MONDAY, MONDAY + 2 * DAY)).toEqual([
-      MONDAY + 2 * 3600,
-      MONDAY + 2 * 3600 + DAY,
+    expect(pointsAt(changes, checks, 2)).toEqual([
+      { at: 0, price: 150, reference: 160 },
+      { at: 2, price: 152, reference: 162 },
     ])
   })
 })

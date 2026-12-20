@@ -46,8 +46,8 @@ export default {
     return paraglideMiddleware(req, () => handler.fetch(req))
   },
 
-  // Every hour (wrangler.jsonc triggers): save the station prices that moved.
-  // At 10 AM and 10 PM Quebec time, also save the medians.
+  // Every hour (wrangler.jsonc triggers): save the station prices that moved and
+  // the medians. 10 AM and 10 PM Quebec time are full readings.
   async scheduled(controller) {
     await runSnapshot({
       at: Math.floor(controller.scheduledTime / 1000),

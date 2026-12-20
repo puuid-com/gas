@@ -3,7 +3,7 @@ import type { ComponentType } from 'react'
 import { BeforeAfter, Chip, Figure, Footer, Header, Shot } from './kit'
 import quebecRoad from '#/assets/quebec-road.webp'
 import { Logo } from '#/components/Logo'
-import { PriceSign } from '#/components/PumpPrice'
+import { PriceSign, PumpPrice } from '#/components/PumpPrice'
 import { formatPrice } from '#/lib/format'
 import { formatDistance } from '#/lib/geo'
 import { getLocale } from '#/paraglide/runtime'
@@ -18,6 +18,69 @@ import { m } from '#/paraglide/messages'
 // and reuse the `m.*` labels the real UI shows. Tooling, docs and refactor
 // releases get none. `previews.test.ts` checks every key is a real release.
 export const previews: Record<string, ComponentType> = {
+  '1.11.0': () => (
+    <Figure>
+      <BeforeAfter
+        className="flex flex-col p-4"
+        before={
+          <>
+            <Readings title="Laval" />
+            <svg viewBox="0 0 200 84" className="mt-auto w-full" aria-hidden>
+              <path
+                d="M2 34 L30 34 L58 34 L86 28 L114 28 L142 34 L170 40 L198 44"
+                fill="none"
+                strokeWidth="2"
+                className="stroke-foreground"
+              />
+              <path
+                d="M2 70 L30 67 L58 70 L86 67 L114 70 L142 76 L170 80 L198 80"
+                fill="none"
+                strokeWidth="2"
+                className="stroke-chart-line"
+              />
+            </svg>
+          </>
+        }
+        after={
+          <>
+            <div className="flex items-end justify-between gap-3">
+              <div>
+                <strong>Laval</strong>
+                <p className="mt-2 flex items-center gap-1.5 text-sm font-semibold">
+                  <span className="size-2.5 bg-tier-0" />
+                  {m.history_level_low()}
+                </p>
+              </div>
+              <PumpPrice price={152.9} unit className="text-4xl" />
+            </div>
+            <svg viewBox="0 0 200 64" className="mt-4 w-full" aria-hidden>
+              {DAILY_RANGES.map(([high, low], i) => (
+                <g key={i}>
+                  {[
+                    { from: 0, to: 18, fill: 'fill-tier-4' },
+                    { from: 18, to: 44, fill: 'fill-tier-2' },
+                    { from: 44, to: 64, fill: 'fill-tier-0' },
+                  ].map(({ from, to, fill }) => (
+                    <rect
+                      key={fill}
+                      x={i * 17}
+                      y={Math.max(high, from)}
+                      width={12}
+                      height={Math.max(
+                        0,
+                        Math.min(low, to) - Math.max(high, from),
+                      )}
+                      className={fill}
+                    />
+                  ))}
+                </g>
+              ))}
+            </svg>
+          </>
+        }
+      />
+    </Figure>
+  ),
   '1.10.0': () => (
     <Figure>
       <Shot className="relative isolate bg-black px-6 py-10 text-white">
@@ -40,17 +103,7 @@ export const previews: Record<string, ComponentType> = {
         className="p-3"
         before={
           <>
-            <div className="flex gap-4">
-              <strong>{m.history_trend()}</strong>
-              <span className="ml-auto flex items-center gap-1.5">
-                <span className="h-0.5 w-3 bg-foreground" />
-                {m.history_reading_day()}
-              </span>
-              <span className="flex items-center gap-1.5">
-                <span className="h-0.5 w-3 bg-chart-line" />
-                {m.history_reading_evening()}
-              </span>
-            </div>
+            <Readings title={m.history_trend()} />
             <svg viewBox="0 0 200 64" className="mt-2 w-full" aria-hidden>
               <path
                 d="M2 20 L67 12 L132 18 L198 8"
@@ -102,17 +155,7 @@ export const previews: Record<string, ComponentType> = {
         }
         after={
           <>
-            <div className="flex gap-4">
-              <strong>Laval</strong>
-              <span className="ml-auto flex items-center gap-1.5">
-                <span className="h-0.5 w-3 bg-foreground" />
-                {m.history_reading_day()}
-              </span>
-              <span className="flex items-center gap-1.5">
-                <span className="h-0.5 w-3 bg-chart-line" />
-                {m.history_reading_evening()}
-              </span>
-            </div>
+            <Readings title="Laval" />
             <svg viewBox="0 0 200 64" className="mt-2 w-full" aria-hidden>
               <path
                 d="M2 14 L30 14 L58 14 L86 8 L114 8 L142 14 L170 20 L198 24 L198 60 L170 60 L142 56 L114 50 L86 47 L58 50 L30 47 L2 50 Z"
@@ -427,6 +470,39 @@ export const previews: Record<string, ComponentType> = {
     </Figure>
   ),
 }
+
+// The old trend's heading, with a key to its morning and evening lines.
+function Readings({ title }: { title: string }) {
+  return (
+    <div className="flex gap-4">
+      <strong>{title}</strong>
+      <span className="ml-auto flex items-center gap-1.5">
+        <span className="h-0.5 w-3 bg-foreground" />
+        {m.history_reading_day()}
+      </span>
+      <span className="flex items-center gap-1.5">
+        <span className="h-0.5 w-3 bg-chart-line" />
+        {m.history_reading_evening()}
+      </span>
+    </div>
+  )
+}
+
+// Twelve days' highest and lowest prices, from the top of the picture.
+const DAILY_RANGES = [
+  [22, 50],
+  [20, 46],
+  [4, 34],
+  [8, 38],
+  [12, 42],
+  [24, 48],
+  [28, 56],
+  [2, 30],
+  [6, 40],
+  [16, 46],
+  [26, 54],
+  [32, 62],
+]
 
 // The site's mark, as the header shows it.
 function Mark() {

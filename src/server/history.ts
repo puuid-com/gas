@@ -4,15 +4,16 @@ import {
   KEPT_DAYS,
   DAY,
   computeRegionStats,
+  PATTERN_DAYS,
   historyStart,
-  rangeStart,
   samePrices,
   searchKey,
 } from '#/lib/history'
 import type {
   CityHistory,
+  Market,
+  PlaceHistory,
   PriceChange,
-  PriceHistory,
   PricePoint,
   Prices,
   Range,
@@ -21,7 +22,7 @@ import type {
   StationRecord,
   StationSummary,
 } from '#/lib/history'
-import { stationPoints, summarizeRegions } from '#/lib/price-patterns'
+import { dailyPrices, pointsAt, summarizeRegions } from '#/lib/price-patterns'
 import { groupCities } from '#/lib/cities'
 import { median } from '#/lib/pricing'
 import { FUELS } from '#/lib/stations'
@@ -97,10 +98,12 @@ SELECT j.value ->> 'id', ?2, j.value ->> 'regular', j.value ->> 'super', j.value
 FROM json_each(?1) AS j`
 
 const INSERT_STATS = `
-INSERT INTO region_stats (fuel, region, at, count, min, median, mean, max, stale)
+INSERT INTO region_stats
+  (fuel, region, at, count, min, median, mean, max, stale, raised, cut)
 SELECT
   j.value ->> 'fuel', j.value ->> 'region', ?2, j.value ->> 'count', j.value ->> 'min',
-  j.value ->> 'median', j.value ->> 'mean', j.value ->> 'max', j.value ->> 'stale'
+  j.value ->> 'median', j.value ->> 'mean', j.value ->> 'max', j.value ->> 'stale',
+  j.value ->> 'raised', j.value ->> 'cut'
 FROM json_each(?1) AS j`
 
 const UPDATE_META = `
@@ -151,10 +154,10 @@ const PRUNE = [
 ]
 
 /**
- * Record the feed as it is now, as one transaction: the current prices and a
- * change row for each station whose prices moved since the last check. A
- * reading (10 AM and 10 PM) also marks every station as seen, saves the price
- * spread per region and city, and deletes what is more than a year old.
+ * Record the feed as it is now, as one transaction: the current prices, a
+ * change row for each station whose prices moved since the last check, and
+ * every region's medians. A reading (10 AM and 10 PM) also marks every station
+ * as seen, saves every city, and deletes what is more than a year old.
  */
 export async function takeSnapshot(
   db: D1Database,
@@ -167,15 +170,22 @@ export async function takeSnapshot(
   const byId = new Map(previous.map((row) => [row.id, row]))
 
   const entries = data.stations.map((station) => {
-    const before = byId.get(station.id)
-    const changed = !before || !samePrices(pricesOf(before), station.prices)
-    return { station, changed, changedAt: changed ? at : before.changed_at }
+    const row = byId.get(station.id)
+    const before = row ? pricesOf(row) : null
+    const changed = !row || !before || !samePrices(before, station.prices)
+    return {
+      station,
+      before,
+      changed,
+      changedAt: changed ? at : row.changed_at,
+    }
   })
+  const moved = entries.filter((e) => e.changed)
+  const movedIds = new Set(moved.map((e) => e.station.id))
 
   // Writing a station costs two of D1's 100,000 free rows a day: between
   // readings, only those that moved are worth it.
-  const saved = reading ? entries : entries.filter((e) => e.changed)
-  const rows = saved.map(({ station: s, changedAt }) => ({
+  const rows = (reading ? entries : moved).map(({ station: s, changedAt }) => ({
     id: s.id,
     name: s.name,
     brand: s.brand,
@@ -186,34 +196,12 @@ export async function takeSnapshot(
     ...s.prices,
     changedAt,
   }))
-  const changes = entries
-    .filter((e) => e.changed)
-    .map(({ station: s }) => ({ id: s.id, ...s.prices }))
-
-  const priceWrites = [
-    ...chunk(rows).map((c) =>
-      db.prepare(UPSERT_STATIONS).bind(JSON.stringify(c), at),
-    ),
-    ...chunk(changes).map((c) =>
-      db.prepare(INSERT_CHANGES).bind(JSON.stringify(c), at),
-    ),
-  ]
-  const result = {
-    at,
-    reading,
-    stations: entries.length,
-    changed: changes.length,
-  }
-  if (!reading) {
-    await db.batch([
-      ...priceWrites,
-      db.prepare('UPDATE history_meta SET checked_at = ?1').bind(at),
-    ])
-    return result
-  }
+  const changes = moved.map(({ station: s }) => ({ id: s.id, ...s.prices }))
 
   const cityStats = []
   for (const city of groupCities(data.stations).values()) {
+    // Likewise, a city's median holds until one of its stations moves.
+    if (!reading && !city.stations.some((s) => movedIds.has(s.id))) continue
     for (const fuel of FUELS) {
       const prices = city.stations
         .map((s) => s.prices[fuel])
@@ -232,12 +220,12 @@ export async function takeSnapshot(
   }
 
   await db.batch([
-    db
-      .prepare(
-        'INSERT INTO snapshots (at, generated_at, station_count) VALUES (?1, ?2, ?3)',
-      )
-      .bind(at, data.generatedAt, data.stations.length),
-    ...priceWrites,
+    ...chunk(rows).map((c) =>
+      db.prepare(UPSERT_STATIONS).bind(JSON.stringify(c), at),
+    ),
+    ...chunk(changes).map((c) =>
+      db.prepare(INSERT_CHANGES).bind(JSON.stringify(c), at),
+    ),
     db
       .prepare(INSERT_STATS)
       .bind(JSON.stringify(computeRegionStats(entries, at)), at),
@@ -250,103 +238,142 @@ export async function takeSnapshot(
         )
         .bind(JSON.stringify(c), at),
     ),
-    db.prepare(UPDATE_META).bind(at),
-    ...PRUNE.map((sql) => db.prepare(sql).bind(at - KEPT_DAYS * DAY)),
+    ...(reading
+      ? [
+          db
+            .prepare(
+              'INSERT INTO snapshots (at, generated_at, station_count) VALUES (?1, ?2, ?3)',
+            )
+            .bind(at, data.generatedAt, data.stations.length),
+          db.prepare(UPDATE_META).bind(at),
+          ...PRUNE.map((sql) => db.prepare(sql).bind(at - KEPT_DAYS * DAY)),
+        ]
+      : [db.prepare('UPDATE history_meta SET checked_at = ?1').bind(at)]),
   ])
-  return result
+  return { at, reading, stations: entries.length, changed: changes.length }
 }
 
-/** Reading count, first/latest times and last check: one row. */
+/** The first and latest readings and the last check: one row. */
 async function snapshotRange(db: D1Database) {
   const row = await db
     .prepare(
-      'SELECT first_at, last_at, snapshots, checked_at FROM history_meta WHERE id = 1',
+      'SELECT first_at, last_at, checked_at FROM history_meta WHERE id = 1',
     )
-    .first<{
-      first_at: number
-      last_at: number
-      snapshots: number
-      checked_at: number | null
-    }>()
+    .first<{ first_at: number; last_at: number; checked_at: number | null }>()
+  return row
+    ? {
+        first: row.first_at,
+        last: row.last_at,
+        checked: row.checked_at ?? row.last_at,
+      }
+    : null
+}
+
+/** Days for the whole range, and each check for as long as pages use them. */
+function placeHistory(
+  points: ReadonlyArray<PricePoint & { raised?: number; cut?: number }>,
+  checked: number,
+): PlaceHistory {
   return {
-    first: row?.first_at ?? null,
-    last: row?.last_at ?? null,
-    checked: row?.checked_at ?? null,
-    count: row?.snapshots ?? 0,
+    days: dailyPrices(points),
+    points: points
+      .filter((p) => p.at >= checked - PATTERN_DAYS * DAY)
+      .map(({ at, price, reference }) => ({ at, price, reference })),
   }
 }
 
-/** Median over time for a region (or Quebec), plus every region now. */
-export async function getPriceHistory(
+/** Every region's median now, its moves, and its past month. */
+export async function getMarket(
   db: D1Database,
-  { fuel, region, range }: { fuel: Fuel; region?: string; range: Range },
-): Promise<PriceHistory> {
+  { fuel }: { fuel: Fuel },
+): Promise<Market> {
   const span = await snapshotRange(db)
-  if (span.last == null) {
-    return { first: null, last: null, snapshots: 0, points: [], regions: [] }
-  }
-
-  const [points, regions] = await db.batch([
-    // Naming the region keeps SQLite on the (fuel, region, at) key, reading
-    // only that region's rows; Quebec's is one key lookup beside each.
-    db
-      .prepare(
-        `SELECT r.at, r.median AS price, q.median AS reference
-         FROM region_stats r LEFT JOIN region_stats q
-         ON r.region != '' AND q.fuel = r.fuel AND q.region = '' AND q.at = r.at
-         WHERE r.fuel = ?1 AND r.region = ?2 AND r.at >= ?3 ORDER BY r.at`,
-      )
-      .bind(fuel, region ?? QUEBEC, historyStart(range, span.last)),
-    // Every region at the range's first and last three snapshots (through
-    // region_stats_at): enough for both times of day, even if one was missed.
-    db
-      .prepare(
-        `SELECT region, at, count, median FROM region_stats
-         WHERE fuel = ?1 AND at IN (
-           SELECT at FROM (SELECT at FROM snapshots WHERE at >= ?2 ORDER BY at LIMIT 3)
-           UNION
-           SELECT at FROM (SELECT at FROM snapshots ORDER BY at DESC LIMIT 3)
-         )`,
-      )
-      .bind(fuel, rangeStart(range, span.last)),
-  ])
-
+  if (!span) return { first: null, checkedAt: null, regions: [] }
+  // Two readings a day are enough for the trend. Hourly checks are only read
+  // around the moments the latest one is compared with. Looking the times up
+  // first keeps this to one key range per time (region_stats_at).
+  const { results } = await db
+    .prepare(
+      `SELECT region, at, count, median FROM region_stats
+       WHERE fuel = ?1 AND at IN (
+         SELECT at FROM snapshots WHERE at >= ?2 - 30.5 * ${DAY}
+         UNION
+         SELECT at FROM region_stats, (
+           SELECT 0 AS days UNION ALL SELECT 1 UNION ALL SELECT 7 UNION ALL SELECT 30
+         ) WHERE fuel = ?1 AND region = ''
+           AND at BETWEEN ?2 - days * ${DAY} - 1800 AND ?2 - days * ${DAY} + 1800
+       )`,
+    )
+    .bind(fuel, span.checked)
+    .all<Parameters<typeof summarizeRegions>[0][number]>()
   return {
     first: span.first,
-    last: span.last,
-    snapshots: span.count,
-    points: points.results as Array<PricePoint>,
-    regions: summarizeRegions(
-      regions.results as Parameters<typeof summarizeRegions>[0],
-      span.last,
-    ),
+    checkedAt: span.checked,
+    regions: summarizeRegions(results, span.checked),
   }
 }
+
+/** A region's median over time beside Quebec's, or Quebec's own. */
+export async function getRegionHistory(
+  db: D1Database,
+  { fuel, region, range }: { fuel: Fuel; region?: string; range: Range },
+): Promise<PlaceHistory> {
+  const span = await snapshotRange(db)
+  if (!span) return { points: [], days: [] }
+  // Naming the region keeps SQLite on the (fuel, region, at) key, reading
+  // only that region's rows; Quebec's is one key lookup beside each.
+  const { results } = await db
+    .prepare(
+      `SELECT r.at, r.median AS price, q.median AS reference, r.raised, r.cut
+       FROM region_stats r LEFT JOIN region_stats q
+       ON r.region != '' AND q.fuel = r.fuel AND q.region = '' AND q.at = r.at
+       WHERE r.fuel = ?1 AND r.region = ?2 AND r.at >= ?3 ORDER BY r.at`,
+    )
+    .bind(fuel, region ?? QUEBEC, historyStart(range, span.checked))
+    .all<PricePoint & { raised: number; cut: number }>()
+  return placeHistory(results, span.checked)
+}
+
+/** A region's medians since a time, in order: Quebec's is the region ''. */
+const mediansSince = (db: D1Database, fuel: Fuel, region: string, at: number) =>
+  db
+    .prepare(
+      `SELECT at, median FROM region_stats
+       WHERE fuel = ?1 AND region = ?2 AND at >= ?3 ORDER BY at`,
+    )
+    .bind(fuel, region, at)
 
 /** A city's median over time beside Quebec's; null if it was never saved. */
 export async function getCityHistory(
   db: D1Database,
   { city, fuel, range }: { city: string; fuel: Fuel; range: Range },
 ): Promise<CityHistory | null> {
-  const { last } = await snapshotRange(db)
-  if (last == null) return null
-  const [name, points] = await db.batch([
+  const span = await snapshotRange(db)
+  if (!span) return null
+  const since = historyStart(range, span.checked)
+  const [name, changes, medians] = await db.batch([
     db
       .prepare('SELECT name FROM city_stats WHERE city = ?1 LIMIT 1')
       .bind(city),
     db
       .prepare(
-        `SELECT c.at, c.median AS price, q.median AS reference
-         FROM city_stats c LEFT JOIN region_stats q
-         ON q.region = '' AND q.fuel = c.fuel AND q.at = c.at
-         WHERE c.city = ?1 AND c.fuel = ?2 AND c.at >= ?3 ORDER BY c.at`,
+        `SELECT at, median AS price FROM city_stats
+         WHERE city = ?1 AND fuel = ?2 AND at >= ?3 ORDER BY at`,
       )
-      .bind(city, fuel, historyStart(range, last)),
+      .bind(city, fuel, since),
+    mediansSince(db, fuel, QUEBEC, since),
   ])
   const row = (name.results as Array<{ name: string }>).at(0)
-  return row
-    ? { name: row.name, points: points.results as Array<PricePoint> }
-    : null
+  if (!row) return null
+  const prices = changes.results as Array<PriceChange>
+  const latest = prices.at(-1)?.at ?? 0
+  const points = pointsAt(
+    prices,
+    medians.results as Array<{ at: number; median: number }>,
+    // Every reading saves every city: one missing from the last is gone.
+    latest < span.last ? latest : span.checked,
+  )
+  return { name: row.name, ...placeHistory(points, span.checked) }
 }
 
 /** A station's current prices and how long snapshots go back: two rows. */
@@ -364,24 +391,26 @@ export async function getStation(
   if (!row) return null
   return {
     station: toRecord(row),
-    first: span.first ?? row.changed_at,
-    last: span.last ?? row.seen_at,
-    checkedAt: span.checked ?? row.seen_at,
+    first: span?.first ?? row.changed_at,
+    last: span?.last ?? row.seen_at,
   }
 }
 
 /**
- * Every price a station posted for one fuel, and its price at each reading
- * with its regional median alongside. Reads only its changes since the start, the one before it, and
- * the region's medians, each by key.
+ * A station's price for one fuel at each check, beside its regional median.
+ * Reads only its changes since the start, the one before it, and the region's
+ * medians, each by key.
  */
 export async function getStationHistory(
   db: D1Database,
   { id, fuel, range }: { id: string; fuel: Fuel; range: Range },
 ): Promise<StationHistory | null> {
-  const summary = await getStation(db, id)
-  if (!summary) return null
-  const since = historyStart(range, summary.last)
+  const [summary, span] = await Promise.all([
+    getStation(db, id),
+    snapshotRange(db),
+  ])
+  if (!summary || !span) return null
+  const since = historyStart(range, span.checked)
 
   const [before, changes, medians] = await db.batch([
     db
@@ -396,29 +425,21 @@ export async function getStationHistory(
          WHERE station_id = ?1 AND at >= ?2 ORDER BY at`,
       )
       .bind(id, since),
-    db
-      .prepare(
-        `SELECT at, median FROM region_stats
-         WHERE fuel = ?1 AND region = ?2 AND at >= ?3 ORDER BY at`,
-      )
-      .bind(fuel, summary.station.region, since),
+    mediansSince(db, fuel, summary.station.region, since),
   ])
-
-  const prices = [...before.results, ...changes.results] as Array<PriceChange>
-  return {
-    ...summary,
-    changes: prices,
-    points: stationPoints(
-      prices,
-      medians.results as Parameters<typeof stationPoints>[1],
-      summary.station.seenAt,
-    ),
-  }
+  const { seenAt } = summary.station
+  const points = pointsAt(
+    [...before.results, ...changes.results] as Array<PriceChange>,
+    medians.results as Array<{ at: number; median: number }>,
+    // A station that left the feed has no price after that.
+    seenAt < span.last ? seenAt : span.checked,
+  )
+  return { ...summary, ...placeHistory(points, span.checked) }
 }
 
 /** Stations still in the feed whose prices haven't changed in STALE_DAYS. */
 export async function getStaleStations(db: D1Database): Promise<StaleStations> {
-  const { last } = await snapshotRange(db)
+  const last = (await snapshotRange(db))?.last
   if (last == null) return { asOf: null, changedAt: {} }
   const { results } = await db
     .prepare(
@@ -437,7 +458,7 @@ export async function listStaleStations(
   db: D1Database,
   { region, limit = 50 }: { region?: string; limit?: number },
 ) {
-  const { last } = await snapshotRange(db)
+  const last = (await snapshotRange(db))?.last
   if (last == null) return { total: 0, stations: [] as Array<StationRecord> }
   const where = `seen_at = ?1 AND changed_at <= ?2 ${region ? 'AND region = ?3' : ''}`
   const params = [last, last - STALE_DAYS * DAY, ...(region ? [region] : [])]

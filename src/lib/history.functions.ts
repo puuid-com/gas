@@ -3,7 +3,8 @@ import { z } from 'zod'
 import { getDb } from '#/server/db.server'
 import {
   getCityHistory,
-  getPriceHistory,
+  getMarket,
+  getRegionHistory,
   getStaleStations,
   getStation,
   getStationHistory,
@@ -15,9 +16,13 @@ import { FUELS } from './stations'
 
 const region = z.string().max(100).optional()
 
-export const fetchPriceHistory = createServerFn({ method: 'GET' })
+export const fetchMarket = createServerFn({ method: 'GET' })
+  .validator(z.object({ fuel: z.enum(FUELS) }))
+  .handler(({ data }) => getMarket(getDb(), data))
+
+export const fetchRegionHistory = createServerFn({ method: 'GET' })
   .validator(z.object({ fuel: z.enum(FUELS), region, range: z.enum(RANGES) }))
-  .handler(({ data }) => getPriceHistory(getDb(), data))
+  .handler(({ data }) => getRegionHistory(getDb(), data))
 
 const id = z.string().min(1).max(200)
 
