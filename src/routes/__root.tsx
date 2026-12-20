@@ -16,6 +16,8 @@ import { initTheme, themeScript } from '#/stores/theme'
 import { getLocale, getTextDirection } from '#/paraglide/runtime'
 import { m } from '#/paraglide/messages'
 
+import geistMono from '@fontsource-variable/geist-mono/files/geist-mono-latin-wght-normal.woff2?url'
+import geist from '@fontsource-variable/geist/files/geist-latin-wght-normal.woff2?url'
 import appCss from '../styles.css?url'
 
 import type { QueryClient } from '@tanstack/react-query'
@@ -51,6 +53,15 @@ export const Route = createRootRouteWithContext<MyRouterContext>()({
       { name: 'apple-mobile-web-app-title', content: m.app_name() },
     ],
     links: [
+      // Fetched with the page rather than after the stylesheet, so text
+      // doesn't paint in a fallback font and then shift.
+      ...[geist, geistMono].map((href) => ({
+        rel: 'preload',
+        href,
+        as: 'font',
+        type: 'font/woff2',
+        crossOrigin: 'anonymous' as const,
+      })),
       { rel: 'stylesheet', href: appCss },
       { rel: 'manifest', href: '/manifest.webmanifest' },
       { rel: 'icon', href: '/icon.svg', type: 'image/svg+xml' },

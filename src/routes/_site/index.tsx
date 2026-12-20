@@ -5,6 +5,7 @@ import {
   IconRoute,
 } from '@tabler/icons-react'
 import { Link, createFileRoute, redirect } from '@tanstack/react-router'
+import quebecRoad from '#/assets/quebec-road.webp'
 import { Button } from '#/components/ui/button'
 import { searchSchema } from '#/lib/map-search'
 import { m } from '#/paraglide/messages'
@@ -33,11 +34,13 @@ function Landing() {
       <section className="relative isolate flex min-h-[min(42rem,80svh)] items-end overflow-hidden bg-black text-white">
         {/* Québec forest road, Pexels photograph 7682487. */}
         <img
-          src="/quebec-road.webp"
+          src={quebecRoad}
           alt=""
           width={1440}
           height={960}
           fetchPriority="high"
+          // Paint with the text, not a frame later over the black backdrop.
+          decoding="sync"
           className="absolute inset-0 -z-20 size-full object-cover grayscale"
         />
         <div aria-hidden className="absolute inset-0 -z-10 bg-black/60" />

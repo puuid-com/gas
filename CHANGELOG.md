@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.10.1] - 2026-12-19
+
+### Fixed
+
+- Refreshing the homepage no longer makes the headline, language menu and photo flicker.
+
 ## [1.10.0] - 2026-12-19
 
 ### Added

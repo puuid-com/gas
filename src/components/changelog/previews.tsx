@@ -1,6 +1,7 @@
 import type { ComponentType } from 'react'
 
 import { BeforeAfter, Chip, Figure, Footer, Header, Shot } from './kit'
+import quebecRoad from '#/assets/quebec-road.webp'
 import { Logo } from '#/components/Logo'
 import { PriceSign } from '#/components/PumpPrice'
 import { formatPrice } from '#/lib/format'
@@ -22,7 +23,7 @@ export const previews: Record<string, ComponentType> = {
       <Shot className="relative isolate bg-black px-6 py-10 text-white">
         <img
           alt=""
-          src="/quebec-road.webp"
+          src={quebecRoad}
           className="absolute inset-0 -z-10 size-full object-cover opacity-40 grayscale"
         />
         <div className="font-mono text-xs">{m.landing_region()}</div>

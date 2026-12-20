@@ -1,0 +1,4 @@
+# Built files carry a content hash in their name, so a browser can keep them
+# for good. Without this, every refresh asks again and the page flickers.
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
