@@ -11,7 +11,15 @@
   ],
   // Price history: save the Régie feed's price changes and the medians every
   // hour (src/server.ts).
-  "triggers": { "crons": ["0 * * * *"] },
+  // Monitor opted-in iPhones separately from hourly history.
+  "triggers": { "crons": ["0 * * * *", "2-59/5 * * * *"] },
+  "ratelimits": [
+    {
+      "name": "ALERT_WRITES",
+      "namespace_id": "490517",
+      "simple": { "limit": 30, "period": 60 },
+    },
+  ],
   "d1_databases": [
     {
       "binding": "DB",

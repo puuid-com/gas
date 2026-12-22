@@ -144,3 +144,9 @@ tunnel.
 - `src/components/map/` — MapLibre map, layers, price pills, user marker
 - `src/components/` — header, cards, station list, regions view
 - `messages/{fr,en}.json` — UI strings
+
+### iPhone price alerts
+
+The hourly job stays independent. The second schedule checks enabled subscriptions every five minutes. Set APNS_KEY (the Apple .p8 PEM), APNS_KID and APNS_TEAM as Wrangler secrets for com.puuid.gas. Never put these values in the repo. GET /api/price-alerts returns 204 for configured credentials or 503 when absent. It does not test device delivery.
+
+PUT and DELETE use a random installation bearer stored in the iOS Keychain. Only its digest is stored in D1 alongside the APNs token, monitored station IDs, settings and price comparisons. IDs can reveal an approximate area. Deleting a subscription removes the record. Inactive subscriptions expire after 90 days. A changed rule set starts a fresh baseline. Local increases require at least three stations and 20% of an area to rise in one hour. The weekly low covers the observed interval since activation or the last summary.

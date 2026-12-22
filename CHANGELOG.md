@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.15.0] - 2026-12-21
+
+### Added
+
+- In Gas for iPhone, opt in to price drops, target prices, local deals, rising prices, 30-day lows and weekly summaries for saved stations and areas.
+- Set quiet hours and choose how often to receive price alerts. You can turn alerts off without losing your favorites.
+
 ## [1.14.0] - 2026-12-20
 
 ### Changed

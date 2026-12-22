@@ -1,6 +1,7 @@
 import handler from '@tanstack/react-start/server-entry'
 import { isReadingHour } from './lib/history'
 import { paraglideMiddleware } from './paraglide/server'
+import { monitor, subscribe } from './server/monitor.server'
 import { runSnapshot } from './server/snapshot.server'
 import { site } from './site'
 
@@ -30,11 +31,12 @@ function englishCookieRedirect(req: Request, url: URL) {
 
 export default {
   // The locale comes from the URL: French at /, English under /en.
-  fetch(req: Request): Promise<Response> {
+  fetch(req: Request, env): Promise<Response> {
     // gas.puuid.com is canonical; the old domain sends visitors one hop over.
     // Other methods (the snapshot API) still work there, since a redirect
     // would drop their body.
     const url = new URL(req.url)
+    if (url.pathname === '/api/price-alerts') return subscribe(req, env)
     if (url.hostname === OLD_HOST && ['GET', 'HEAD'].includes(req.method)) {
       url.hostname = new URL(site.url).hostname
       return Promise.resolve(Response.redirect(url.toString(), 301))
@@ -48,7 +50,11 @@ export default {
 
   // Every hour (wrangler.jsonc triggers): save the station prices that moved and
   // the medians. 10 AM and 10 PM Quebec time are full readings.
-  async scheduled(controller) {
+  async scheduled(controller, env) {
+    if (controller.cron !== '0 * * * *') {
+      await monitor(env, Math.floor(controller.scheduledTime / 1000))
+      return
+    }
     await runSnapshot({
       at: Math.floor(controller.scheduledTime / 1000),
       reading: isReadingHour(controller.scheduledTime),
