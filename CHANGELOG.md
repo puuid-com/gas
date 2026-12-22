@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.17.1] - 2026-12-22
+
+### Fixed
+
+- Ayer's Cliff and other towns with an apostrophe or accent are written properly on the front page and in Stats too, not only on the map.
+
 ## [1.17.0] - 2026-12-22
 
 ### Added

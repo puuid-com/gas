@@ -177,6 +177,17 @@ describe('getToday', () => {
     expect(quebec?.hour).toBe(10)
   })
 
+  it('calls a town by the last name it was given', async () => {
+    const written = (city: string) => ({ ...station('a', 150), city })
+    await save(START, true, written("Ayer'S Cliff"))
+    await save(START + DAY, true, written("Ayer's Cliff"))
+    const city = 'ayer-s-cliff'
+    expect((await getToday(db, { city }))?.place.name).toBe("Ayer's Cliff")
+    expect(
+      await getCityHistory(db, { city, fuel: 'regular', range: '1w' }),
+    ).toMatchObject({ name: "Ayer's Cliff" })
+  })
+
   it('knows nothing of a town it never saw', async () => {
     await save(START, true, station('a', 150))
     expect(await getToday(db, { city: 'nowhere' })).toBeNull()

@@ -1,3 +1,4 @@
+import { IconChevronDown, IconMapPinFilled } from '@tabler/icons-react'
 import type { ComponentType } from 'react'
 
 import { BeforeAfter, Chip, Figure, Footer, Header, Shot } from './kit'
@@ -19,6 +20,14 @@ import { m } from '#/paraglide/messages'
 // and reuse the `m.*` labels the real UI shows. Tooling, docs and refactor
 // releases get none. `previews.test.ts` checks every key is a real release.
 export const previews: Record<string, ComponentType> = {
+  '1.17.1': () => (
+    <Figure>
+      <BeforeAfter
+        before={<Town name="Ayer'S Cliff" />}
+        after={<Town name="Ayer's Cliff" />}
+      />
+    </Figure>
+  ),
   '1.17.0': () => (
     <Figure>
       <BeforeAfter
@@ -722,6 +731,19 @@ export const previews: Record<string, ComponentType> = {
       />
     </Figure>
   ),
+}
+
+// The front page's town button.
+function Town({ name }: { name: string }) {
+  return (
+    <div className="grid place-items-center p-6">
+      <span className="flex items-center gap-2 rounded-full bg-card px-4 py-2.5 text-base font-semibold shadow-card">
+        <IconMapPinFilled className="size-5" />
+        {name}
+        <IconChevronDown className="size-4" />
+      </span>
+    </div>
+  )
 }
 
 // The latest price, marked near the dear end of whatever is under it.

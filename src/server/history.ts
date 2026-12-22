@@ -362,9 +362,7 @@ export async function getToday(
   }
 
   const [name, checks, ...changes] = await db.batch([
-    db
-      .prepare('SELECT name FROM city_stats WHERE city = ?1 LIMIT 1')
-      .bind(place.city),
+    cityName(db, place.city),
     // A city's median is saved when it moves, but Quebec's at every check.
     mediansSince(db, 'regular', QUEBEC, since),
     ...FUELS.map((fuel) =>
@@ -423,6 +421,15 @@ const mediansSince = (db: D1Database, fuel: Fuel, region: string, at: number) =>
     )
     .bind(fuel, region, at)
 
+/** What a city was called when it was last saved: one row, off the key. */
+const cityName = (db: D1Database, city: string) =>
+  db
+    .prepare(
+      `SELECT name FROM city_stats WHERE city = ?1
+       ORDER BY fuel DESC, at DESC LIMIT 1`,
+    )
+    .bind(city)
+
 /** A city's median over time beside Quebec's; null if it was never saved. */
 export async function getCityHistory(
   db: D1Database,
@@ -432,9 +439,7 @@ export async function getCityHistory(
   if (!span) return null
   const since = historyStart(range, span.checked)
   const [name, changes, medians] = await db.batch([
-    db
-      .prepare('SELECT name FROM city_stats WHERE city = ?1 LIMIT 1')
-      .bind(city),
+    cityName(db, city),
     db
       .prepare(
         `SELECT at, median AS price FROM city_stats
