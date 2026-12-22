@@ -37,7 +37,9 @@ export async function provider(keys: AppleKeys, now: number) {
     const host = sandbox ? 'api.sandbox.push.apple.com' : 'api.push.apple.com'
     const response = await fetch('https://' + host + '/3/device/' + token, {
       method: 'POST',
-      redirect: 'error',
+      // Workers on this compatibility date support manual or follow.
+      // Never forward the device token or provider authorization to a redirect.
+      redirect: 'manual',
       signal: AbortSignal.timeout(8000),
       headers: {
         authorization: 'bearer ' + jwt,
@@ -56,6 +58,8 @@ export async function provider(keys: AppleKeys, now: number) {
       }),
     })
     if (response.ok) return true
+    if (response.status >= 300 && response.status < 400)
+      throw new Error('APNs returned a redirect')
     const error = await response.json<{ reason?: string }>()
     if (
       response.status === 410 ||

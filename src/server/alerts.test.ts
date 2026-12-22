@@ -110,6 +110,7 @@ it('signs a short-lived provider request and handles a retired device', async ()
   )
   const post = vi.fn(async (url: string, init: RequestInit) => {
     expect(url).toBe('https://api.sandbox.push.apple.com/3/device/device')
+    expect(init.redirect).toBe('manual')
     const headers = new Headers(init.headers)
     const jwt = headers.get('authorization')?.slice(7).split('.') ?? []
     expect(jwt.length).toBe(3)
@@ -129,6 +130,14 @@ it('signs a short-lived provider request and handles a retired device', async ()
     expect(
       await send('device', true, { title: 'Gas', body: 'Test' }, 'regular'),
     ).toBe(false)
+    post.mockResolvedValueOnce(new Response(null, { status: 307 }))
+    await expect(
+      send('device', true, { title: 'Gas', body: 'Test' }, 'regular'),
+    ).rejects.toThrow('redirect')
+    post.mockResolvedValueOnce(new Response(null, { status: 200 }))
+    expect(
+      await send('device', true, { title: 'Gas', body: 'Test' }, 'regular'),
+    ).toBe(true)
   } finally {
     vi.unstubAllGlobals()
   }

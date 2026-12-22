@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.15.2] - 2026-12-21
+
+### Fixed
+
+- Fixed an issue that prevented price alerts from reaching your iPhone even after you enabled them.
+
 ## [1.15.1] - 2026-12-21
 
 ### Fixed
