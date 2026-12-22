@@ -1,99 +1,139 @@
 @import 'tailwindcss';
-@plugin '@tailwindcss/typography';
 @import 'tw-animate-css';
 @import 'shadcn/tailwind.css';
-@import '@fontsource-variable/geist';
-@import '@fontsource-variable/geist-mono';
-@import 'maplibre-gl/dist/maplibre-gl.css';
+@import '@fontsource-variable/radio-canada';
 
 /* A phone in a landscape mount has room beside the map. */
 @custom-variant mounted (@media (min-width: 36rem) and (max-width: 63.999rem) and (max-height: 34rem));
 
 @custom-variant dark (&:is(.dark *));
 
+/* Road colours: asphalt ink, road-paint yellow, and green or red only ever for
+   a cheap or an expensive price. */
 :root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --destructive-foreground: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  --radius: 0px;
+  --background: #f7f7f4;
+  --foreground: #20232b;
+  --card: #ffffff;
+  --card-foreground: #20232b;
+  --popover: #ffffff;
+  --popover-foreground: #20232b;
+  --primary: #ffc83d;
+  --primary-foreground: #20232b;
+  --secondary: #ebebe5;
+  --secondary-foreground: #20232b;
+  /* The chosen side of a segmented control. */
+  --segment: #ffffff;
+  --muted: #efefea;
+  --muted-foreground: #5f636e;
+  --accent: #efefea;
+  --accent-foreground: #20232b;
+  --destructive: #b93222;
+  --border: #e4e4dd;
+  --input: #d8d8d0;
+  --ring: #1f6fe0;
+  --radius: 1rem;
 
-  /* Price tiers, ranked within each region. Hex so MapLibre can read them too. */
-  --tier-0: #0a8a43;
-  --tier-0-fg: #ffffff;
-  --tier-1: #4caf72;
-  --tier-2: #a3a3a3;
-  --tier-3: #e0952b;
-  --tier-4: #dc4a32;
-  --tier-none: #d4d4d4;
+  /* From cheap to expensive. Hex so MapLibre can read them too. */
+  --tier-0: #00875f;
+  --tier-1: #5bb592;
+  --tier-2: #a2a6ad;
+  --tier-3: #ee8f3f;
+  --tier-4: #d13a2a;
+  --tier-none: #cfd1d4;
+  /* The same green and red as text. */
+  --cheap: #00734f;
+  --dear: #b93222;
   --map-halo: #ffffff;
-  --map-text: #171717;
-  --map-highway: #ffffff;
-  --map-highway-casing: #b4b4b4;
-  --map-highway-far: #c2c2c2;
-  --user: #0a72ef;
+  --map-text: #20232b;
+  --map-land: #f3f2ec;
+  --map-town: #eae8de;
+  --map-park: #d9e9cf;
+  --map-water: #b4daee;
+  --map-road: #ffffff;
+  --map-road-edge: #d8d5c8;
+  --map-highway: #ffdc85;
+  --map-highway-edge: #dfb550;
+  --map-label: #4d525d;
+  --user: #1f6fe0;
   /* Prices that are probably out of date. */
-  --warning: #b45309;
-  /* History charts: the subject line; comparisons use muted-foreground. */
-  --chart-line: #0a72ef;
+  --warning: #a4500a;
+  /* What lies over the map. In the dark a shadow doesn't show: an edge does. */
+  --float:
+    0 1px 3px rgb(32 35 43 / 0.12), 0 12px 32px -10px rgb(32 35 43 / 0.28);
+
+  /* The sky at home says whether gas is cheap: top, horizon, hills. */
+  --sky-low-top: #a9e2c4;
+  --sky-low-end: #e6f7ea;
+  --hill-low-far: #8fd0ae;
+  --hill-low-near: #64b78e;
+  --sky-usual-top: #a8d5f7;
+  --sky-usual-end: #e6f4fd;
+  --hill-usual-far: #a5cde0;
+  --hill-usual-near: #7db3ca;
+  --sky-high-top: #ffb99c;
+  --sky-high-end: #ffeadb;
+  --hill-high-far: #f1ac93;
+  --hill-high-near: #d98a73;
 }
 
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --destructive-foreground: oklch(0.637 0.237 25.331);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
+  --background: #14161a;
+  --foreground: #f3f4f2;
+  --card: #1d2026;
+  --card-foreground: #f3f4f2;
+  --popover: #242830;
+  --popover-foreground: #f3f4f2;
+  --secondary: #2b2f38;
+  --secondary-foreground: #f3f4f2;
+  --segment: #4a505d;
+  --muted: #282c34;
+  --muted-foreground: #a7adb9;
+  --accent: #2f343e;
+  --accent-foreground: #f3f4f2;
+  --destructive: #ff9483;
+  --border: #2c3039;
+  --input: #3a3f4a;
+  --ring: #7ab2ff;
 
-  --tier-0: #3ddc84;
-  --tier-0-fg: #0a0a0a;
-  --tier-1: #2f9e5e;
-  --tier-2: #737373;
-  --tier-3: #e8a23e;
-  --tier-4: #f0654f;
-  --tier-none: #404040;
-  --map-halo: #171717;
-  --map-text: #fafafa;
-  --map-highway: #575757;
-  --map-highway-casing: #737373;
-  --map-highway-far: #4a4a4a;
-  --user: #3b9bff;
-  --warning: #f5b544;
-  --chart-line: #2f8cf5;
+  --tier-0: #3fcf90;
+  --tier-1: #2f9870;
+  --tier-2: #7b818c;
+  --tier-3: #f0a04e;
+  --tier-4: #ee6350;
+  --tier-none: #3d424d;
+  --cheap: #5fdda6;
+  --dear: #ff9483;
+  --map-halo: #14161a;
+  --map-text: #f3f4f2;
+  --map-land: #1a1d23;
+  --map-town: #20242b;
+  --map-park: #1c2c27;
+  --map-water: #12293b;
+  --map-road: #343944;
+  --map-road-edge: #121418;
+  --map-highway: #7d6a34;
+  --map-highway-edge: #121418;
+  --map-label: #b0b6c1;
+  --user: #4a9bff;
+  --warning: #f7b955;
+  --float: 0 0 0 1px #3d434f, 0 8px 24px -6px rgb(0 0 0 / 0.7);
+
+  --sky-low-top: #0c2b25;
+  --sky-low-end: #1c4c3d;
+  --hill-low-far: #17413a;
+  --hill-low-near: #12332d;
+  --sky-usual-top: #0f1b33;
+  --sky-usual-end: #24405f;
+  --hill-usual-far: #1c3450;
+  --hill-usual-near: #16283f;
+  --sky-high-top: #2a1526;
+  --sky-high-end: #6b3434;
+  --hill-high-far: #4a2733;
+  --hill-high-near: #341d2a;
 }
 
 @theme inline {
-  --font-sans: 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
-  --font-mono: 'Geist Mono Variable', ui-monospace, monospace;
+  --font-sans: 'Radio Canada Variable', ui-sans-serif, system-ui, sans-serif;
   --font-heading: var(--font-sans);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -105,22 +145,18 @@
   --color-primary-foreground: var(--primary-foreground);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
+  --color-segment: var(--segment);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
-  --color-destructive-foreground: var(--destructive-foreground);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
-  --color-price-saving: color-mix(
-    in oklab,
-    var(--tier-0) 82%,
-    var(--foreground)
-  );
+  --color-cheap: var(--cheap);
+  --color-dear: var(--dear);
   --color-tier-0: var(--tier-0);
-  --color-tier-0-fg: var(--tier-0-fg);
   --color-tier-1: var(--tier-1);
   --color-tier-2: var(--tier-2);
   --color-tier-3: var(--tier-3);
@@ -128,16 +164,20 @@
   --color-tier-none: var(--tier-none);
   --color-user: var(--user);
   --color-warning: var(--warning);
-  --color-chart-line: var(--chart-line);
-  --radius-sm: var(--radius);
-  --radius-md: var(--radius);
+  --radius-sm: calc(var(--radius) * 0.5);
+  --radius-md: calc(var(--radius) * 0.75);
   --radius-lg: var(--radius);
-  --radius-xl: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.25);
+  --radius-2xl: calc(var(--radius) * 1.5);
+  --radius-3xl: calc(var(--radius) * 2);
+  --shadow-card:
+    0 1px 2px rgb(32 35 43 / 0.05), 0 10px 28px -16px rgb(32 35 43 / 0.18);
+  --shadow-float: var(--float);
 }
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border outline-ring/60;
   }
   html,
   body {
@@ -147,45 +187,62 @@
     @apply bg-background text-foreground;
     -webkit-tap-highlight-color: transparent;
   }
+  button:not(:disabled),
+  [role='button']:not(:disabled) {
+    cursor: pointer;
+  }
 }
 
-/* Floating chrome over the map */
-@utility glass {
-  background: color-mix(in oklab, var(--background) 86%, transparent);
-  backdrop-filter: blur(12px) saturate(1.4);
-  -webkit-backdrop-filter: blur(12px) saturate(1.4);
+/* Prices, clocks and distances that line up in columns. */
+@utility figures {
+  font-variant-numeric: tabular-nums;
 }
 
-.maplibregl-ctrl-bottom-left {
-  max-width: calc(100% - 5rem);
-}
-.maplibregl-ctrl-attrib.maplibregl-compact[open] {
-  max-width: 100%;
-  border-radius: 0;
-}
-.maplibregl-ctrl-attrib {
-  font-family: var(--font-sans);
-  font-size: 10px;
-}
-.dark .maplibregl-ctrl-attrib {
-  background: rgb(23 23 23 / 0.7);
-  color: #a3a3a3;
-}
-.dark .maplibregl-ctrl-attrib a {
-  color: #d4d4d4;
+/* A station: what it is, its price, and the way there. */
+@utility station-row {
+  @apply relative grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-3 rounded-2xl px-3 py-3;
 }
 
-.maplibregl-ctrl-scale {
-  border-color: var(--muted-foreground);
-  background: color-mix(in oklab, var(--background) 70%, transparent);
-  color: var(--muted-foreground);
-  font-family: var(--font-sans);
-  font-size: 10px;
+/* Release notes, written in Markdown. */
+@utility notes {
+  overflow-wrap: break-word;
+  & > :first-child {
+    margin-top: 0;
+  }
+  & > :last-child {
+    margin-bottom: 0;
+  }
+  & h3 {
+    @apply mt-5 mb-1.5 text-[13px] font-semibold text-muted-foreground;
+  }
+  & p {
+    @apply my-2;
+  }
+  & ul {
+    @apply my-1.5 grid list-disc gap-2 pl-4 marker:text-muted-foreground;
+  }
+  & a {
+    @apply underline underline-offset-4;
+  }
+  & code {
+    @apply rounded-sm bg-muted px-1 text-[0.9em];
+  }
 }
 
-/* A scale bar is noise on a phone, where the sheet already crowds the map. */
-@media (width < 64rem) {
-  .maplibregl-ctrl-scale {
-    display: none;
+/* Runs along the top of the window while a page loads. */
+@utility loading-bar {
+  background: var(--primary);
+  animation: loading-bar 1.1s ease-in-out infinite;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+    width: 100%;
+  }
+}
+@keyframes loading-bar {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(250%);
   }
 }

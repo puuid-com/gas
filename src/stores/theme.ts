@@ -4,8 +4,8 @@ export type ThemePreference = 'system' | 'light' | 'dark'
 export type ResolvedTheme = 'light' | 'dark'
 
 const STORAGE_KEY = 'plein:theme'
-const LIGHT_BG = '#ffffff'
-const DARK_BG = '#0a0a0a'
+const LIGHT_BG = '#f7f7f4'
+const DARK_BG = '#14161a'
 
 /** Inline script run before hydration so the first paint uses the right theme. */
 export const themeScript = `(function(){try{var p=localStorage.getItem('${STORAGE_KEY}')||'system';var d=p==='dark'||(p==='system'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.classList.toggle('dark',d);document.documentElement.style.colorScheme=d?'dark':'light';var m=document.querySelector('meta[name=theme-color]');m&&m.setAttribute('content',d?'${DARK_BG}':'${LIGHT_BG}')}catch(e){}})()`

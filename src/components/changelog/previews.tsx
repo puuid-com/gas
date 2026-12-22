@@ -3,7 +3,7 @@ import type { ComponentType } from 'react'
 import { BeforeAfter, Chip, Figure, Footer, Header, Shot } from './kit'
 import quebecRoad from '#/assets/quebec-road.webp'
 import { Logo } from '#/components/Logo'
-import { PriceSign, PumpPrice } from '#/components/PumpPrice'
+import { MedianGap, PumpPrice } from '#/components/PumpPrice'
 import { Skeleton } from '#/components/ui/skeleton'
 import { formatPrice } from '#/lib/format'
 import { formatDistance } from '#/lib/geo'
@@ -19,6 +19,79 @@ import { m } from '#/paraglide/messages'
 // and reuse the `m.*` labels the real UI shows. Tooling, docs and refactor
 // releases get none. `previews.test.ts` checks every key is a real release.
 export const previews: Record<string, ComponentType> = {
+  '1.17.0': () => (
+    <Figure>
+      <BeforeAfter
+        className="flex min-h-80 flex-col"
+        before={
+          <div className="relative isolate flex flex-1 flex-col items-start justify-center gap-3 bg-black p-5 text-white">
+            <img
+              alt=""
+              src={quebecRoad}
+              loading="lazy"
+              className="absolute inset-0 -z-10 size-full object-cover opacity-40 grayscale"
+            />
+            {m.landing_region()}
+            <strong className="text-3xl leading-none tracking-tighter">
+              {m.landing_title()}
+            </strong>
+            <Chip className="rounded-none bg-white text-black">
+              {m.landing_find()}
+            </Chip>
+          </div>
+        }
+        after={
+          <div
+            className="relative isolate flex flex-1 flex-col justify-between gap-5 px-5 pt-5"
+            style={{
+              background:
+                'linear-gradient(var(--sky-low-top), var(--sky-low-end))',
+            }}
+          >
+            <span className="absolute top-4 right-5 -z-10 size-9 rounded-full bg-primary" />
+            <svg
+              viewBox="0 0 200 60"
+              preserveAspectRatio="none"
+              className="absolute inset-x-0 bottom-0 -z-10 h-28 w-full"
+              aria-hidden
+            >
+              <path
+                d="M0 22C60-6 120 34 200 8v52H0Z"
+                fill="var(--hill-low-far)"
+              />
+              <path
+                d="M0 48c50-22 130 6 200-10v22H0Z"
+                fill="var(--hill-low-near)"
+              />
+            </svg>
+            <strong className="max-w-40 text-2xl leading-none tracking-tight">
+              {m.today_low()}
+            </strong>
+            <div>
+              <div className="grid rounded-2xl bg-card p-1.5 shadow-float">
+                {[151.9, 176.9, 209.9].map((price, i) => (
+                  <span
+                    key={price}
+                    className={cn(
+                      'flex items-center justify-between rounded-xl px-3 py-1.5 text-[13px] font-semibold',
+                      i === 0 && 'bg-primary text-primary-foreground',
+                    )}
+                  >
+                    {fuelLabel(FUELS[i])}
+                    <PumpPrice price={price} className="text-2xl" />
+                  </span>
+                ))}
+              </div>
+              <div className="mx-auto flex h-10 w-1/2 justify-between *:w-1.5 *:bg-foreground dark:*:bg-segment">
+                <span />
+                <span />
+              </div>
+            </div>
+          </div>
+        }
+      />
+    </Figure>
+  ),
   '1.16.0': () => (
     <Figure>
       <Shot className="divide-y">
@@ -216,7 +289,7 @@ export const previews: Record<string, ComponentType> = {
                 d="M2 70 L30 67 L58 70 L86 67 L114 70 L142 76 L170 80 L198 80"
                 fill="none"
                 strokeWidth="2"
-                className="stroke-chart-line"
+                className="stroke-user"
               />
             </svg>
           </>
@@ -267,6 +340,7 @@ export const previews: Record<string, ComponentType> = {
         <img
           alt=""
           src={quebecRoad}
+          loading="lazy"
           className="absolute inset-0 -z-10 size-full object-cover opacity-40 grayscale"
         />
         <div className="font-mono text-xs">{m.landing_region()}</div>
@@ -295,7 +369,7 @@ export const previews: Record<string, ComponentType> = {
                 d="M2 50 L67 46 L132 56 L198 48"
                 fill="none"
                 strokeWidth="2"
-                className="stroke-chart-line"
+                className="stroke-user"
               />
             </svg>
           </>
@@ -328,7 +402,7 @@ export const previews: Record<string, ComponentType> = {
                 d="M2 14 L16 50 L30 14 L44 47 L58 14 L72 50 L86 8 L100 47 L114 8 L128 50 L142 14 L156 56 L170 20 L184 60 L198 24"
                 fill="none"
                 strokeWidth="2"
-                className="stroke-chart-line"
+                className="stroke-user"
               />
             </svg>
           </>
@@ -339,7 +413,7 @@ export const previews: Record<string, ComponentType> = {
             <svg viewBox="0 0 200 64" className="mt-2 w-full" aria-hidden>
               <path
                 d="M2 14 L30 14 L58 14 L86 8 L114 8 L142 14 L170 20 L198 24 L198 60 L170 60 L142 56 L114 50 L86 47 L58 50 L30 47 L2 50 Z"
-                className="fill-chart-line/10"
+                className="fill-user/10"
               />
               <path
                 d="M2 14 L30 14 L58 14 L86 8 L114 8 L142 14 L170 20 L198 24"
@@ -351,7 +425,7 @@ export const previews: Record<string, ComponentType> = {
                 d="M2 50 L30 47 L58 50 L86 47 L114 50 L142 56 L170 60 L198 60"
                 fill="none"
                 strokeWidth="2"
-                className="stroke-chart-line"
+                className="stroke-user"
               />
             </svg>
           </>
@@ -379,7 +453,7 @@ export const previews: Record<string, ComponentType> = {
               <path
                 d="M1 30 H36 V35 H72 V27 H108 V19 H144 V35 H180 V24 H199"
                 fill="none"
-                className="stroke-chart-line"
+                className="stroke-user"
               />
             </svg>
           </>
@@ -396,7 +470,7 @@ export const previews: Record<string, ComponentType> = {
                   y={10}
                   width={10}
                   height={depth}
-                  className="fill-price-saving"
+                  className="fill-cheap"
                 />
               ))}
             </svg>
@@ -420,7 +494,7 @@ export const previews: Record<string, ComponentType> = {
         >
           <path
             d="M1 24 L80 18 L165 26 L240 13 L320 24 L399 20 L399 60 L320 64 L240 48 L165 70 L80 58 L1 65 Z"
-            className="fill-chart-line/15"
+            className="fill-user/15"
           />
           <path
             d="M1 39 L80 38 L165 43 L240 32 L320 37 L399 33"
@@ -432,7 +506,7 @@ export const previews: Record<string, ComponentType> = {
             d="M1 49 L80 41 L165 52 L240 30 L320 45 L399 42"
             fill="none"
             strokeWidth="2.5"
-            className="stroke-chart-line"
+            className="stroke-user"
           />
         </svg>
         <div className="flex justify-between border-t pt-2">
@@ -504,11 +578,10 @@ export const previews: Record<string, ComponentType> = {
         }
         after={
           <>
-            <PriceSign
-              price={149.9}
-              median={153.9}
-              className="text-[2.625rem]"
-            />
+            <span className="grid gap-1">
+              <PumpPrice price={149.9} unit className="text-[2.625rem]" />
+              <MedianGap price={149.9} median={153.9} />
+            </span>
             <span className="text-xl font-semibold">
               {formatDistance(2.4, getLocale())}
             </span>
@@ -534,7 +607,7 @@ export const previews: Record<string, ComponentType> = {
                 </strong>
                 {formatDistance(1, getLocale())}
               </div>
-              <div className="grid gap-1 bg-tier-0 p-2 text-tier-0-fg">
+              <div className="grid gap-1 bg-primary p-2 text-primary-foreground">
                 <span>{m.drive_best()}</span>
                 <strong className="text-xl">
                   {formatPrice(149.9, getLocale())}
@@ -670,7 +743,7 @@ function Readings({ title }: { title: string }) {
         {m.history_reading_day()}
       </span>
       <span className="flex items-center gap-1.5">
-        <span className="h-0.5 w-3 bg-chart-line" />
+        <span className="h-0.5 w-3 bg-user" />
         {m.history_reading_evening()}
       </span>
     </div>

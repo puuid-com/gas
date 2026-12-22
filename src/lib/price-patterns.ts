@@ -48,6 +48,10 @@ export function clock(at: number) {
   }
 }
 
+/** Day of the week a day falls on, by its noon: 0 is Monday. */
+export const weekdayOf = (noon: number) =>
+  (new Date(noon * 1000).getUTCDay() + 6) % 7
+
 const average = (values: ReadonlyArray<number>) =>
   values.reduce((sum, v) => sum + v, 0) / values.length
 const middle = (values: ReadonlyArray<number>) =>
@@ -233,7 +237,7 @@ export function changeOver(
 }
 
 /** Days that tell what an hour is usually like. */
-export const HOUR_DAYS = 14
+const HOUR_DAYS = 14
 /** Days an hour must have been checked to say what it's usually like. */
 const HOUR_SAMPLES = 5
 /** Checked every day since the start, when there were only two checks. */
@@ -416,8 +420,7 @@ export function weekPattern(points: ReadonlyArray<PricePoint>) {
     while (right + 1 < recent.length && recent[right + 1].at <= to) right++
     const week = (sumAt(right, to) - sumAt(left, from)) / (7 * DAY)
     const { noon, hour } = clock(p.at)
-    const weekday = (new Date(noon * 1000).getUTCDay() + 6) % 7
-    const key = `${hour - (hour % BLOCK_HOURS)}-${weekday}`
+    const key = `${hour - (hour % BLOCK_HOURS)}-${weekdayOf(noon)}`
     const cell = cells.get(key) ?? new Map<number, Array<number>>()
     cell.set(noon, [...(cell.get(noon) ?? []), p.price - week])
     cells.set(key, cell)

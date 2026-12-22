@@ -1,6 +1,7 @@
 import { useSelector } from '@tanstack/react-store'
 import { useAppSearch } from '#/hooks/use-app-search'
-import { useCity, useStations } from '#/hooks/use-stations'
+import { useStaleStations } from '#/hooks/use-stale'
+import { useStations } from '#/hooks/use-stations'
 import { useTripProgress } from '#/hooks/use-trip'
 import {
   decideStop,
@@ -41,12 +42,12 @@ export interface DriveView {
  */
 export function useDriveAhead(trip: Trip): DriveView | null {
   const { stations } = useStations()
-  const { fuel, region } = useAppSearch()
-  const city = useCity()
+  const { fuel } = useAppSearch()
   const driving = useSelector(locationStore, (s) => s.driving)
   const fix = useSelector(locationStore, (s) => s.fix)
   const aheadKm = useSelector(locationStore, (s) => s.aheadKm)
   const tripRange = useSelector(locationStore, (s) => s.tripRange)
+  const stale = useStaleStations()
   const { travelledKm } = useTripProgress(trip)
   if (!driving || !fix) return null
 
@@ -59,11 +60,9 @@ export function useDriveAhead(trip: Trip): DriveView | null {
     const toDestination = limit >= remainingKm
     // Never zero, so the last metres still have a road to draw.
     const rangeKm = Math.max(1, Math.min(limit, remainingKm))
-    const stops = rateAhead(stationsAheadOnRoute(along, travelledKm, rangeKm))
+    const stops = stationsAheadOnRoute(along, travelledKm, rangeKm)
     return {
-      stops,
-      median: priceRange(stops.map((s) => s.price))?.median ?? null,
-      decision: decideStop(stops),
+      ...weigh(rateAhead(stops, stale)),
       headingKnown: true,
       onRoute,
       rangeKm,
@@ -72,22 +71,29 @@ export function useDriveAhead(trip: Trip): DriveView | null {
     }
   }
 
-  const pool = city
-    ? city.stations
-    : region && !trip.active
-      ? stations.filter((s) => s.region === region)
-      : stations
-  const stops = rateAhead(
-    stationsAheadByHeading(pool, fuel, fix, fix.heading, aheadKm),
+  const stops = stationsAheadByHeading(
+    stations,
+    fuel,
+    fix,
+    fix.heading,
+    aheadKm,
   )
   return {
-    stops,
-    median: priceRange(stops.map((s) => s.price))?.median ?? null,
-    decision: decideStop(stops),
+    ...weigh(rateAhead(stops, stale)),
     headingKnown: fix.heading != null,
     onRoute,
     rangeKm: aheadKm,
     toDestination: false,
     range: aheadKm,
+  }
+}
+
+/** Go by the prices that are up to date, unless there are no others ahead. */
+function weigh(stops: Array<RatedStop>) {
+  const current = stops.filter((s) => s.tier !== -1)
+  return {
+    stops,
+    median: priceRange(current.map((s) => s.price))?.median ?? null,
+    decision: decideStop(current.length ? current : stops),
   }
 }

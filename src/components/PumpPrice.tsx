@@ -1,12 +1,12 @@
-import { Badge } from '#/components/ui/badge'
-import { formatPrice, formatSignedCents } from '#/lib/format'
-import { describeMedianGap } from '#/lib/i18n'
+import { IconArrowDown, IconArrowUp } from '@tabler/icons-react'
+import { formatPrice } from '#/lib/format'
+import { cents, describeMedianGap } from '#/lib/i18n'
 import { medianGap } from '#/lib/pricing'
 import { cn } from '#/lib/utils'
 import { getLocale } from '#/paraglide/runtime'
 import { m } from '#/paraglide/messages'
 
-/** Raised tenths on a pump sign. Read the complete decimal aloud, once. */
+/** A price as the sign by the road shows it. Read aloud whole, once. */
 export function PumpPrice({
   price,
   unit = false,
@@ -20,119 +20,112 @@ export function PumpPrice({
   return (
     <span
       className={cn(
-        'inline-flex shrink-0 font-semibold leading-none tracking-[-0.05em] tabular-nums',
+        'figures inline-flex shrink-0 font-bold tracking-[-0.03em]',
         className,
+        // After any text size, which would bring its own.
+        'leading-none',
       )}
     >
       <span className="sr-only">{formatted} ¢/L</span>
       <span aria-hidden>{formatted.slice(0, -2)}</span>
       <span
         aria-hidden
-        className="ml-[0.05em] flex flex-col items-center justify-between py-[0.06em]"
+        className="ml-[0.06em] flex flex-col justify-between pt-[0.07em] pb-[0.1em]"
       >
-        <span className="border-b-[0.075em] px-[0.035em] pb-[0.04em] text-[0.55em] tracking-normal">
-          {formatted.slice(-1)}
-        </span>
+        <span className="text-[0.55em]">{formatted.slice(-1)}</span>
         {unit && (
-          <span className="text-[0.24em] font-medium tracking-tight">¢/L</span>
+          <span className="text-[0.25em] font-medium tracking-normal">¢/L</span>
         )}
       </span>
     </span>
   )
 }
 
-/** Signed difference for the current comparison group, with a common zero. */
+/** How a price compares with the ones around it, in words. */
 export function MedianGap({
   price,
   median,
-  extent,
   className,
 }: {
   price: number
   median: number
-  /** Desktop rows share the greatest distance from the median as their scale. */
-  extent?: number
   className?: string
 }) {
   const delta = medianGap(price, median)
-  const amount = formatSignedCents(delta, getLocale())
-  const label = delta === 0 ? m.at_median() : `${amount} ${m.vs_median()}`
-  if (extent != null) {
-    const width = extent > 0 ? Math.min(50, (Math.abs(delta) / extent) * 50) : 0
-    return (
-      <span
-        className={cn(
-          'flex flex-col items-end gap-1.5 text-xs font-medium tabular-nums',
-          delta < 0 && 'text-price-saving',
-          className,
-        )}
-      >
-        <span className="sr-only">{describeMedianGap(delta)}</span>
-        <span aria-hidden>{delta === 0 ? m.history_col_median() : amount}</span>
-        <span aria-hidden className="relative h-1 w-full bg-border">
-          <span
-            className="absolute inset-y-0 bg-current"
-            style={{
-              width: `${width}%`,
-              left: `${delta < 0 ? 50 - width : 50}%`,
-            }}
-          />
-          <span className="absolute -inset-y-0.5 left-1/2 w-px bg-muted-foreground" />
-        </span>
-      </span>
-    )
-  }
   return (
-    <Badge
-      variant="secondary"
+    <span
       className={cn(
-        'h-auto rounded-none border-0 px-1.5 py-1 text-xs leading-tight tabular-nums',
-        delta < 0 && 'bg-tier-0/10 text-price-saving',
+        'text-[13px] font-medium whitespace-nowrap text-muted-foreground',
+        delta < 0 && 'text-cheap',
         className,
       )}
     >
       <span className="sr-only">{describeMedianGap(delta)}</span>
-      <span aria-hidden>{label}</span>
-    </Badge>
+      <span aria-hidden>
+        {delta === 0
+          ? m.gap_same()
+          : (delta < 0 ? m.gap_less : m.gap_more)({ amount: cents(delta) })}
+      </span>
+    </span>
   )
 }
 
-/** The primary price and its comparison stay together, including on the map. */
-export function PriceSign({
-  price,
-  median,
-  stale = false,
-  compact = false,
+const MOVE = 'font-medium whitespace-nowrap'
+
+const moveColour = (change: number) => (change < 0 ? 'text-cheap' : 'text-dear')
+
+/** Which way a price went. */
+function Way({ change }: { change: number }) {
+  const Arrow = change < 0 ? IconArrowDown : IconArrowUp
+  return (
+    <>
+      <Arrow
+        aria-hidden
+        className="mr-0.5 inline-block size-[1.15em] stroke-3 align-[-0.2em]"
+      />
+      <span className="sr-only">
+        {change < 0 ? m.history_cut() : m.history_raised()}
+      </span>
+    </>
+  )
+}
+
+/** A move in price: an arrow for the way it went, then by how much. */
+export function PriceMove({
+  change,
+  children,
   className,
 }: {
-  price: number
-  median?: number | null
-  stale?: boolean
-  compact?: boolean
+  change: number
+  /** What it is measured since. */
+  children?: React.ReactNode
   className?: string
 }) {
+  if (change === 0)
+    return <span className={cn(MOVE, className)}>{m.stats_no_change()}</span>
   return (
-    <span
-      className={cn(
-        'inline-flex shrink-0 flex-col items-stretch bg-background',
-        className,
-      )}
-    >
-      <PumpPrice
-        price={price}
-        unit={!compact}
-        className={cn(
-          'justify-center bg-foreground px-[0.2em] py-[0.1em] text-background',
-          stale && 'bg-muted text-muted-foreground',
-        )}
-      />
-      {!stale && median != null && (
-        <MedianGap
-          price={price}
-          median={median}
-          className={cn('w-full', compact && 'px-1 py-0.5 text-[11px]')}
-        />
-      )}
+    <span className={cn(MOVE, moveColour(change), className)}>
+      <Way change={change} />
+      {cents(change)}
+      {children && <> {children}</>}
+    </span>
+  )
+}
+
+/** The same, in a column whose heading says these are cents. */
+export function ColumnMove({ change }: { change: number | null }) {
+  if (change == null) return '—'
+  if (change === 0)
+    return (
+      <span className={cn(MOVE, 'text-muted-foreground')}>
+        <span className="sr-only">{m.stats_no_change()}</span>
+        <span aria-hidden>=</span>
+      </span>
+    )
+  return (
+    <span className={cn(MOVE, moveColour(change))}>
+      <Way change={change} />
+      {formatPrice(Math.abs(change), getLocale())}
     </span>
   )
 }

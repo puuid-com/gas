@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useSelector } from '@tanstack/react-store'
 import { useAppSearch, useSetSearch } from '#/hooks/use-app-search'
+import { useStaleStations } from '#/hooks/use-stale'
 import { useStations } from '#/hooks/use-stations'
 import { formatLatLng, locateOnRoute, parseLatLng } from '#/lib/geo'
 import { cheapestAlongRoute, stationsAlongRoute } from '#/lib/pricing'
@@ -9,47 +10,15 @@ import { detoursQueryOptions, routeQueryOptions } from '#/lib/trip.query'
 import { locateOnce, locationStore } from '#/stores/location'
 import { rememberPlace } from '#/stores/places'
 import { MAX_CORRIDOR_KM, setTripStart, tripStore } from '#/stores/trip'
-import type { RouteLine } from '#/lib/geo'
-import type { AlongRoute, RouteStop } from '#/lib/pricing'
 import type { Place } from '#/lib/places'
-import type { Fuel, Station } from '#/lib/stations'
 
 /** One table request covers this many of the cheapest stations. */
 const DETOUR_COUNT = 10
 
-// Shared by the map, card and list; compute once per route and dataset.
-const stopsCache = new WeakMap<
-  ReadonlyArray<Station>,
-  WeakMap<RouteLine, Array<RouteStop>>
->()
-const alongCache = new WeakMap<Array<RouteStop>, Map<string, AlongRoute>>()
-
-function getStops(stations: ReadonlyArray<Station>, line: RouteLine) {
-  let perLine = stopsCache.get(stations)
-  if (!perLine) stopsCache.set(stations, (perLine = new WeakMap()))
-  let stops = perLine.get(line)
-  if (!stops)
-    perLine.set(
-      line,
-      (stops = stationsAlongRoute(stations, line, MAX_CORRIDOR_KM)),
-    )
-  return stops
-}
-
-function getAlong(stops: Array<RouteStop>, fuel: Fuel, corridorKm: number) {
-  let perKey = alongCache.get(stops)
-  if (!perKey) alongCache.set(stops, (perKey = new Map()))
-  const key = `${fuel}:${corridorKm}`
-  let along = perKey.get(key)
-  if (!along)
-    perKey.set(key, (along = cheapestAlongRoute(stops, fuel, corridorKm)))
-  return along
-}
-
 /**
  * The trip in the URL, its route, and the stations along it. A trip is on as
  * soon as it has a destination; without `from` it starts where the user was
- * when the trip was set.
+ * when the trip was set. The map page reads it once and hands it down.
  */
 export function useTrip() {
   const { stations } = useStations()
@@ -62,9 +31,10 @@ export function useTrip() {
   const route = useQuery(routeQueryOptions(origin, destination))
   const locating = useSelector(locationStore, (s) => s.status === 'locating')
   const line = route.data?.line ?? null
-  const along = line
-    ? getAlong(getStops(stations, line), fuel, corridorKm)
-    : null
+  const stale = useStaleStations()
+  // The route is the slow part, so another fuel or distance doesn't redo it.
+  const stops = line && stationsAlongRoute(stations, line, MAX_CORRIDOR_KM)
+  const along = stops && cheapestAlongRoute(stops, fuel, corridorKm, stale)
   // Real detours for the cheapest few; the rest keep the straight-line offset.
   const detours = useQuery(
     detoursQueryOptions(
@@ -141,6 +111,7 @@ export function useTripActions() {
           station: undefined,
           region: undefined,
           city: undefined,
+          tab: 'trip',
           view: 'map',
         },
         { push: true },
@@ -160,9 +131,13 @@ export function useTripActions() {
       setTripStart(locationStore.state.fix)
       setSearch({ from: undefined, fromName: undefined })
     },
+    /** Back to planning: where to next? */
     clear() {
       setTripStart(null)
       setSearch({
+        tab: 'trip',
+        view: 'list',
+        station: undefined,
         to: undefined,
         toName: undefined,
         from: undefined,

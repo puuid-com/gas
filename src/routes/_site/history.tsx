@@ -1,29 +1,19 @@
 import { IconRefresh } from '@tabler/icons-react'
 import { useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute, stripSearchParams } from '@tanstack/react-router'
-import { z } from 'zod'
-import { FuelToggleGroup } from '#/components/FuelToggle'
-import {
-  RegionSection,
-  SpreadSection,
-  StaleList,
-  StationDetails,
-} from '#/components/history/places'
-import { PlacePicker } from '#/components/history/place-picker'
-import {
-  HourSection,
-  SlideSection,
-  TrendSection,
-  WeekSection,
-} from '#/components/history/trends'
-import { Verdict } from '#/components/history/verdict'
+import * as z from 'zod/mini'
+import { Answer } from '#/components/stats/Answer'
+import { Curious } from '#/components/stats/Curious'
+import { Heading, StationLine } from '#/components/stats/Heading'
+import { RegionsCard } from '#/components/stats/Regions'
+import { StaleList } from '#/components/stats/StaleList'
+import { DaysCard, HoursCard, SlideCard } from '#/components/stats/Timing'
+import { TrendCard } from '#/components/stats/Trend'
+import { WhereCard } from '#/components/stats/Where'
 import { Button } from '#/components/ui/button'
-import {
-  useHistorySearch,
-  useSetHistorySearch,
-} from '#/hooks/use-history-search'
-import { formatDay } from '#/lib/format'
-import { QUEBEC, RANGES } from '#/lib/history'
+import { useHistorySearch } from '#/hooks/use-history-search'
+import { formatDay, formatDayTime } from '#/lib/format'
+import { QUEBEC, RANGES, RANGE_DAYS } from '#/lib/history'
 import {
   cityHistoryQueryOptions,
   marketQueryOptions,
@@ -32,6 +22,7 @@ import {
   stationHistoryQueryOptions,
 } from '#/lib/history.query'
 import { fuelLabel } from '#/lib/i18n'
+import { analyzeDays } from '#/lib/price-analysis'
 import {
   dailyPrices,
   dailySwing,
@@ -42,20 +33,28 @@ import { FUELS } from '#/lib/stations'
 import { getLocale } from '#/paraglide/runtime'
 import { m } from '#/paraglide/messages'
 import type { Market, PlaceHistory } from '#/lib/history'
-import type { Levels } from '#/lib/price-patterns'
 
 const searchDefaults = { fuel: 'regular', range: '1m' } as const
 
+const optionalText = (max: number) =>
+  z.catch(
+    z.optional(z.string().check(z.minLength(1), z.maxLength(max))),
+    undefined,
+  )
+
 const searchSchema = z.object({
-  fuel: z.enum(FUELS).default(searchDefaults.fuel).catch(searchDefaults.fuel),
-  range: z
-    .enum(RANGES)
-    .default(searchDefaults.range)
+  fuel: z.catch(
+    z._default(z.enum(FUELS), searchDefaults.fuel),
+    searchDefaults.fuel,
+  ),
+  range: z.catch(
+    z._default(z.enum(RANGES), searchDefaults.range),
     // "All" was an option until the history was cut to a year.
-    .catch(({ value }) => (value === 'all' ? '1y' : searchDefaults.range)),
-  region: z.string().max(100).optional().catch(undefined),
-  city: z.string().min(1).max(200).optional().catch(undefined),
-  station: z.string().max(200).optional().catch(undefined),
+    ({ value }) => (value === 'all' ? '1y' : searchDefaults.range),
+  ),
+  region: optionalText(100),
+  city: optionalText(200),
+  station: optionalText(200),
 })
 
 export type HistorySearch = z.infer<typeof searchSchema>
@@ -88,54 +87,42 @@ export const Route = createFileRoute('/_site/history')({
     ])
   },
   head: () => ({
-    meta: [{ title: `${m.history_title()} — ${m.app_name()}` }],
+    meta: [{ title: `${m.stats_page_title()} — ${m.app_name()}` }],
   }),
   // Retain the last complete view on slow navigations, including its scroll position.
   pendingMs: Infinity,
   errorComponent: ({ reset }) => (
-    <Shell>
-      <div className="flex flex-col items-start gap-3">
-        <p className="text-sm">{m.error_loading()}</p>
-        <Button variant="outline" onClick={reset}>
-          <IconRefresh />
+    <Page>
+      <div className="flex flex-col items-start gap-4">
+        <p className="text-lg">{m.error_loading()}</p>
+        <Button onClick={reset}>
+          <IconRefresh data-icon="inline-start" />
           {m.retry()}
         </Button>
       </div>
-    </Shell>
+    </Page>
   ),
   component: HistoryPage,
 })
 
-function Shell({
-  children,
-  controls,
-}: {
-  children: React.ReactNode
-  controls?: React.ReactNode
-}) {
-  return (
-    <div className="mx-auto flex max-w-5xl flex-col gap-3 px-4 pt-4 pb-12 sm:gap-5 sm:pt-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold tracking-tight max-sm:sr-only">
-          {m.history_title()}
-        </h1>
-        {controls}
-      </div>
-      {children}
-    </div>
-  )
-}
+const Page = ({ children }: { children: React.ReactNode }) => (
+  <div className="mx-auto grid max-w-6xl gap-4 px-4 pt-2 pb-12 sm:px-6 lg:gap-6 lg:pt-6">
+    {children}
+  </div>
+)
+
+const Note = ({ children }: { children: React.ReactNode }) => (
+  <p className="rounded-3xl bg-card p-6 text-lg shadow-card">{children}</p>
+)
 
 function HistoryPage() {
   const search = useHistorySearch()
   const { data: market } = useSuspenseQuery(marketQueryOptions(search.fuel))
   if (market.checkedAt == null)
     return (
-      <Shell>
-        <p className="border p-6 text-sm text-muted-foreground">
-          {m.history_empty()}
-        </p>
-      </Shell>
+      <Page>
+        <Note>{m.history_empty()}</Note>
+      </Page>
     )
   if (search.station) return <StationPage id={search.station} market={market} />
   if (search.city) return <CityPage city={search.city} market={market} />
@@ -152,11 +139,10 @@ function RegionPage({ region, market }: { region?: string; market: Market }) {
       market={market}
       name={region ?? m.whole_province()}
       history={data}
-      reference={region && m.history_quebec()}
+      reference={region && m.whole_province()}
       region={region}
-    >
-      <SpreadSection fuel={fuel} region={region} />
-    </PlacePage>
+      where={<WhereCard fuel={fuel} region={region} />}
+    />
   )
 }
 
@@ -170,10 +156,9 @@ function CityPage({ city, market }: { city: string; market: Market }) {
       market={market}
       name={data?.name ?? city}
       history={data}
-      reference={m.history_quebec()}
-    >
-      <SpreadSection fuel={fuel} city={city} />
-    </PlacePage>
+      reference={m.whole_province()}
+      where={<WhereCard fuel={fuel} city={city} />}
+    />
   )
 }
 
@@ -184,11 +169,10 @@ function StationPage({ id, market }: { id: string; market: Market }) {
   )
   if (!data)
     return (
-      <Shell controls={<Controls market={market} name={m.history_station()} />}>
-        <p className="border p-6 text-sm text-muted-foreground">
-          {m.history_station_unknown()}
-        </p>
-      </Shell>
+      <Page>
+        <Heading name={m.history_station()} />
+        <Note>{m.history_station_unknown()}</Note>
+      </Page>
     )
   const { station } = data
   return (
@@ -198,156 +182,108 @@ function StationPage({ id, market }: { id: string; market: Market }) {
       history={data}
       reference={station.region}
       region={station.region}
-      priceLabel={m.history_pump_price()}
-      details={<StationDetails {...data} fuel={fuel} />}
+      details={<StationLine {...data} fuel={fuel} />}
       empty={
         station.prices[fuel] == null
           ? m.history_not_sold({ fuel: fuelLabel(fuel).toLowerCase() })
           : undefined
       }
-    >
-      <SpreadSection fuel={fuel} region={station.region} station={station} />
-    </PlacePage>
+      where={<WhereCard fuel={fuel} region={station.region} station={id} />}
+    />
   )
 }
 
-/** With too little history to say what's low, every price is a usual one. */
-const NO_LEVELS: Levels = { low: -Infinity, high: Infinity }
-
-/** One place, whatever its size: its price, its trend, and what's around it. */
+/** One place, whatever its size: the answer first, then the reasons for it. */
 function PlacePage({
   market,
   name,
   history,
   reference,
   region,
-  priceLabel = m.history_median_price(),
   details,
   empty = m.history_place_empty(),
-  children,
+  where,
 }: {
   market: Market
   name: string
   history: PlaceHistory | null
-  /** The place whose median its prices are compared with, if any. */
+  /** The place whose prices it's compared with, if any. */
   reference?: string
   /** Marked in the regions table. */
   region?: string
-  priceLabel?: string
+  /** About a single station. */
   details?: React.ReactNode
   /** Why there are no prices. */
   empty?: string
-  children: React.ReactNode
+  where: React.ReactNode
 }) {
-  const { fuel, station, city } = useHistorySearch()
-  return (
-    <Shell controls={<Controls market={market} name={name} />}>
-      {details}
-      {history?.points.length ? (
-        <PlaceTrends
-          history={history}
-          name={name}
-          reference={reference}
-          priceLabel={priceLabel}
-        >
-          {children}
-        </PlaceTrends>
-      ) : (
-        <p className="border p-6 text-sm text-muted-foreground">{empty}</p>
-      )}
-      <div className="mt-8 flex flex-col gap-10">
-        <RegionSection
-          regions={market.regions}
-          selected={region ?? (city ? undefined : QUEBEC)}
-        />
-        {!station && !city && <StaleList fuel={fuel} region={region} />}
-        {market.first != null && (
-          <p className="text-xs text-muted-foreground">
-            {m.history_tracking({
-              date: formatDay(market.first, getLocale()),
-            })}
-          </p>
-        )}
-      </div>
-    </Shell>
-  )
-}
-
-function PlaceTrends({
-  history,
-  name,
-  reference,
-  priceLabel,
-  children,
-}: {
-  history: PlaceHistory
-  name: string
-  reference?: string
-  priceLabel: string
-  children: React.ReactNode
-}) {
-  const { fuel } = useHistorySearch()
-  const { points } = history
+  const { fuel, range, station, city } = useHistorySearch()
+  const points = history?.points ?? []
+  const now = points.at(-1)
+  const days = history?.days.slice(-RANGE_DAYS[range]) ?? []
+  const stats = analyzeDays(days)
   const standing = priceStanding(points)
   const swing = dailySwing(points)
   // From the same weeks whatever the range, so the page doesn't change story.
   const jumps = priceJumps(dailyPrices(points))
-  const levels = standing?.levels ?? NO_LEVELS
   return (
-    <>
-      <Verdict
-        points={points}
-        standing={standing}
-        swing={swing}
-        jumps={jumps}
-        place={name}
-        fuel={fuel}
-        priceLabel={priceLabel}
-        reference={reference}
-      />
-      <div className="mt-2 flex flex-col gap-10">
-        <TrendSection
-          history={history}
-          jumps={jumps}
-          reference={reference}
-          place={name}
-        />
-        <div className="grid gap-x-10 gap-y-14 lg:grid-cols-2">
-          <HourSection
+    <Page>
+      <Heading name={name}>
+        {details ??
+          (now && (
+            <p className="mt-1.5 text-muted-foreground">
+              {m.stats_checked({ time: formatDayTime(now.at, getLocale()) })}
+            </p>
+          ))}
+      </Heading>
+      {now ? (
+        <>
+          <Answer
             points={points}
+            standing={standing}
             swing={swing}
-            levels={levels}
-            place={name}
+            jumps={jumps}
+            fuel={fuel}
+            priceLabel={details ? m.stats_pump() : m.stats_middle()}
+            reference={reference}
           />
-          <WeekSection points={points} />
-        </div>
-        {/* Where prices fall every evening, the day is the cycle. */}
-        {jumps.length > 1 && !swing?.reliable && <SlideSection jumps={jumps} />}
-        {children}
-      </div>
-    </>
-  )
-}
-
-/** Where and which fuel: these scope the whole page. */
-function Controls({ market, name }: { market: Market; name: string }) {
-  const { fuel } = useHistorySearch()
-  const setSearch = useSetHistorySearch()
-  return (
-    <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
-      <PlacePicker
-        name={name}
-        regions={market.regions
-          .map((r) => r.region)
-          .filter((r) => r !== QUEBEC)
-          .sort((a, b) => a.localeCompare(b))}
+          <div className="grid gap-4 lg:grid-cols-2 lg:gap-6">
+            <HoursCard points={points} swing={swing} />
+            <DaysCard points={points} />
+          </div>
+          <TrendCard
+            days={days}
+            stats={stats}
+            points={points}
+            jumps={jumps}
+            reference={reference}
+          />
+          {/* Where prices fall every evening, the day is the cycle. */}
+          {jumps.length > 1 && !swing?.reliable && <SlideCard jumps={jumps} />}
+          {where}
+        </>
+      ) : (
+        <Note>{empty}</Note>
+      )}
+      <RegionsCard
+        regions={market.regions}
+        selected={region ?? (city ? undefined : QUEBEC)}
       />
-      <FuelToggleGroup
-        value={fuel}
-        onValueChange={(value) => void setSearch({ fuel: value })}
-        className="sm:w-auto"
-        itemClassName="sm:flex-none sm:px-3"
-      />
-    </div>
+      {stats && (
+        <Curious
+          days={days}
+          stats={stats}
+          points={points}
+          reference={reference}
+          ofStation={details != null}
+        />
+      )}
+      {!station && !city && <StaleList fuel={fuel} region={region} />}
+      {market.first != null && (
+        <p className="px-1 text-[13px] text-muted-foreground">
+          {m.history_tracking({ date: formatDay(market.first, getLocale()) })}
+        </p>
+      )}
+    </Page>
   )
 }

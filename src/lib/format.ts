@@ -35,10 +35,24 @@ export function mapPrice(cents: number) {
   return `${Math.floor(digits / 10)}${'⁰¹²³⁴⁵⁶⁷⁸⁹'[digits % 10]}`
 }
 
-/** Unsigned cents with unit, e.g. "6,0 ¢" / "6.0¢". */
+/** Unsigned cents with unit, on one line: "6,5 ¢" / "6.5¢", or "6 ¢" / "6¢". */
 export function formatCents(cents: number, locale: string) {
-  const value = formatPrice(Math.abs(cents), locale)
-  return locale.startsWith('fr') ? `${value} ¢` : `${value}¢`
+  const value = numberFormat(locale, 'cents', {
+    maximumFractionDigits: 1,
+  }).format(Math.abs(cents))
+  return locale.startsWith('fr') ? `${value}\u00a0¢` : `${value}¢`
+}
+
+const pluralRules = new Map<string, Intl.PluralRules>()
+
+/** One of something, by the language's own rules: French counts 0 as one. */
+export function isOne(count: number, locale: string) {
+  let rules = pluralRules.get(locale)
+  if (!rules) {
+    rules = new Intl.PluralRules(locale)
+    pluralRules.set(locale, rules)
+  }
+  return rules.select(count) === 'one'
 }
 
 const UNITS: Array<[Intl.RelativeTimeFormatUnit, number]> = [
@@ -58,22 +72,29 @@ export function formatRelative(date: Date, locale: string, now = Date.now()) {
   return rtf.format(0, 'minute')
 }
 
-/** 205 → "3 h 25" (fr) / "3 h 25 min" (en); under an hour, "45 min". */
+/** 205 → "3 h 25" (fr) / "3 h 25 min" (en), on one line; else "45 min". */
 export function formatDuration(minutes: number, locale: string) {
   const total = Math.max(1, Math.round(minutes))
   const h = Math.floor(total / 60)
   const min = total % 60
-  if (h === 0) return `${min} min`
-  if (locale.startsWith('fr')) return `${h} h ${String(min).padStart(2, '0')}`
-  return min ? `${h} h ${min} min` : `${h} h`
+  const words =
+    h === 0
+      ? `${min} min`
+      : locale.startsWith('fr')
+        ? `${h} h ${String(min).padStart(2, '0')}`
+        : min
+          ? `${h} h ${min} min`
+          : `${h} h`
+  return words.replaceAll(' ', '\u00a0')
 }
 
-/** 4.5 → "$4.50" (en) / "4,50 $" (fr). */
-export function formatDollars(amount: number, locale: string) {
-  return numberFormat(locale, 'dollars', {
+/** 4.5 → "$4.50" (en) / "4,50 $" (fr), or "$5" / "5 $" when rounded. */
+export function formatDollars(amount: number, locale: string, round = false) {
+  return numberFormat(locale, round ? 'whole dollars' : 'dollars', {
     style: 'currency',
     currency: 'CAD',
     currencyDisplay: 'narrowSymbol',
+    ...(round && { maximumFractionDigits: 0 }),
   }).format(amount)
 }
 
@@ -95,18 +116,35 @@ function dateFormat(
   return f
 }
 
-/** Unix seconds → "17 nov." (fr) / "Nov 17" (en); adds the year when it isn't this one. */
-export function formatDay(seconds: number, locale: string, now = Date.now()) {
+/** A day and its month, and the year when it isn't this one: "1er déc.". */
+function monthDay(
+  month: 'short' | 'long',
+  seconds: number,
+  locale: string,
+  now: number,
+) {
   const date = new Date(seconds * 1000)
-  const thisYear =
-    dateFormat(locale, 'y', { year: 'numeric' }).format(date) ===
-    dateFormat(locale, 'y', { year: 'numeric' }).format(now)
-  return dateFormat(locale, thisYear ? 'md' : 'ymd', {
-    month: 'short',
+  const year = dateFormat(locale, 'y', { year: 'numeric' })
+  const thisYear = year.format(date) === year.format(now)
+  const text = dateFormat(locale, `${month} ${thisYear ? 'md' : 'ymd'}`, {
+    month,
     day: 'numeric',
-    ...(thisYear ? {} : { year: 'numeric' }),
+    ...(!thisYear && { year: 'numeric' }),
   }).format(date)
+  return locale.startsWith('fr') ? text.replace(/^1 /, '1er ') : text
 }
+
+/** Unix seconds → "17 nov." (fr) / "Nov 17" (en), for tables and charts. */
+export const formatDay = (seconds: number, locale: string, now = Date.now()) =>
+  monthDay('short', seconds, locale, now)
+
+/** The same in a sentence: "1er décembre" (fr) / "December 1" (en). */
+export const formatDate = (seconds: number, locale: string, now = Date.now()) =>
+  monthDay('long', seconds, locale, now)
+
+/** Unix seconds → "nov." (fr) / "Nov" (en), for a year's worth of dates. */
+export const formatMonth = (seconds: number, locale: string) =>
+  dateFormat(locale, 'm', { month: 'short' }).format(new Date(seconds * 1000))
 
 /** Canada writes "6 p.m.", not "6 PM". */
 const hourLocale = (locale: string) => (locale === 'en' ? 'en-CA' : locale)
@@ -148,7 +186,7 @@ export function formatWeekday(
   )
 }
 
-/** Signed cents with unit, e.g. "+2,3 ¢" / "−1.0¢". */
+/** Signed cents with unit, e.g. "+2,3 ¢" / "−1¢". */
 export function formatSignedCents(cents: number, locale: string) {
   if (Math.abs(cents) < 0.05) return formatCents(0, locale)
   return `${cents > 0 ? '+' : '−'}${formatCents(cents, locale)}`

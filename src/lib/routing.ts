@@ -1,4 +1,4 @@
-import { z } from 'zod'
+import * as z from 'zod/mini'
 import { indexRoute } from './geo'
 import type { LngLat, RouteLine } from './geo'
 
@@ -22,8 +22,8 @@ export class RouteError extends Error {
 
 const osrmSchema = z.object({
   code: z.string(),
-  routes: z
-    .array(
+  routes: z.optional(
+    z.array(
       z.object({
         distance: z.number(),
         duration: z.number(),
@@ -31,8 +31,8 @@ const osrmSchema = z.object({
           coordinates: z.array(z.tuple([z.number(), z.number()])),
         }),
       }),
-    )
-    .optional(),
+    ),
+  ),
 })
 
 const point = ({ lng, lat }: LngLat) => `${lng.toFixed(5)},${lat.toFixed(5)}`
@@ -66,7 +66,7 @@ const OSRM_TABLE_URL = 'https://router.project-osrm.org/table/v1/driving/'
 
 const tableSchema = z.object({
   code: z.string(),
-  durations: z.array(z.array(z.number().nullable())).optional(),
+  durations: z.optional(z.array(z.array(z.nullable(z.number())))),
 })
 
 /**

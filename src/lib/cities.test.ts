@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { findCities, groupCities, isListedCity } from './cities'
+import { cityNear, findCities, groupCities, isListedCity } from './cities'
 import type { Station } from './stations'
 
 let n = 0
@@ -93,5 +93,20 @@ describe('isListedCity', () => {
     const name = 'Sherbrooke'
     expect(isListedCity({ name, lng: -71.89, lat: 45.4 }, cities)).toBe(true)
     expect(isListedCity({ name, lng: -73.57, lat: 45.52 }, cities)).toBe(false)
+  })
+})
+
+describe('cityNear', () => {
+  const cities = groupCities([
+    station('Sherbrooke'),
+    station('Magog', 'Estrie', -72.15, 45.27),
+  ])
+
+  it('names the town of the closest station, unless it is far', () => {
+    const near = (lng: number, lat: number) =>
+      cityNear(cities.values(), { lng, lat })?.name
+    expect(near(-71.95, 45.38)).toBe('Sherbrooke')
+    expect(near(-72.1, 45.3)).toBe('Magog')
+    expect(near(-73.57, 45.5)).toBeUndefined()
   })
 })

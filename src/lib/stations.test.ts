@@ -60,10 +60,22 @@ describe('normalizeStations', () => {
   })
 
   it('tidies all-caps city names', () => {
+    const names = {
+      'SAINT-JEAN-SUR-RICHELIEU': 'Saint-Jean-sur-Richelieu',
+      "VAL-D'OR": "Val-d'Or",
+      "L'ANCIENNE-LORETTE": "L'Ancienne-Lorette",
+      "SAINT-ROCH-DE-L'ACHIGAN": "Saint-Roch-de-l'Achigan",
+      'POINTE-À-LA-CROIX': 'Pointe-à-la-Croix',
+      "AYER'S CLIFF": "Ayer's Cliff",
+    }
     const { stations } = normalizeStations(
-      feed([feature({ Address: '2 rue B, SAINT-JEAN-SUR-RICHELIEU' })]),
+      feed(
+        Object.keys(names).map((name) =>
+          feature({ Address: `2 rue B, ${name}` }),
+        ),
+      ),
     )
-    expect(stations[0].city).toBe('Saint-Jean-sur-Richelieu')
+    expect(stations.map((s) => s.city)).toEqual(Object.values(names))
   })
 
   it('drops rows outside Quebec', () => {

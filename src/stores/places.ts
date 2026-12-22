@@ -1,5 +1,5 @@
 import { createStore } from '@tanstack/react-store'
-import { z } from 'zod'
+import * as z from 'zod/mini'
 import type { LngLat } from '#/lib/geo'
 import type { Place } from '#/lib/places'
 
@@ -14,10 +14,10 @@ const MAX = 8
 
 const savedSchema = z.array(
   z.object({
-    name: z.string().min(1).max(120),
-    detail: z.string().max(200).catch(''),
-    lng: z.number().min(-180).max(180),
-    lat: z.number().min(-90).max(90),
+    name: z.string().check(z.minLength(1), z.maxLength(120)),
+    detail: z.catch(z.string().check(z.maxLength(200)), ''),
+    lng: z.number().check(z.minimum(-180), z.maximum(180)),
+    lat: z.number().check(z.minimum(-90), z.maximum(90)),
   }),
 )
 

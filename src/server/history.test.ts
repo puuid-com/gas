@@ -8,6 +8,7 @@ import {
   getMarket,
   getRegionHistory,
   getStationHistory,
+  getToday,
   takeSnapshot,
 } from './history'
 import type { SQLInputValue } from 'node:sqlite'
@@ -157,5 +158,28 @@ describe('takeSnapshot', () => {
       first_at: START + 20 * DAY,
       snapshots: 2,
     })
+  })
+})
+
+describe('getToday', () => {
+  it('opens on a town, a region or all of Quebec', async () => {
+    expect(await getToday(db, { region: '' })).toBeNull()
+    await save(START, true, station('a', 150), station('b', 160))
+    await save(START + DAY, true, station('a', 152), station('b', 160))
+
+    const town = await getToday(db, { city: 'a' })
+    expect(town?.place).toEqual({ name: 'a', city: 'a' })
+    expect(town?.fuels.regular).toMatchObject({ price: 152, day: 2 })
+    expect(town?.fuels.diesel).toBeUndefined()
+
+    const quebec = await getToday(db, { region: '' })
+    expect(quebec?.fuels.regular?.price).toBe(156)
+    expect(quebec?.hour).toBe(10)
+  })
+
+  it('knows nothing of a town it never saw', async () => {
+    await save(START, true, station('a', 150))
+    expect(await getToday(db, { city: 'nowhere' })).toBeNull()
+    expect(await getToday(db, { region: 'Nowhere' })).toBeNull()
   })
 })

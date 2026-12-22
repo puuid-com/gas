@@ -1,5 +1,27 @@
 # Changelog
 
+## [1.17.0] - 2026-12-22
+
+### Added
+
+- See right away if it's a good time to fill up. The front page says whether gas is cheap, normal or expensive in your town, and what to do about it.
+- Know when to go: the front page shows the hour prices usually drop, and how the past seven days went.
+- Go straight to a station: rows on the front page, the map and a trip have a directions button. The front page also says what you'd save on a fill-up.
+
+### Changed
+
+- The whole site has a new look, with big prices that are easy to read on a phone. Today, Map, Trip and Stats are always at the bottom of the screen, or at the top on a computer.
+- Stats now fit on a phone and speak plainly. Each card answers one question: is it high, when does it drop, where is it heading and where is it cheaper.
+- Pages open faster, above all on a slow connection. On the map, prices show up without waiting for the map itself.
+- On the map, the list shows the stations you're looking at, cheapest first, and follows as you move around.
+- A price's colour now says how many cents it is from the usual price around it, instead of how it ranks in its region.
+- Near me finds the right distance by itself, so there's no radius to choose. On a computer, the list always stays beside the map.
+- Your directions app, Costco stations, language and dark mode are together in Settings, on every page.
+
+### Fixed
+
+- Town names that came in capital letters now read like the others.
+
 ## [1.16.0] - 2026-12-22
 
 ### Added

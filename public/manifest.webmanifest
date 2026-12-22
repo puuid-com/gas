@@ -1,14 +1,14 @@
 {
+  "id": "/map",
   "name": "Gas — Prix de l'essence au Québec",
   "short_name": "Gas",
-  "description": "Prix de l'essence en temps réel au Québec, près de vous.",
+  "description": "Le prix de l'essence en temps réel au Québec, près de vous.",
   "lang": "fr-CA",
-  "start_url": "/map",
+  "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "orientation": "portrait",
-  "background_color": "#0a0a0a",
-  "theme_color": "#0a0a0a",
+  "background_color": "#f7f7f4",
+  "theme_color": "#f7f7f4",
   "icons": [
     { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" },
     { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
@@ -19,5 +19,10 @@
       "type": "image/png",
       "purpose": "maskable"
     }
+  ],
+  "shortcuts": [
+    { "name": "Carte", "url": "/map" },
+    { "name": "Trajet", "url": "/map?view=list&tab=trip" },
+    { "name": "Stats", "url": "/history" }
   ]
 }

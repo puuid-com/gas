@@ -1,6 +1,6 @@
 import { boundsOf, distanceKm } from './geo'
 import { slugify } from './stations'
-import type { Bounds } from './geo'
+import type { Bounds, LngLat } from './geo'
 import type { Station } from './stations'
 
 export interface City {
@@ -16,7 +16,7 @@ export interface City {
 const SAME_TOWN_KM = 40
 
 /** "St-Jérôme" and "saint jerome" → "saint-jerome". */
-function cityKey(name: string) {
+export function cityKey(name: string) {
   return slugify(name).replace(
     /(^|-)(st|ste)-/g,
     (_, before: string, word: string) =>
@@ -118,4 +118,20 @@ export function isListedCity(
       cityKey(c.name) === key &&
       c.stations.some((s) => distanceKm(s, place) < SAME_TOWN_KM),
   )
+}
+
+/** Past this, the closest town isn't where someone is. */
+const NEARBY_KM = 30
+
+/** The city of the station closest to a point. */
+export function cityNear(cities: Iterable<City>, point: LngLat) {
+  let nearest: City | undefined
+  let km = NEARBY_KM
+  for (const city of cities) {
+    for (const station of city.stations) {
+      const away = distanceKm(point, station)
+      if (away < km) [nearest, km] = [city, away]
+    }
+  }
+  return nearest
 }

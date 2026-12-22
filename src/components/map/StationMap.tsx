@@ -1,33 +1,29 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import Map, {
-  AttributionControl,
-  Layer,
-  Marker,
-  ScaleControl,
-  Source,
-} from 'react-map-gl/maplibre'
+import { useEffect, useMemo, useState } from 'react'
+import Map, { Layer, Marker, Source, useMap } from 'react-map-gl/maplibre'
 import { IconMapPinFilled } from '@tabler/icons-react'
 import { useSelector } from '@tanstack/react-store'
-import type { MapLayerMouseEvent, MapRef } from 'react-map-gl/maplibre'
 import * as maplibregl from 'maplibre-gl'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
+import 'maplibre-gl/dist/maplibre-gl.css'
+import type { MapLayerMouseEvent } from 'react-map-gl/maplibre'
 import type { Map as MapLibreMap } from 'maplibre-gl'
 
-import { useAppSearch, useSetSearch } from '#/hooks/use-app-search'
-import { useCity } from '#/hooks/use-stations'
-import { PriceSign } from '#/components/PumpPrice'
-import { Button } from '#/components/ui/button'
-import { useStaleDays } from '#/components/StaleMark'
+import { PumpPrice } from '#/components/PumpPrice'
+import { useAppSearch, useOpenStation } from '#/hooks/use-app-search'
+import { useStaleDays } from '#/hooks/use-stale'
+import { useMapPlace } from '#/hooks/use-stations'
 import { stationTitle } from '#/lib/i18n'
 import { cn } from '#/lib/utils'
-import type { MapPrices } from '#/hooks/use-map-prices'
-import type { Station } from '#/lib/stations'
-import { MAP_ID, mapPadding, mapStore } from '#/stores/map'
+import { MAP_ID, mapStore, setInView } from '#/stores/map'
 import { locationStore, setFollow } from '#/stores/location'
 import { themeStore } from '#/stores/theme'
-import type { Bounds } from '#/lib/geo'
-import type { MapPalette } from './palette'
+import { getLocale } from '#/paraglide/runtime'
+import { m } from '#/paraglide/messages'
+import type { MapPrices } from '#/hooks/use-map-prices'
+import type { Station } from '#/lib/stations'
 
+import { basemap } from './basemap'
+import { addImage } from './images'
 import {
   INTERACTIVE_LAYERS,
   ROUTE_SOURCE_ID,
@@ -35,125 +31,97 @@ import {
   TARGET_SOURCE_ID,
   circleLayer,
   labelLayer,
-  pillImageId,
-  signSpaceLayer,
   routeLayers,
   selectedLayer,
-  starLayer,
+  signSpaceLayer,
   targetLayer,
 } from './layers'
-import { drawPill, readPalette } from './palette'
-import { styleHighways } from './highways'
+import { paletteOf } from './palette'
 import { UserMarker } from './UserMarker'
+import {
+  useDriveCamera,
+  useFraming,
+  useOpeningView,
+  visibleBounds,
+} from './use-map-camera'
 import { lineFeature, lineTo, useStationFeatures } from './use-station-features'
-import { useDriveCamera, useFraming } from './use-map-camera'
-
-const STYLES = {
-  light: 'https://tiles.openfreemap.org/styles/positron',
-  dark: 'https://tiles.openfreemap.org/styles/dark',
-}
-
-/** Southern Quebec, where nearly every station is. */
-const INITIAL_BOUNDS: Bounds = [
-  [-79.6, 45.0],
-  [-64.2, 49.2],
-]
 
 // MapLibre resolves its worker relative to its own module, which breaks once
 // Vite pre-bundles it; point it at the emitted asset instead.
 maplibregl.setWorkerUrl(workerUrl)
 
-function addPriceImages(map: MapLibreMap, theme: string, palette: MapPalette) {
-  for (const kind of ['low', 'normal'] as const) {
-    const id = pillImageId(theme, kind)
-    if (map.hasImage(id)) continue
-    const pill = drawPill(kind, palette)
-    map.addImage(id, pill.data, pill.options)
+/** A finger lands this close to what it's after, in pixels. */
+const REACH = 14
+
+/** The station tapped, or the closest one within a finger's reach. */
+function stationAt({ target: map, point, features }: MapLayerMouseEvent) {
+  const hit = features?.at(0)
+  if (hit) return hit.properties.id as string
+  const around = map.queryRenderedFeatures(
+    [
+      [point.x - REACH, point.y - REACH],
+      [point.x + REACH, point.y + REACH],
+    ],
+    { layers: ['stations-circle'] },
+  )
+  let nearest: string | undefined
+  let reach = REACH
+  for (const { geometry, properties } of around) {
+    if (geometry.type !== 'Point') continue
+    const [lng, lat] = geometry.coordinates
+    const away = map.project([lng, lat]).dist(point)
+    if (away <= reach) [nearest, reach] = [properties.id as string, away]
   }
-  if (!map.hasImage('price-sign-space')) {
-    map.addImage('price-sign-space', new ImageData(96, 56))
-  }
+  return nearest
 }
 
 export function StationMap({ prices }: { prices: MapPrices }) {
   const { station } = useAppSearch()
+  const openStation = useOpenStation()
   const { trip, pick, sign } = prices
-  const city = useCity()
-  const setSearch = useSetSearch()
+  const place = useMapPlace()
   const theme = useSelector(themeStore, (s) => s.resolved)
-  const mapRef = useRef<MapRef | null>(null)
-  const clickedRef = useRef<string | undefined>(undefined)
-  const [hovering, setHovering] = useState(false)
-  // Symbol layers wait for their pill images so no tile is laid out without them.
-  const [pillsFor, setPillsFor] = useState<string | null>(null)
-  const [loaded, setLoaded] = useState(false)
+  const words = useSelector(mapStore, (s) => s.words)
+  const pointed = useSelector(mapStore, (s) => s.pointed)
   const fix = useSelector(locationStore, (s) => s.fix)
   const driving = useSelector(locationStore, (s) => s.driving)
+  const [map, setMap] = useState<MapLibreMap | null>(null)
+  const [hovering, setHovering] = useState(false)
+  const [blank, setBlank] = useState(false)
 
-  const [palette, setPalette] = useState(readPalette)
+  const palette = paletteOf(theme)
   const line = trip.route.data?.line ?? null
+  const opening = useOpeningView(line)
+  const { onHandMove, stayHere, isAway } = useFraming({
+    map,
+    line,
+    settled: opening.settled,
+  })
+  useDriveCamera(map, pick)
 
-  const syncView = (e: { target: MapLibreMap }) => {
-    const map = e.target
-    const b = map.getBounds()
-    mapStore.setState((s) => ({
-      ...s,
-      bounds: [
-        [b.getWest(), b.getSouth()],
-        [b.getEast(), b.getNorth()],
-      ],
-    }))
-  }
-
-  const data = useStationFeatures(trip)
+  const data = useStationFeatures(prices)
   const routeData = useMemo(() => line && lineFeature(line.coords), [line])
   // No route to follow: point from the car straight at the recommended station.
   const targetData = driving && fix && !line && pick ? lineTo(fix, pick) : null
 
-  useFraming({ mapRef, clickedRef, loaded, line })
-  useDriveCamera({ mapRef, loaded, pick })
-
-  const onClick = (e: MapLayerMouseEvent) => {
-    const id = e.features?.[0]?.properties.id as string | undefined
-    clickedRef.current = id
-    setSearch({ station: id })
+  const listVisible = (target: MapLibreMap) => {
+    if (!isAway()) setInView(visibleBounds(target))
   }
 
-  // A pinch or wheel zoom is the driver taking over, like a drag.
-  const onZoomStart = (e: { originalEvent?: unknown }) => {
-    if (e.originalEvent) setFollow(false)
-  }
-
-  const loadStyle = useCallback((map: MapLibreMap) => {
-    const current = themeStore.state.resolved
-    const colors = readPalette()
-    addPriceImages(map, current, colors)
-    styleHighways(map)
-    setPalette(colors)
-    setPillsFor(current)
-  }, [])
-
-  // A theme switch swaps the style, which drops custom images and paint.
-  useEffect(() => {
-    const map = mapRef.current?.getMap()
-    if (!loaded || !map) return
-    const reload = () => loadStyle(map)
-    map.on('style.load', reload)
-    return () => {
-      map.off('style.load', reload)
-    }
-  }, [loaded, loadStyle])
-
+  if (blank)
+    return (
+      <p className="absolute inset-x-0 top-44 px-8 text-center text-lg text-balance text-muted-foreground lg:top-1/3">
+        {m.map_blank()}
+      </p>
+    )
   return (
     <Map
       id={MAP_ID}
       mapLib={maplibregl}
-      ref={mapRef}
-      initialViewState={{
-        bounds: INITIAL_BOUNDS,
-        fitBoundsOptions: { padding: mapPadding() },
-      }}
-      mapStyle={STYLES[theme]}
+      // Coming back to the map finds it drawn, not loading.
+      reuseMaps
+      initialViewState={opening.initial}
+      mapStyle={basemap(theme, getLocale())}
       style={{ position: 'absolute', inset: 0 }}
       attributionControl={false}
       dragRotate={false}
@@ -163,49 +131,44 @@ export function StationMap({ prices }: { prices: MapPrices }) {
       cursor={hovering ? 'pointer' : undefined}
       onMouseEnter={() => setHovering(true)}
       onMouseLeave={() => setHovering(false)}
-      onClick={onClick}
-      onLoad={(e) => {
+      onError={({ error }) => {
+        if (error instanceof maplibregl.GPUInitializationError) setBlank(true)
+        else console.error(error)
+      }}
+      onClick={(e) => {
+        stayHere()
+        const id = stationAt(e)
+        if (id !== station) void openStation(id)
+      }}
+      onLoad={({ target }) => {
         // Bearing is ours to set (heading-up); two-finger twists only zoom.
-        e.target.touchZoomRotate.disableRotation()
-        loadStyle(e.target)
-        syncView(e)
-        setLoaded(true)
+        target.touchZoomRotate.disableRotation()
+        // Else it's about to move to the user, and the list is there already.
+        if (opening.settled || !fix) listVisible(target)
+        setMap(target)
       }}
-      onResize={({ target }) => {
-        const { clientWidth: width, clientHeight: height } =
-          target.getContainer()
-        mapStore.setState((s) => ({ ...s, size: { width, height } }))
+      onResize={({ target }) => listVisible(target)}
+      onMoveEnd={({ target, originalEvent }) => {
+        if (originalEvent) onHandMove()
+        listVisible(target)
       }}
-      onMoveEnd={syncView}
       // Every touch of the map pushes drive mode's automatic recentre back.
       onMove={(e) => {
         if (e.originalEvent) setFollow(false)
       }}
-      onDragStart={() => setFollow(false)}
-      onZoomStart={onZoomStart}
     >
-      <AttributionControl compact position="bottom-left" />
-      <ScaleControl position="bottom-left" unit="metric" maxWidth={96} />
+      <MapImages />
       <Source id={SOURCE_ID} type="geojson" data={data}>
         <Layer {...circleLayer(palette, driving)} />
-        <Layer {...selectedLayer(palette, station)} />
-        {pillsFor === theme && (
-          <Layer
-            {...labelLayer(
-              palette,
-              theme,
-              driving,
-              sign?.station.id,
-              city != null,
-            )}
-          />
-        )}
-        {pillsFor === theme && (
-          <Layer {...starLayer(palette, theme, driving, sign?.station.id)} />
-        )}
-        {pillsFor === theme && sign && (
-          <Layer {...signSpaceLayer(sign.station.id, driving)} />
-        )}
+        <Layer {...selectedLayer(palette, pointed ?? station)} />
+        <Layer
+          {...labelLayer(palette, theme, {
+            driving,
+            signId: sign?.station.id,
+            everyZoom: place != null || words !== '',
+          })}
+        />
+        {sign && <Layer {...signSpaceLayer(sign.station.id, driving)} />}
       </Source>
       {targetData && (
         <Source id={TARGET_SOURCE_ID} type="geojson" data={targetData}>
@@ -222,11 +185,13 @@ export function StationMap({ prices }: { prices: MapPrices }) {
       )}
       {sign && (
         <PriceMarker
-          {...sign}
+          key={sign.station.id}
+          station={sign.station}
+          price={sign.price}
           driving={driving}
-          onSelect={() => {
-            clickedRef.current = sign.station.id
-            setSearch({ station: sign.station.id })
+          onOpen={() => {
+            stayHere()
+            if (sign.station.id !== station) void openStation(sign.station.id)
           }}
         />
       )}
@@ -236,51 +201,67 @@ export function StationMap({ prices }: { prices: MapPrices }) {
   )
 }
 
-/** One tappable sign above the station dot. Other prices share the symbol layer. */
+/** Draws the price tags and road shields the map asks for. */
+function MapImages() {
+  const map = useMap().current?.getMap()
+  useEffect(() => {
+    map?.setMissingStyleImageResolver((id) => addImage(map, id))
+    return () => {
+      map?.setMissingStyleImageResolver(null)
+    }
+  }, [map])
+  return null
+}
+
+/** The price to look at, on a sign by the road. The others are drawn tags. */
 function PriceMarker({
   station,
   price,
-  median,
   driving,
-  onSelect,
+  onOpen,
 }: {
   station: Station
   price: number
-  median?: number | null
   driving: boolean
-  onSelect: () => void
+  onOpen: () => void
 }) {
-  const stale = useStaleDays(station.id)
+  const stale = useStaleDays(station.id) != null
   return (
     <Marker
       longitude={station.lng}
       latitude={station.lat}
       anchor="bottom"
-      offset={[0, -12]}
+      offset={[0, -6]}
+      style={{ zIndex: 2 }}
     >
-      <Button
+      <button
         type="button"
-        variant="ghost"
         onClick={(event) => {
           event.stopPropagation()
-          onSelect()
+          onOpen()
         }}
-        className="flex h-auto cursor-pointer border border-foreground p-0 font-sans shadow-sm"
+        className="group flex flex-col items-center outline-none"
       >
-        <span className="sr-only">{stationTitle(station)}</span>
-        <PriceSign
-          price={price}
-          median={median}
-          stale={stale != null}
-          compact
-          className={cn('w-[94px] text-[1.625rem]', driving && 'text-4xl')}
+        <span
+          className={cn(
+            'rounded-xl border-2 border-foreground bg-primary px-2.5 py-1.5 font-sans text-3xl text-primary-foreground shadow-float group-focus-visible:ring-2 group-focus-visible:ring-ring dark:border-background',
+            stale && 'bg-card text-muted-foreground',
+            driving && 'px-3 text-5xl',
+          )}
+        >
+          <span className="sr-only">{stationTitle(station)}</span>
+          <PumpPrice price={price} />
+        </span>
+        <span
+          aria-hidden
+          className="h-3 w-1.5 rounded-b-full bg-foreground dark:bg-background"
         />
-      </Button>
+      </button>
     </Marker>
   )
 }
 
-/** The place picked in the search bar. */
+/** The address picked in the search. */
 function PlaceMarker() {
   const place = useSelector(mapStore, (s) => s.place)
   if (!place) return null
@@ -288,7 +269,7 @@ function PlaceMarker() {
     <Marker longitude={place.lng} latitude={place.lat} anchor="bottom">
       <IconMapPinFilled
         aria-label={place.name}
-        className="size-9 text-foreground drop-shadow-[0_1px_2px_rgb(0_0_0/0.4)]"
+        className="size-9 text-user drop-shadow-[0_1px_2px_rgb(0_0_0/0.4)]"
       />
     </Marker>
   )

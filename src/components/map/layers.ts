@@ -1,22 +1,19 @@
+import { SIGN_SPACE, tagImage } from './images'
 import type {
   CircleLayerSpecification,
   ExpressionSpecification,
   LineLayerSpecification,
   SymbolLayerSpecification,
 } from 'maplibre-gl'
+import type { ResolvedTheme } from '#/stores/theme'
 import type { MapPalette } from './palette'
 
 export const SOURCE_ID = 'stations'
 export const ROUTE_SOURCE_ID = 'route'
 export const TARGET_SOURCE_ID = 'target'
-export const INTERACTIVE_LAYERS = [
-  'stations-circle',
-  'stations-label',
-  'stations-star',
-]
+export const INTERACTIVE_LAYERS = ['stations-circle', 'stations-label']
 
-const FONT = ['Noto Sans Bold']
-/** Labels take over from bare dots from this zoom. */
+/** Prices take over from bare dots from this zoom. */
 const LABEL_MINZOOM = 10
 
 type Circle = Omit<CircleLayerSpecification, 'source'>
@@ -25,25 +22,14 @@ type Line = Omit<LineLayerSpecification, 'source'>
 
 const tier = ['get', 'tier'] as ExpressionSpecification
 const priced = ['>=', tier, 0] as ExpressionSpecification
-/** Stations outside the chosen region or trip corridor are faded. */
+/** Stations outside the chosen place or trip corridor are faded. */
 const focused = ['!', ['get', 'dim']] as ExpressionSpecification
-
-export function pillImageId(theme: string, t: 'low' | 'normal') {
-  return `pill-${theme}-${t}`
-}
-
-/** The highlighted station has its own price sign above the map. */
-const notPick = (id: string | undefined): ExpressionSpecification => [
-  '!=',
-  ['get', 'id'],
-  id ?? '',
-]
 
 export function circleLayer(p: MapPalette, driving: boolean): Circle {
   // Leave the road visible through clusters of expensive alternatives.
   const opacity: ExpressionSpecification = driving
     ? ['case', ['!', focused], 0.08, ['<=', tier, 1], 0.9, 0.3]
-    : ['case', focused, 1, 0.18]
+    : ['case', focused, 1, 0.25]
   return {
     id: 'stations-circle',
     type: 'circle',
@@ -78,7 +64,7 @@ export function circleLayer(p: MapPalette, driving: boolean): Circle {
             9,
             ['case', priced, ['case', ['<=', tier, 1], 6, 5], 3],
             13,
-            ['case', priced, ['case', ['<=', tier, 1], 9, 7], 4],
+            ['case', priced, ['case', ['<=', tier, 1], 8, 7], 4],
           ],
       'circle-stroke-color': p.halo,
       'circle-stroke-width': [
@@ -96,107 +82,77 @@ export function circleLayer(p: MapPalette, driving: boolean): Circle {
   }
 }
 
-/** Price labels grow as the price drops; drive mode reads at arm's length. */
+/** Price tags grow as the price drops; drive mode reads at arm's length. */
 const LABEL_SIZE = {
-  map: { cheapest: 20, cheap: 18, rest: 16 },
+  map: { cheapest: 18, cheap: 16, rest: 15 },
   drive: { cheapest: 28, cheap: 24, rest: 20 },
 }
-const PILL_PADDING: Record<'map' | 'drive', [number, number, number, number]> =
-  {
-    map: [3, 6, 2, 6],
-    drive: [5, 9, 4, 9],
-  }
 
 export function labelLayer(
   p: MapPalette,
-  theme: string,
-  driving = false,
-  pickId?: string,
-  /** Few stations on the map (one city): price them however far out it is. */
-  everyZoom = false,
+  theme: ResolvedTheme,
+  {
+    driving,
+    signId = '',
+    everyZoom,
+  }: {
+    driving: boolean
+    /** The highlighted station has its own price sign over the map. */
+    signId?: string
+    /** Few stations on the map (one town): price them however far out it is. */
+    everyZoom: boolean
+  },
 ): Symbol {
   const size = LABEL_SIZE[driving ? 'drive' : 'map']
+  const near: ExpressionSpecification = ['>=', ['zoom'], LABEL_MINZOOM]
   return {
     id: 'stations-label',
     type: 'symbol',
-    minzoom: everyZoom ? 0 : LABEL_MINZOOM,
     filter: [
       'all',
       priced,
-      ['!', ['get', 'star']],
       focused,
-      notPick(pickId),
-      // On the road only the low prices get a label; the rest stay dots.
-      ...(driving ? [['<=', tier, 1] as ExpressionSpecification] : []),
-    ],
+      ['!=', ['get', 'id'], signId],
+      // From afar, only the lowest price of each region.
+      ...(everyZoom ? [] : [['any', near, ['get', 'star']] as const]),
+      // On the road only the low prices get a tag; the rest stay dots.
+      ...(driving ? [near, ['<=', tier, 1] as const] : []),
+    ] as ExpressionSpecification,
     layout: {
       'text-field': ['get', 'label'],
-      'text-font': FONT,
+      'text-font': ['Noto Sans Bold'],
       'text-size': ['match', tier, 0, size.cheapest, 1, size.cheap, size.rest],
       'text-rotation-alignment': 'viewport',
       'icon-rotation-alignment': 'viewport',
       'text-anchor': 'bottom',
-      'text-offset': [0, -0.9],
+      'text-offset': [0, -1],
       'icon-image': [
         'case',
         ['==', tier, 0],
-        pillImageId(theme, 'low'),
-        pillImageId(theme, 'normal'),
+        tagImage(theme, 'low'),
+        tagImage(theme, 'normal'),
       ],
       'icon-text-fit': 'both',
-      'icon-text-fit-padding': PILL_PADDING[driving ? 'drive' : 'map'],
-      // Lower price = placed first, so the cheapest labels survive collisions.
+      'icon-text-fit-padding': driving ? [4, 6, 3, 6] : [1, 3, 0, 3],
+      // Lower price = placed first, so the cheapest tags survive collisions.
       'symbol-sort-key': ['get', 'price'],
       'symbol-z-order': 'source',
     },
     paint: {
-      'text-color': p.text,
+      'text-color': ['match', tier, 0, p.halo, 1, p.cheap, 4, p.dear, p.text],
     },
   }
 }
 
-export function starLayer(
-  p: MapPalette,
-  theme: string,
-  driving = false,
-  pickId?: string,
-): Symbol {
-  const size = LABEL_SIZE[driving ? 'drive' : 'map']
-  return {
-    id: 'stations-star',
-    minzoom: driving ? LABEL_MINZOOM : 0,
-    type: 'symbol',
-    filter: ['all', ['get', 'star'], focused, notPick(pickId)],
-    layout: {
-      'text-field': ['concat', '★ ', ['get', 'label']],
-      'text-font': FONT,
-      'text-size': driving
-        ? size.cheapest
-        : ['interpolate', ['linear'], ['zoom'], 4, 16, 10, size.cheapest],
-      'text-rotation-alignment': 'viewport',
-      'icon-rotation-alignment': 'viewport',
-      'text-anchor': 'bottom',
-      'text-offset': [0, -0.9],
-      'icon-image': pillImageId(theme, 'low'),
-      'icon-text-fit': 'both',
-      'icon-text-fit-padding': PILL_PADDING[driving ? 'drive' : 'map'],
-      'symbol-sort-key': ['get', 'price'],
-      'symbol-z-order': 'source',
-    },
-    paint: { 'text-color': p.text },
-  }
-}
-
-/** Reserve the DOM sign's footprint during MapLibre's symbol placement. */
+/** Reserve the big sign's footprint, so no price tag ends up under it. */
 export function signSpaceLayer(id: string, driving: boolean): Symbol {
   return {
     id: 'stations-sign-space',
     type: 'symbol',
     filter: ['==', ['get', 'id'], id],
     layout: {
-      'icon-image': 'price-sign-space',
+      'icon-image': SIGN_SPACE,
       'icon-anchor': 'bottom',
-      'icon-offset': [0, -12],
       'icon-padding': driving ? 9 : 3,
       'icon-allow-overlap': true,
     },
@@ -209,7 +165,7 @@ export function selectedLayer(p: MapPalette, id: string | undefined): Circle {
     type: 'circle',
     filter: ['==', ['get', 'id'], id ?? ''],
     paint: {
-      'circle-radius': ['interpolate', ['linear'], ['zoom'], 4, 8, 13, 13],
+      'circle-radius': ['interpolate', ['linear'], ['zoom'], 4, 8, 13, 12],
       'circle-color': 'transparent',
       'circle-stroke-color': p.user,
       'circle-stroke-width': 3,
@@ -222,11 +178,11 @@ const routeWidth = (extra: number): ExpressionSpecification => [
   ['linear'],
   ['zoom'],
   5,
-  3 + extra,
+  3.5 + extra,
   10,
-  4.5 + extra,
+  5 + extra,
   15,
-  7 + extra,
+  8 + extra,
 ]
 
 /** Route casing then line, drawn under the stations. */
@@ -243,11 +199,7 @@ export function routeLayers(p: MapPalette): [Line, Line] {
       id: 'route-line',
       type: 'line',
       layout,
-      paint: {
-        'line-color': p.user,
-        'line-width': routeWidth(0),
-        'line-opacity': 0.85,
-      },
+      paint: { 'line-color': p.user, 'line-width': routeWidth(0) },
     },
   ]
 }

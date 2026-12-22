@@ -22,7 +22,14 @@ import type {
   StationRecord,
   StationSummary,
 } from '#/lib/history'
-import { dailyPrices, pointsAt, summarizeRegions } from '#/lib/price-patterns'
+import {
+  clock,
+  dailyPrices,
+  pointsAt,
+  summarizeRegions,
+} from '#/lib/price-patterns'
+import { fuelToday } from '#/lib/today'
+import type { PlaceRef, Today } from '#/lib/today'
 import { groupCities } from '#/lib/cities'
 import { median } from '#/lib/pricing'
 import { FUELS } from '#/lib/stations'
@@ -311,6 +318,79 @@ export async function getMarket(
     checkedAt: span.checked,
     regions: summarizeRegions(results, span.checked),
   }
+}
+
+/** Prices this far back say whether today's is low or high. */
+const TODAY_DAYS = 31
+
+/**
+ * A place's price today for every fuel, for the front page; null before the
+ * first check, or for a city that was never saved.
+ */
+export async function getToday(
+  db: D1Database,
+  place: PlaceRef,
+): Promise<Today | null> {
+  const span = await snapshotRange(db)
+  if (!span) return null
+  const since = span.checked - TODAY_DAYS * DAY
+  const { hour } = clock(span.checked)
+
+  if ('region' in place) {
+    const { region } = place
+    const medians = await db.batch<PriceChange>(
+      FUELS.map((fuel) =>
+        db
+          .prepare(
+            `SELECT at, median AS price FROM region_stats
+             WHERE fuel = ?1 AND region = ?2 AND at >= ?3 ORDER BY at`,
+          )
+          .bind(fuel, region, since),
+      ),
+    )
+    const fuels: Today['fuels'] = {}
+    FUELS.forEach((fuel, i) => {
+      fuels[fuel] = fuelToday(
+        medians[i].results.flatMap(({ at, price }) =>
+          price == null ? [] : [{ at, price, reference: null }],
+        ),
+      )
+    })
+    return Object.values(fuels).some(Boolean)
+      ? { place: { name: region, region }, hour, fuels }
+      : null
+  }
+
+  const [name, checks, ...changes] = await db.batch([
+    db
+      .prepare('SELECT name FROM city_stats WHERE city = ?1 LIMIT 1')
+      .bind(place.city),
+    // A city's median is saved when it moves, but Quebec's at every check.
+    mediansSince(db, 'regular', QUEBEC, since),
+    ...FUELS.map((fuel) =>
+      db
+        .prepare(
+          `SELECT at, median AS price FROM city_stats
+           WHERE city = ?1 AND fuel = ?2 AND at >= ?3 ORDER BY at`,
+        )
+        .bind(place.city, fuel, since),
+    ),
+  ])
+  const row = (name.results as Array<{ name: string }>).at(0)
+  if (!row) return null
+  const fuels: Today['fuels'] = {}
+  FUELS.forEach((fuel, i) => {
+    const prices = changes[i].results as Array<PriceChange>
+    const latest = prices.at(-1)?.at ?? 0
+    fuels[fuel] = fuelToday(
+      pointsAt(
+        prices,
+        checks.results as Array<{ at: number; median: number }>,
+        latest < span.last ? latest : span.checked,
+      ),
+    )
+  })
+  return { place: { name: row.name, city: place.city }, hour, fuels }
 }
 
 /** A region's median over time beside Quebec's, or Quebec's own. */

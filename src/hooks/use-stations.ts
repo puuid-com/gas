@@ -1,12 +1,17 @@
-import { useSuspenseQuery } from '@tanstack/react-query'
+import { useQuery, useSuspenseQuery } from '@tanstack/react-query'
 import { useSelector } from '@tanstack/react-store'
 import { useAppSearch } from '#/hooks/use-app-search'
+import { useStaleStations } from '#/hooks/use-stale'
 import { groupCities } from '#/lib/cities'
+import { boundsOf } from '#/lib/geo'
+import { matchStations } from '#/lib/station-search'
 import { stationsQueryOptions } from '#/lib/stations.query'
 import { computeFuelStats } from '#/lib/pricing'
+import { mapStore } from '#/stores/map'
 import { prefsStore } from '#/stores/prefs'
 import type { City } from '#/lib/cities'
-import type { FuelStats } from '#/lib/pricing'
+import type { Bounds } from '#/lib/geo'
+import type { FuelStats, StaleIds } from '#/lib/pricing'
 import type { Fuel, Station, StationsData } from '#/lib/stations'
 
 interface IndexedStations extends StationsData {
@@ -26,47 +31,97 @@ function indexPublicStations(data: StationsData): IndexedStations {
   })
 }
 
-/** Every station the user can fill up at, per their preferences. */
-export function useStations() {
+function useFeedOptions() {
   const costco = useSelector(prefsStore, (s) => s.costco)
-  return useSuspenseQuery({
+  return {
     ...stationsQueryOptions,
     // Stable functions, so the selection is only recomputed with the data.
     select: costco ? indexStations : indexPublicStations,
-  }).data
+  }
 }
 
-// Stats are shared by the map, list and panels; compute once per dataset.
-const statsCache = new WeakMap<ReadonlyArray<Station>, Map<Fuel, FuelStats>>()
+/** Every station the user can fill up at, per their preferences. */
+export const useStations = () => useSuspenseQuery(useFeedOptions()).data
 
-export function getFuelStats(stations: ReadonlyArray<Station>, fuel: Fuel) {
-  let perFuel = statsCache.get(stations)
-  if (!perFuel) statsCache.set(stations, (perFuel = new Map()))
-  let stats = perFuel.get(fuel)
-  if (!stats) perFuel.set(fuel, (stats = computeFuelStats(stations, fuel)))
-  return stats
+/** The same, for pages that are readable before the live prices arrive. */
+export const useStationFeed = () => useQuery(useFeedOptions())
+
+// Shared by the map and the regions: computed once.
+let latest: {
+  stations: ReadonlyArray<Station>
+  stale: StaleIds
+  stats: FuelStats
+} | null = null
+
+function fuelStats(
+  stations: ReadonlyArray<Station>,
+  stale: StaleIds,
+  fuel: Fuel,
+) {
+  if (
+    latest?.stations !== stations ||
+    latest.stale !== stale ||
+    latest.stats.fuel !== fuel
+  ) {
+    const current = stations.filter((s) => !(s.id in stale))
+    latest = { stations, stale, stats: computeFuelStats(current, fuel) }
+  }
+  return latest.stats
 }
 
-export function useFuelStats(fuel: Fuel) {
-  return getFuelStats(useStations().stations, fuel)
+/** The price of gas in each region, by the ones that are up to date. */
+export function useFuelStats() {
+  const { fuel } = useAppSearch()
+  const { stations } = useStations()
+  return fuelStats(stations, useStaleStations(), fuel)
 }
 
 const citiesCache = new WeakMap<ReadonlyArray<Station>, Map<string, City>>()
 
 /** Every city with a station, by id. */
-export function useCities() {
-  const { stations } = useStations()
+export function getCities(stations: ReadonlyArray<Station>) {
   let cities = citiesCache.get(stations)
   if (!cities) citiesCache.set(stations, (cities = groupCities(stations)))
   return cities
 }
 
+/** A town or a region, and what the map shows of it. */
+export interface MapPlace {
+  id: string
+  name: string
+  kind: 'town' | 'region'
+  stations: ReadonlyArray<Station>
+  bounds: Bounds
+}
+
 /**
- * The city everything is narrowed to, if any. A trip crosses cities, so it
- * takes over; a stale link narrows nothing.
+ * The town or region the map was asked for, until it is moved somewhere else.
+ * A trip crosses towns, so it takes over; an outdated link names nothing.
  */
-export function useCity() {
-  const { city, to } = useAppSearch()
-  const cities = useCities()
-  return (city && !to && cities.get(city)) || null
+export function useMapPlace(): MapPlace | null {
+  const { stations } = useStations()
+  const { city, region, to } = useAppSearch()
+  if (to) return null
+  const town = city ? getCities(stations).get(city) : undefined
+  if (town) return { ...town, kind: 'town' }
+  if (!region) return null
+  const own = stations.filter((s) => s.region === region)
+  const bounds = boundsOf(own)
+  return (
+    bounds && {
+      id: region,
+      name: region,
+      kind: 'region',
+      stations: own,
+      bounds,
+    }
+  )
+}
+
+/** The stations on the map: all of them, or the ones searched by name. */
+export function useShownStations() {
+  const { stations } = useStations()
+  const { to } = useAppSearch()
+  const words = useSelector(mapStore, (s) => s.words)
+  return words && !to ? matchStations(stations, words) : stations
 }

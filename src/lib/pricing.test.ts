@@ -2,10 +2,12 @@ import { describe, expect, it } from 'vitest'
 import { indexRoute } from './geo'
 import {
   cheapestAlongRoute,
-  cheapestNear,
+  cheapestOf,
+  compareAround,
   computeFuelStats,
   median,
   medianGap,
+  nearKm,
   priceRange,
   decideStop,
   rateAhead,
@@ -13,9 +15,8 @@ import {
   roadBlocks,
   stationsAheadByHeading,
   stationsAlongRoute,
-  stopsAhead,
-  tierFor,
   tierForGap,
+  tierOf,
 } from './pricing'
 import type { Station } from './stations'
 
@@ -69,9 +70,11 @@ describe('priceRange', () => {
   })
 })
 
-describe('tierFor', () => {
-  it('buckets by share of cheaper stations', () => {
-    expect([0, 0.1, 0.3, 0.7, 0.9].map(tierFor)).toEqual([0, 1, 2, 3, 4])
+describe('tierOf', () => {
+  it('colours a price by how much it saves or costs, not by its rank', () => {
+    expect([-9, -4, -3.9, -1, -0.9, 0, 0.9, 1, 3.9, 4].map(tierOf)).toEqual([
+      0, 0, 1, 1, 2, 2, 2, 3, 3, 4,
+    ])
   })
 })
 
@@ -87,59 +90,91 @@ describe('computeFuelStats', () => {
   const stats = computeFuelStats(stations, 'regular')
 
   it('orders regions by their cheapest price', () => {
-    expect(stats.regions.map((r) => r.region)).toEqual(['B', 'A'])
-    expect(stats.byRegion.get('A')).toMatchObject({
-      count: 4,
-      min: 170,
-      median: 175,
-      max: 190,
-    })
+    expect(stats.regions).toEqual([
+      { region: 'B', count: 1, min: 160, median: 160, max: 160 },
+      { region: 'A', count: 4, min: 170, median: 175, max: 190 },
+    ])
   })
 
-  it('shares rank and the region star between tied stations', () => {
-    const a = stats.byRegion.get('A')!
-    expect(a.cheapestIds).toHaveLength(2)
-    const ranks = stations.slice(0, 4).map((s) => stats.ranks.get(s.id)!)
-    expect(ranks.map((r) => r.rank)).toEqual([3, 1, 1, 4])
-    expect(ranks.map((r) => r.regionCheapest)).toEqual([
-      false,
-      true,
-      true,
-      false,
-    ])
-    expect(ranks.map((r) => r.tier)).toEqual([2, 0, 0, 3])
+  it('finds every station at the lowest price of its region', () => {
+    expect(stats.cheapestIds).toEqual(
+      new Set([1, 2, 4].map((i) => stations[i].id)),
+    )
   })
 
   it('skips stations without the fuel', () => {
-    expect(stats.ranks.has(stations[5].id)).toBe(false)
     expect(stats.province).toMatchObject({ count: 5, min: 160, max: 190 })
+    expect(computeFuelStats(stations, 'diesel')).toMatchObject({
+      regions: [],
+      province: null,
+    })
   })
 })
 
-describe('cheapestNear', () => {
-  const origin = { lng: -73.6, lat: 45.5 }
-  const north = station('A', 185, -73.6, 45.55) // ~5.6 km north
-  const south = station('A', 175, -73.6, 45.45) // ~5.6 km south
-  const far = station('A', 150, -73.6, 46.5) // >100 km
+const origin = { lng: -73.6, lat: 45.5 }
+/** A station this far north of there, in km. */
+const upNorth = (km: number, price: number | null) =>
+  station('A', price, origin.lng, origin.lat + km / 111.2)
 
-  it('keeps stations within the radius, cheapest first', () => {
-    const result = cheapestNear([north, south, far], 'regular', origin, 10)
-    expect(result.candidates.map((c) => c.station.id)).toEqual([
-      south.id,
-      north.id,
-    ])
-    expect(result.localMedian).toBe(180)
+describe('cheapestOf', () => {
+  const near = upNorth(1, 175)
+  const same = upNorth(4, 175)
+  const dear = upNorth(2, 185)
+  const old = upNorth(3, 150)
+  const none = upNorth(1, null)
+  const all = [old, dear, same, none, near]
+
+  it('puts the cheapest first, then the closest', () => {
+    const { candidates } = cheapestOf(all, 'regular', { origin })
+    expect(candidates.map((c) => c.station)).toEqual([old, near, same, dear])
+    expect(candidates[1].distanceKm).toBeCloseTo(1, 1)
   })
 
-  it('puts stations ahead first when moving', () => {
-    const result = cheapestNear([north, south], 'regular', origin, 10, {
-      heading: 0,
-      speed: 25,
+  it('never recommends or compares with a price that is out of date', () => {
+    const { candidates, range } = cheapestOf(all, 'regular', {
+      stale: { [old.id]: 1 },
     })
-    expect(result.candidates.map((c) => [c.station.id, c.ahead])).toEqual([
-      [north.id, true],
-      [south.id, false],
-    ])
+    expect(candidates.map((c) => c.station)).toEqual([same, near, dear, old])
+    expect(candidates[0].distanceKm).toBeNull()
+    expect(range).toEqual({ min: 175, median: 175, max: 185 })
+  })
+})
+
+describe('nearKm', () => {
+  const every = (km: number, count: number) =>
+    Array.from({ length: count }, (_, i) => upNorth((i + 1) * km, 170))
+
+  it('stays close in a city and reaches further where stations are few', () => {
+    expect(nearKm(every(0.1, 50), origin)).toBe(5)
+    expect(nearKm(every(1, 50), origin)).toBeCloseTo(12, 0)
+    expect(nearKm(every(1, 3), origin)).toBe(40)
+    expect(nearKm([], origin)).toBe(40)
+  })
+})
+
+describe('compareAround', () => {
+  const cheap = upNorth(0, 160)
+  const others = [1, 2, 3].map((km) => upNorth(km, 170))
+  const old = upNorth(1, 120)
+  const far = upNorth(200, 100)
+  const all = [cheap, ...others, old, far]
+  const stale = { [old.id]: 1 }
+
+  it('compares a station with the ones around it that are up to date', () => {
+    const around = { km: 40, total: 4, median: 170 }
+    expect(compareAround(all, cheap, 'regular', stale)).toEqual({
+      ...around,
+      cheaper: 0,
+    })
+    expect(compareAround(all, others[0], 'regular', stale)).toEqual({
+      ...around,
+      cheaper: 1,
+    })
+  })
+
+  it('says nothing of an old price, or of a fuel it does not sell', () => {
+    expect(compareAround(all, old, 'regular', stale)).toBeNull()
+    expect(compareAround(all, cheap, 'diesel', stale)).toBeNull()
   })
 })
 
@@ -174,9 +209,21 @@ describe('cheapestAlongRoute', () => {
       onRoad.id,
     ])
     expect(result.cheapestIds).toEqual(new Set([nearby.id, offRoad.id]))
-    expect(result.median).toBe(170)
-    expect(result.tiers.get(nearby.id)).toBe(0)
-    expect(result.tiers.get(onRoad.id)).toBe(2)
+    expect(result.range).toEqual({ min: 170, median: 170, max: 180 })
+    expect(result.tiers.get(nearby.id)).toBe(2)
+    expect(result.tiers.get(onRoad.id)).toBe(4)
+  })
+
+  it('lists a price that is out of date last, without a colour', () => {
+    const result = cheapestAlongRoute(stops, 'regular', 5, { [nearby.id]: 1 })
+    expect(result.candidates.map((c) => c.station.id)).toEqual([
+      offRoad.id,
+      onRoad.id,
+      nearby.id,
+    ])
+    expect(result.cheapestIds).toEqual(new Set([offRoad.id]))
+    expect(result.tiers.has(nearby.id)).toBe(false)
+    expect(result.range?.median).toBe(175)
   })
 
   it('narrows to the chosen corridor', () => {
@@ -186,32 +233,6 @@ describe('cheapestAlongRoute', () => {
       onRoad.id,
     ])
     expect(result.candidates[0].alongKm).toBeCloseTo(39.3, 0)
-  })
-})
-
-describe('stopsAhead', () => {
-  const line = indexRoute([
-    [-74, 45],
-    [-73, 45],
-  ])
-  const early = station('A', 170, -73.9, 45) // ~7.9 km in
-  const late = station('A', 180, -73.2, 45) // ~63 km in
-  const along = cheapestAlongRoute(
-    stationsAlongRoute([early, late], line, 5),
-    'regular',
-    5,
-  )
-
-  it('drops stations already passed, with a little slack', () => {
-    expect(stopsAhead(along, 0).map((c) => c.station.id)).toEqual([
-      early.id,
-      late.id,
-    ])
-    expect(stopsAhead(along, 8).map((c) => c.station.id)).toEqual([
-      early.id,
-      late.id,
-    ])
-    expect(stopsAhead(along, 9).map((c) => c.station.id)).toEqual([late.id])
   })
 })
 
@@ -264,6 +285,14 @@ describe('rateAhead', () => {
     ])
     const rated = rateAhead([at(160, 1), at(150, 5), at(152.5, 9)])
     expect(rated.map((s) => s.tier)).toEqual([3, 0, 1])
+  })
+
+  it('leaves out a price that is out of date', () => {
+    const old = at(140, 3)
+    const rated = rateAhead([at(160, 1), old, at(150, 5)], {
+      [old.station.id]: 1,
+    })
+    expect(rated.map((s) => s.tier)).toEqual([3, -1, 0])
   })
 })
 

@@ -1,49 +1,59 @@
 import { Link } from '@tanstack/react-router'
-
+import { useTabs } from './nav'
+import { SettingsButton } from './SettingsButton'
 import { Logo } from '#/components/Logo'
-import { LocaleSwitcher } from '#/components/LocaleSwitcher'
-import { Button } from '#/components/ui/button'
+import { cn } from '#/lib/utils'
 import { m } from '#/paraglide/messages'
 
-// The header every puuid.com site shares: the mark and name linking home, the
-// site's pages, then the language menu (in the footer on phones) and the
-// site's main action. The map at `/map` keeps its own floating controls.
-const navItems = [
-  { to: '/history', label: () => m.price_history() },
-  { to: '/changelog', label: () => m.nav_changelog() },
-] as const
-
-export function SiteHeader() {
+/**
+ * The name, the site's four pages and the settings. Phones have the pages at
+ * the bottom of the screen instead (TabBar).
+ */
+export function SiteHeader({
+  className,
+  wide = false,
+}: {
+  className?: string
+  /** Edge to edge, above the map. */
+  wide?: boolean
+}) {
+  const tabs = useTabs()
   return (
-    <header className="sticky top-0 z-40 border-b bg-background pt-[env(safe-area-inset-top)]">
-      <div className="mx-auto flex h-14 max-w-5xl items-center gap-4 px-4">
+    <header className={cn('z-40 pt-[env(safe-area-inset-top)]', className)}>
+      <div
+        className={cn(
+          'mx-auto flex h-16 items-center gap-6 px-4 sm:px-6',
+          !wide && 'max-w-6xl',
+        )}
+      >
         <Link
           to="/"
-          className="flex items-center gap-2 rounded-md text-sm font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="flex items-center gap-1.5 rounded-full pr-2 text-xl font-bold tracking-tight outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <Logo />
           {m.app_name()}
         </Link>
-        <nav className="flex flex-1 items-center gap-1 text-sm">
-          {navItems.map((item) => (
+        <nav
+          aria-label={m.nav_label()}
+          className="hidden flex-1 items-center gap-1 lg:flex"
+        >
+          {tabs.map(({ id, icon: Icon, label, active, link }) => (
             <Link
-              key={item.to}
-              to={item.to}
-              className="rounded-md px-2.5 py-1.5 whitespace-nowrap text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring max-sm:px-1.5"
-              activeProps={{
-                className: 'text-foreground',
-                'aria-current': 'page',
-              }}
-              activeOptions={{ exact: true, includeSearch: false }}
+              key={id}
+              {...link}
+              aria-current={active ? 'page' : undefined}
+              className={cn(
+                'flex h-10 items-center gap-2 rounded-full px-4 text-[15px] font-medium transition-colors outline-none hover:bg-foreground/6 focus-visible:ring-2 focus-visible:ring-ring',
+                active &&
+                  'bg-primary font-semibold text-primary-foreground hover:bg-primary',
+              )}
             >
-              {item.label()}
+              <Icon aria-hidden className="size-5" />
+              {label}
             </Link>
           ))}
         </nav>
-        <LocaleSwitcher className="max-sm:hidden" />
-        <Button asChild size="sm" className="px-3 max-sm:hidden">
-          <Link to="/map">{m.open_map()}</Link>
-        </Button>
+        <SettingsButton className="ml-auto" />
       </div>
     </header>
   )

@@ -6,6 +6,7 @@ export interface LngLat {
 export type Bounds = [[number, number], [number, number]]
 
 const EARTH_RADIUS_KM = 6371
+const KM_PER_DEG = (Math.PI * EARTH_RADIUS_KM) / 180
 const rad = (deg: number) => (deg * Math.PI) / 180
 
 /** Great-circle (straight-line) distance in kilometres. */
@@ -53,6 +54,45 @@ export function boundsOf(points: Iterable<LngLat>): Bounds | null {
     : null
 }
 
+/** The box reaching `km` from a point on every side. */
+export function around({ lng, lat }: LngLat, km: number): Bounds {
+  const dLat = km / KM_PER_DEG
+  const dLng = dLat / Math.cos(rad(lat))
+  return [
+    [lng - dLng, lat - dLat],
+    [lng + dLng, lat + dLat],
+  ]
+}
+
+/** Where a point falls on the flat map of the world, from 0 to 1 each way. */
+const flatX = (lng: number) => (lng + 180) / 360
+const flatY = (lat: number) =>
+  (1 - Math.asinh(Math.tan(rad(lat))) / Math.PI) / 2
+const lngAt = (x: number) => x * 360 - 180
+const latAt = (y: number) =>
+  (Math.atan(Math.sinh(Math.PI * (1 - 2 * y))) * 180) / Math.PI
+
+/** All that shows in this many pixels of map, once it is moved to `bounds`. */
+export function fitView(
+  [[west, south], [east, north]]: Bounds,
+  { width, height, maxZoom }: Record<'width' | 'height' | 'maxZoom', number>,
+): Bounds {
+  const [left, right] = [flatX(west), flatX(east)]
+  const [top, bottom] = [flatY(north), flatY(south)]
+  // MapLibre's zoom 0 fits the world in 512 px.
+  const perPixel = Math.max(
+    (right - left) / width,
+    (bottom - top) / height,
+    1 / (512 * 2 ** maxZoom),
+  )
+  const [x, y] = [(left + right) / 2, (top + bottom) / 2]
+  const [dx, dy] = [(width / 2) * perPixel, (height / 2) * perPixel]
+  return [
+    [lngAt(x - dx), latAt(y + dy)],
+    [lngAt(x + dx), latAt(y - dy)],
+  ]
+}
+
 export function inBounds(p: LngLat, b: Bounds) {
   return (
     p.lng >= b[0][0] && p.lng <= b[1][0] && p.lat >= b[0][1] && p.lat <= b[1][1]
@@ -72,7 +112,6 @@ export function parseLatLng(value: string | undefined): LngLat | null {
   return Math.abs(lat) <= 90 && Math.abs(lng) <= 180 ? { lng, lat } : null
 }
 
-const KM_PER_DEG = (Math.PI * EARTH_RADIUS_KM) / 180
 /** Vertices per bounding box when indexing a route. */
 const CHUNK = 32
 
@@ -185,9 +224,9 @@ export function locateOnRoute(
 export function formatDistance(km: number, locale: string) {
   if (km < 1) {
     const m = Math.max(10, Math.round((km * 1000) / 10) * 10)
-    return `${new Intl.NumberFormat(locale).format(m)} m`
+    return `${new Intl.NumberFormat(locale).format(m)}\u00a0m`
   }
   return `${new Intl.NumberFormat(locale, {
     maximumFractionDigits: km < 10 ? 1 : 0,
-  }).format(km)} km`
+  }).format(km)}\u00a0km`
 }

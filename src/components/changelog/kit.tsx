@@ -20,7 +20,7 @@ export function Figure({ children }: { children: ReactNode }) {
 
 function Label({ children }: { children: ReactNode }) {
   return (
-    <span className="text-xs font-medium text-muted-foreground">
+    <span className="text-[13px] font-medium text-muted-foreground">
       {children}
     </span>
   )
@@ -46,7 +46,7 @@ export function Shot({
       {label && <Label>{label}</Label>}
       <div
         className={cn(
-          'relative min-w-0 overflow-hidden rounded-lg border bg-background text-xs',
+          'relative min-w-0 overflow-hidden rounded-2xl border bg-background text-xs',
           className,
         )}
       >
@@ -89,7 +89,7 @@ export function Chip({
   return (
     <span
       className={cn(
-        'inline-flex h-5 items-center rounded-md border px-1.5 text-[11px] text-muted-foreground',
+        'inline-flex h-6 items-center rounded-full border px-2 text-[11px] text-muted-foreground',
         className,
       )}
     >

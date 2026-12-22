@@ -1,15 +1,29 @@
 import type { Tier } from '#/lib/pricing'
+import type { ResolvedTheme } from '#/stores/theme'
 
 export interface MapPalette {
   tiers: Record<Tier, string>
   none: string
+  cheap: string
+  dear: string
   halo: string
   text: string
+  tag: string
+  tagEdge: string
   user: string
+  land: string
+  town: string
+  park: string
+  water: string
+  road: string
+  roadEdge: string
+  highway: string
+  highwayEdge: string
+  label: string
 }
 
 /** Read the theme's CSS tokens so the map and the UI share one palette. */
-export function readPalette(): MapPalette {
+function readPalette(): MapPalette {
   const css = getComputedStyle(document.documentElement)
   const v = (name: string) => css.getPropertyValue(name).trim()
   return {
@@ -21,51 +35,30 @@ export function readPalette(): MapPalette {
       4: v('--tier-4'),
     },
     none: v('--tier-none'),
+    cheap: v('--cheap'),
+    dear: v('--dear'),
     halo: v('--map-halo'),
     text: v('--map-text'),
+    tag: v('--card'),
+    tagEdge: v('--input'),
     user: v('--user'),
+    land: v('--map-land'),
+    town: v('--map-town'),
+    park: v('--map-park'),
+    water: v('--map-water'),
+    road: v('--map-road'),
+    roadEdge: v('--map-road-edge'),
+    highway: v('--map-highway'),
+    highwayEdge: v('--map-highway-edge'),
+    label: v('--map-label'),
   }
 }
 
-const PILL_EDGE = 5
+const palettes = new Map<ResolvedTheme, MapPalette>()
 
-/**
- * Stretchable price tag used behind labels with icon-text-fit.
- * Leave tier colours to the dots, with a green edge for the lowest prices.
- */
-export function drawPill(
-  kind: 'low' | 'normal',
-  palette: MapPalette,
-  pixelRatio = 2,
-) {
-  const r = PILL_EDGE * pixelRatio
-  const size = r * 2 + 2
-  const canvas = document.createElement('canvas')
-  canvas.width = size
-  canvas.height = size
-  const ctx = canvas.getContext('2d')!
-  const line = 1.5 * pixelRatio
-  const edge = kind === 'low' ? palette.tiers[0] : palette.none
-  ctx.beginPath()
-  ctx.rect(line / 2, line / 2, size - line, size - line)
-  ctx.fillStyle = palette.halo
-  ctx.fill()
-  ctx.lineWidth = line
-  ctx.strokeStyle = edge
-  ctx.stroke()
-  return {
-    data: ctx.getImageData(0, 0, size, size),
-    options: {
-      pixelRatio,
-      stretchX: [[r, size - r]] as Array<[number, number]>,
-      stretchY: [[r, size - r]] as Array<[number, number]>,
-      // Text may sit over the corners; icon-text-fit padding keeps it clear.
-      content: [r / 2, r / 2, size - r / 2, size - r / 2] as [
-        number,
-        number,
-        number,
-        number,
-      ],
-    },
-  }
+/** A theme's colours, read the first time it is on the page. */
+export function paletteOf(theme: ResolvedTheme) {
+  let palette = palettes.get(theme)
+  if (!palette) palettes.set(theme, (palette = readPalette()))
+  return palette
 }

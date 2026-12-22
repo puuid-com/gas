@@ -17,3 +17,11 @@ export function useSetSearch() {
       replace: !push,
     })
 }
+
+/** Open a station on the map, or none. The browser's back closes it too. */
+export function useOpenStation() {
+  const { station: open } = useAppSearch()
+  const setSearch = useSetSearch()
+  return (station?: string) =>
+    setSearch({ station, view: 'map' }, { push: station != null && !open })
+}

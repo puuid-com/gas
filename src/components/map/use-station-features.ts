@@ -3,76 +3,84 @@ import { useSelector } from '@tanstack/react-store'
 import type { Feature, FeatureCollection, LineString, Point } from 'geojson'
 
 import { useAppSearch } from '#/hooks/use-app-search'
-import { getFuelStats, useCity, useStations } from '#/hooks/use-stations'
+import { useStaleStations } from '#/hooks/use-stale'
+import {
+  useFuelStats,
+  useMapPlace,
+  useShownStations,
+} from '#/hooks/use-stations'
 import { useTripProgress } from '#/hooks/use-trip'
 import { mapPrice } from '#/lib/format'
 import {
+  medianGap,
   rateAhead,
   stationsAheadByHeading,
   stationsAheadOnRoute,
+  tierOf,
 } from '#/lib/pricing'
 import { locationStore } from '#/stores/location'
 import type { Trip } from '#/hooks/use-trip'
 import type { LngLat } from '#/lib/geo'
-import type { AlongRoute, FuelStats, Tier } from '#/lib/pricing'
+import type { MapPrices } from '#/hooks/use-map-prices'
+import type { AlongRoute, RatedStop, StaleIds, Tier } from '#/lib/pricing'
 import type { Station } from '#/lib/stations'
 
 interface StationProps {
   id: string
-  region: string
   price: number
   label: string
   tier: Tier | -1
   star: boolean
-  /** Outside the chosen region or trip corridor. */
+  /** Outside the chosen place or trip corridor. */
   dim: boolean
 }
 
-type DriveTiers = Map<string, Tier>
+type DriveTiers = ReadonlyMap<string, RatedStop['tier']>
 type Mark = Pick<StationProps, 'tier' | 'star' | 'dim'>
 
-/** How a station is coloured: against the road ahead, the trip or its region. */
+/** What the prices on the map are compared with. */
+interface Comparison {
+  /** Driving: each other. */
+  ahead: DriveTiers | null
+  /** On a trip: the others along it. */
+  along: AlongRoute | null
+  /** Else the usual price of what's on the map. */
+  usual: number | null
+  /** The lowest price of each region shows from afar. */
+  lowest: ReadonlySet<string>
+  stale: StaleIds
+  /** The town or region picked; the others fade. */
+  place: ReadonlySet<string> | null
+}
+
 function markFor(
-  s: Station,
-  driveTiers: DriveTiers | null,
-  along: AlongRoute | null,
-  stats: FuelStats,
-  region: string | undefined,
+  { id }: Station,
+  price: number | null,
+  { ahead, along, usual, lowest, stale, place }: Comparison,
 ): Mark {
-  if (driveTiers) {
-    const tier = driveTiers.get(s.id)
+  if (ahead) {
+    const tier = ahead.get(id)
     return { tier: tier ?? -1, star: tier === 0, dim: tier == null }
   }
   if (along) {
-    const tier = along.tiers.get(s.id)
-    return {
-      tier: tier ?? -1,
-      star: along.cheapestIds.has(s.id),
-      dim: tier == null,
-    }
+    const tier = along.tiers.get(id)
+    const star = along.cheapestIds.has(id)
+    return { tier: tier ?? -1, star, dim: tier == null }
   }
-  const rank = stats.ranks.get(s.id)
   return {
-    tier: rank?.tier ?? -1,
-    star: rank?.regionCheapest ?? false,
-    dim: region != null && s.region !== region,
+    tier:
+      price == null || usual == null || id in stale
+        ? -1
+        : tierOf(medianGap(price, usual)),
+    star: lowest.has(id),
+    dim: place != null && !place.has(id),
   }
-}
-
-/** The stations the map draws, with the region that fades the others. */
-function useShownStations() {
-  const { stations } = useStations()
-  const { region } = useAppSearch()
-  const city = useCity()
-  // A chosen city hides every other station; a region only fades them.
-  return city
-    ? { shown: city.stations, region: undefined }
-    : { shown: stations, region }
 }
 
 function useDriveTiers(trip: Trip): DriveTiers | null {
-  const { shown, region } = useShownStations()
+  const stations = useShownStations()
   const { fuel } = useAppSearch()
+  const stale = useStaleStations()
   const fix = useSelector(locationStore, (s) => s.fix)
   const driving = useSelector(locationStore, (s) => s.driving)
   const aheadKm = useSelector(locationStore, (s) => s.aheadKm)
@@ -93,21 +101,15 @@ function useDriveTiers(trip: Trip): DriveTiers | null {
     spot?.heading == null ? null : (Math.round(spot.heading / 15) * 15) % 360
   return useMemo(() => {
     const tiered = (stops: Parameters<typeof rateAhead>[0]) =>
-      new Map(rateAhead(stops).map((s) => [s.station.id, s.tier]))
+      new Map(rateAhead(stops, stale).map((s) => [s.station.id, s.tier]))
     if (along && passedKm != null) {
       const rangeKm = tripRange === 'trip' ? Infinity : tripRange
       return tiered(stationsAheadOnRoute(along, passedKm, rangeKm))
     }
     if (cellLat == null || cellLng == null) return null
-    const pool = region ? shown.filter((s) => s.region === region) : shown
+    const cell = { lat: cellLat, lng: cellLng }
     return tiered(
-      stationsAheadByHeading(
-        pool,
-        fuel,
-        { lat: cellLat, lng: cellLng },
-        cellHeading,
-        aheadKm,
-      ),
+      stationsAheadByHeading(stations, fuel, cell, cellHeading, aheadKm),
     )
   }, [
     along,
@@ -116,44 +118,54 @@ function useDriveTiers(trip: Trip): DriveTiers | null {
     cellLat,
     cellLng,
     cellHeading,
-    shown,
+    stations,
+    stale,
     fuel,
-    region,
     aheadKm,
   ])
 }
 
-export function useStationFeatures(
-  trip: Trip,
-): FeatureCollection<Point, StationProps> {
-  const { stations } = useStations()
-  const { shown, region } = useShownStations()
+/** Every station on the map, with its price and the colour it's in. */
+export function useStationFeatures({
+  trip,
+  nearby,
+}: MapPrices): FeatureCollection<Point, StationProps> {
+  const stations = useShownStations()
   const { fuel } = useAppSearch()
-  // Ranks stay regional, so a city's colours say how it compares around it.
-  const stats = getFuelStats(stations, fuel)
-  const driveTiers = useDriveTiers(trip)
+  const { cheapestIds: lowest, province } = useFuelStats()
+  const stale = useStaleStations()
+  const ahead = useDriveTiers(trip)
   const { along } = trip
+  const place = useMapPlace()?.stations
+  // The same as the list, so green there is green here.
+  const usual = (nearby?.range ?? province)?.median ?? null
 
-  return useMemo(
-    () => ({
+  return useMemo(() => {
+    const comparison: Comparison = {
+      ahead,
+      along,
+      usual,
+      lowest,
+      stale,
+      place: place ? new Set(place.map((s) => s.id)) : null,
+    }
+    return {
       type: 'FeatureCollection',
-      features: shown.map((s) => {
+      features: stations.map((s) => {
         const price = s.prices[fuel]
         return {
           type: 'Feature',
           geometry: { type: 'Point', coordinates: [s.lng, s.lat] },
           properties: {
             id: s.id,
-            region: s.region,
             price: price ?? 9999,
             label: price == null ? '' : mapPrice(price),
-            ...markFor(s, driveTiers, along, stats, region),
+            ...markFor(s, price, comparison),
           },
         }
       }),
-    }),
-    [shown, fuel, stats, along, driveTiers, region],
-  )
+    }
+  }, [stations, fuel, usual, lowest, stale, along, ahead, place])
 }
 
 export function lineFeature(

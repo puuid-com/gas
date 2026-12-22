@@ -1,45 +1,27 @@
-import {
-  angleDiff,
-  bearingDeg,
-  boundsOf,
-  distanceKm,
-  inBounds,
-  locateOnRoute,
-} from './geo'
-import type { Bounds, LngLat, RouteLine } from './geo'
+import { angleDiff, bearingDeg, distanceKm, locateOnRoute } from './geo'
+import type { LngLat, RouteLine } from './geo'
 import type { Fuel, Station } from './stations'
 
-/** 0 = cheapest decile in its region … 4 = priciest decile. */
+/** How a price compares: 0 = a lot less than usual, 2 = usual, 4 = a lot more. */
 export type Tier = 0 | 1 | 2 | 3 | 4
 
 export const TIERS: ReadonlyArray<Tier> = [0, 1, 2, 3, 4]
 
-export interface RegionStat {
+interface RegionStat {
   region: string
   /** Stations in the region selling this fuel. */
   count: number
   min: number
   median: number
   max: number
-  /** Every station tied at the regional minimum. */
-  cheapestIds: Array<string>
-  bounds: Bounds
-}
-
-interface StationRank {
-  /** 1 + number of stations in the region strictly cheaper (ties share a rank). */
-  rank: number
-  total: number
-  tier: Tier
-  regionCheapest: boolean
 }
 
 export interface FuelStats {
   fuel: Fuel
   /** Sorted by regional minimum, cheapest first. */
   regions: Array<RegionStat>
-  byRegion: Map<string, RegionStat>
-  ranks: Map<string, StationRank>
+  /** Every station at the lowest price of its region. */
+  cheapestIds: Set<string>
   province: { count: number; min: number; median: number; max: number } | null
 }
 
@@ -53,8 +35,16 @@ export function medianGap(price: number, reference: number) {
   return (Math.round(price * 10) - Math.round(reference * 10)) / 10
 }
 
+export interface PriceRange {
+  min: number
+  median: number
+  max: number
+}
+
 /** The visible rows can be in distance order and include stations without a price. */
-export function priceRange(values: ReadonlyArray<number | undefined>) {
+export function priceRange(
+  values: ReadonlyArray<number | undefined>,
+): PriceRange | null {
   const prices = values.filter((price) => price != null).sort((a, b) => a - b)
   if (!prices.length) return null
   return {
@@ -64,12 +54,16 @@ export function priceRange(values: ReadonlyArray<number | undefined>) {
   }
 }
 
-export function tierFor(fractionCheaper: number): Tier {
-  if (fractionCheaper < 0.1) return 0
-  if (fractionCheaper < 0.3) return 1
-  if (fractionCheaper < 0.7) return 2
-  if (fractionCheaper < 0.9) return 3
-  return 4
+/** Cents a litre from the usual price that show, then that really count. */
+const NOTABLE_CENTS = 1
+const BIG_CENTS = 4
+
+/** The colour of a price, by how far it is from the usual one, in cents. */
+export function tierOf(gap: number): Tier {
+  if (gap <= -BIG_CENTS) return 0
+  if (gap <= -NOTABLE_CENTS) return 1
+  if (gap < NOTABLE_CENTS) return 2
+  return gap < BIG_CENTS ? 3 : 4
 }
 
 export function computeFuelStats(
@@ -77,146 +71,130 @@ export function computeFuelStats(
   fuel: Fuel,
 ): FuelStats {
   const groups = new Map<string, Array<Station>>()
-  const all: Array<number> = []
   for (const s of stations) {
-    const price = s.prices[fuel]
-    if (price == null) continue
-    all.push(price)
+    if (s.prices[fuel] == null) continue
     const group = groups.get(s.region)
     if (group) group.push(s)
     else groups.set(s.region, [s])
   }
 
-  const ranks = new Map<string, StationRank>()
-  const regions: Array<RegionStat> = []
-
-  for (const [region, group] of groups) {
-    group.sort((a, b) => a.prices[fuel]! - b.prices[fuel]!)
-    const prices = group.map((s) => s.prices[fuel]!)
-    const min = prices[0]
-
-    let cheaper = 0
-    for (let i = 0; i < group.length; i++) {
-      if (i > 0 && prices[i] > prices[i - 1]) cheaper = i
-      ranks.set(group[i].id, {
-        rank: cheaper + 1,
-        total: group.length,
-        tier: tierFor(cheaper / group.length),
-        regionCheapest: prices[i] === min,
-      })
-    }
-
-    regions.push({
-      region,
-      count: group.length,
-      min,
-      median: median(prices),
-      max: prices[prices.length - 1],
-      cheapestIds: group.filter((s) => s.prices[fuel] === min).map((s) => s.id),
-      bounds: boundsOf(group)!,
-    })
-  }
-
+  const cheapestIds = new Set<string>()
+  const regions = [...groups].map(([region, group]): RegionStat => {
+    const range = priceRange(group.map((s) => s.prices[fuel]!))!
+    for (const s of group)
+      if (s.prices[fuel] === range.min) cheapestIds.add(s.id)
+    return { region, count: group.length, ...range }
+  })
   regions.sort((a, b) => a.min - b.min || a.median - b.median)
-  all.sort((a, b) => a - b)
 
+  const all = [...groups.values()].flat()
+  const province = priceRange(all.map((s) => s.prices[fuel]!))
   return {
     fuel,
     regions,
-    byRegion: new Map(regions.map((r) => [r.region, r])),
-    ranks,
-    province: all.length
-      ? {
-          count: all.length,
-          min: all[0],
-          median: median(all),
-          max: all[all.length - 1],
-        }
-      : null,
+    cheapestIds,
+    province: province && { count: all.length, ...province },
   }
 }
 
-interface Candidate {
+export interface Candidate {
   station: Station
   price: number
+  /** From where someone stands, when that's known. */
   distanceKm: number | null
-  ahead: boolean
 }
+
+/**
+ * Stations whose price probably isn't theirs any more, by id: nobody updated
+ * it in days. They are listed, but never ranked, averaged or recommended.
+ */
+export type StaleIds = Readonly<Record<string, unknown>>
 
 export interface Nearby {
+  /** The cheapest first; prices that are probably out of date come last. */
   candidates: Array<Candidate>
-  /** Median price of every station considered (radius or viewport). */
-  localMedian: number | null
-  considered: number
+  /** The prices to go by, without the ones that are out of date. */
+  range: PriceRange | null
 }
 
-/** Moving faster than ~11 km/h counts as driving for "ahead" ranking. */
-const MOVING_MPS = 3
-const AHEAD_CONE_DEG = 60
-
-export function cheapestNear(
+/** Rank the stations of a place, or of the part of the map in view. */
+export function cheapestOf(
   stations: ReadonlyArray<Station>,
   fuel: Fuel,
-  origin: LngLat,
-  radiusKm: number,
-  motion: { heading: number | null; speed: number | null } = {
-    heading: null,
-    speed: null,
-  },
+  {
+    origin = null,
+    stale = {},
+  }: { origin?: LngLat | null; stale?: StaleIds } = {},
 ): Nearby {
-  const moving =
-    motion.heading != null && motion.speed != null && motion.speed >= MOVING_MPS
-
-  const pool: Array<Candidate> = []
-  for (const station of stations) {
+  const candidates = stations.flatMap((station): Array<Candidate> => {
     const price = station.prices[fuel]
-    if (price == null) continue
-    const d = distanceKm(origin, station)
-    if (d > radiusKm) continue
-    const ahead =
-      moving &&
-      (d < 0.2 ||
-        angleDiff(motion.heading!, bearingDeg(origin, station)) <=
-          AHEAD_CONE_DEG)
-    pool.push({ station, price, distanceKm: d, ahead })
-  }
-
-  return rank(pool, moving)
-}
-
-export function cheapestInBounds(
-  stations: ReadonlyArray<Station>,
-  fuel: Fuel,
-  bounds: Bounds,
-  origin: LngLat | null,
-): Nearby {
-  const pool: Array<Candidate> = []
-  for (const station of stations) {
-    const price = station.prices[fuel]
-    if (price == null || !inBounds(station, bounds)) continue
-    pool.push({
-      station,
-      price,
-      distanceKm: origin ? distanceKm(origin, station) : null,
-      ahead: false,
-    })
-  }
-  return rank(pool, false)
-}
-
-function rank(pool: Array<Candidate>, preferAhead: boolean): Nearby {
-  const prices = pool.map((c) => c.price).sort((a, b) => a - b)
-  pool.sort(
+    if (price == null) return []
+    const away = origin ? distanceKm(origin, station) : null
+    return [{ station, price, distanceKm: away }]
+  })
+  const late = (c: Candidate) => Number(c.station.id in stale)
+  candidates.sort(
     (a, b) =>
-      (preferAhead ? Number(b.ahead) - Number(a.ahead) : 0) ||
+      late(a) - late(b) ||
       a.price - b.price ||
       (a.distanceKm ?? 0) - (b.distanceKm ?? 0),
   )
   return {
-    candidates: pool,
-    localMedian: prices.length ? median(prices) : null,
-    considered: pool.length,
+    candidates,
+    range: priceRange(candidates.filter((c) => !late(c)).map((c) => c.price)),
   }
+}
+
+/** Enough stations to choose from, without crossing the city for a cent. */
+const NEAR = { stations: 12, minKm: 5, maxKm: 40 }
+
+/** How far "near me" reaches: further where stations are few. */
+export function nearKm(stations: ReadonlyArray<LngLat>, origin: LngLat) {
+  const away = stations
+    .map((station) => distanceKm(origin, station))
+    .sort((a, b) => a - b)
+  return Math.min(
+    NEAR.maxKm,
+    Math.max(NEAR.minKm, away[NEAR.stations - 1] ?? NEAR.maxKm),
+  )
+}
+
+/** A price next to the ones around it. */
+export interface Around {
+  /** How far around the station they are, in km. */
+  km: number
+  /** How many there are, the station included. */
+  total: number
+  median: number
+  /** How many of them charge less. */
+  cheaper: number
+}
+
+/** Is that a good price? Null when it can't be told. */
+export function compareAround(
+  stations: ReadonlyArray<Station>,
+  station: Station,
+  fuel: Fuel,
+  stale: StaleIds = {},
+): Around | null {
+  const price = station.prices[fuel]
+  if (price == null || station.id in stale) return null
+  const sellers = stations.filter(
+    (s) => s.prices[fuel] != null && !(s.id in stale),
+  )
+  const km = nearKm(sellers, station)
+  const prices = sellers
+    .filter((s) => distanceKm(station, s) <= km)
+    .map((s) => s.prices[fuel]!)
+  const range = priceRange(prices)
+  return (
+    range && {
+      km,
+      total: prices.length,
+      median: range.median,
+      cheaper: prices.filter((p) => p < price).length,
+    }
+  )
 }
 
 export interface RouteStop {
@@ -246,10 +224,17 @@ export interface RouteCandidate extends RouteStop {
 }
 
 export interface AlongRoute {
-  /** Cheapest first; ties go to the station closest to the route. */
+  /**
+   * Cheapest first, ties going to the station closest to the route; prices
+   * that are probably out of date come last.
+   */
   candidates: Array<RouteCandidate>
-  median: number | null
-  /** Tier within this corridor, so the colours compare stations on the trip. */
+  /** The prices to go by, without the ones that are out of date. */
+  range: PriceRange | null
+  /**
+   * How each compares with the others on the trip. Out-of-date prices have
+   * none.
+   */
   tiers: Map<string, Tier>
   /** Every station tied at the corridor's lowest price. */
   cheapestIds: Set<string>
@@ -259,6 +244,7 @@ export function cheapestAlongRoute(
   stops: ReadonlyArray<RouteStop>,
   fuel: Fuel,
   corridorKm: number,
+  stale: StaleIds = {},
 ): AlongRoute {
   const candidates: Array<RouteCandidate> = []
   for (const stop of stops) {
@@ -266,34 +252,35 @@ export function cheapestAlongRoute(
     if (price == null || stop.offsetKm > corridorKm) continue
     candidates.push({ ...stop, price })
   }
-  candidates.sort((a, b) => a.price - b.price || a.offsetKm - b.offsetKm)
+  const late = (c: RouteCandidate) => Number(c.station.id in stale)
+  candidates.sort(
+    (a, b) => late(a) - late(b) || a.price - b.price || a.offsetKm - b.offsetKm,
+  )
 
-  const tiers = new Map<string, Tier>()
-  const cheapestIds = new Set<string>()
-  let cheaper = 0
-  candidates.forEach((c, i) => {
-    if (i > 0 && c.price > candidates[i - 1].price) cheaper = i
-    tiers.set(c.station.id, tierFor(cheaper / candidates.length))
-    if (c.price === candidates[0].price) cheapestIds.add(c.station.id)
-  })
+  const current = candidates.filter((c) => !late(c))
+  const range = priceRange(current.map((c) => c.price))
+  const tiers = new Map(
+    current.map((c) => [
+      c.station.id,
+      tierOf(medianGap(c.price, range!.median)),
+    ]),
+  )
+  const cheapestIds = new Set(
+    current.filter((c) => c.price === range!.min).map((c) => c.station.id),
+  )
 
   return {
     candidates,
-    median: candidates.length ? median(candidates.map((c) => c.price)) : null,
+    range,
     tiers,
     cheapestIds,
   }
 }
 
+/** This far off the course still counts as ahead. */
+const AHEAD_CONE_DEG = 60
 /** A station this far behind still counts as ahead: GPS lag, a slip road. */
 const BEHIND_SLACK_KM = 0.3
-
-/** Drive mode on a trip: the candidates not yet passed, cheapest first. */
-export function stopsAhead(along: AlongRoute, travelledKm: number) {
-  return along.candidates.filter(
-    (c) => c.alongKm >= travelledKm - BEHIND_SLACK_KM,
-  )
-}
 
 /** How far down the road drive mode can look for a station, at most. */
 const AHEAD_RANGE_KM = 100
@@ -353,9 +340,9 @@ export function stationsAheadOnRoute(
 }
 
 /**
- * Cents over the cheapest price ahead at which a station drops a tier. Unlike
- * the regional ranks these are money, so green always means "as cheap as it
- * gets from here" and red "about a dime a litre more".
+ * Cents over the cheapest price ahead at which a station drops a tier, so on
+ * the road green means "as cheap as it gets from here" and red "about a dime a
+ * litre more".
  */
 const GAP_TIERS_CENTS = [1, 3, 6, 10] as const
 
@@ -365,15 +352,25 @@ export function tierForGap(cents: number): Tier {
 }
 
 export interface RatedStop extends AheadStop {
-  /** How much dearer than the cheapest station ahead, as a tier. */
-  tier: Tier
+  /**
+   * How much dearer than the cheapest station ahead, as a tier; -1 when its
+   * price is probably out of date.
+   */
+  tier: Tier | -1
 }
 
 /** Colour the stations ahead against the cheapest of them. */
-export function rateAhead(stops: ReadonlyArray<AheadStop>): Array<RatedStop> {
+export function rateAhead(
+  stops: ReadonlyArray<AheadStop>,
+  stale: StaleIds = {},
+): Array<RatedStop> {
   let min = Infinity
-  for (const s of stops) min = Math.min(min, s.price)
-  return stops.map((s) => ({ ...s, tier: tierForGap(s.price - min) }))
+  for (const s of stops)
+    if (!(s.station.id in stale)) min = Math.min(min, s.price)
+  return stops.map((s) => ({
+    ...s,
+    tier: s.station.id in stale ? -1 : tierForGap(s.price - min),
+  }))
 }
 
 /** Stretch of road ahead, coloured by the best price on it. */

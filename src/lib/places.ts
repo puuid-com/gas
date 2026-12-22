@@ -1,4 +1,4 @@
-import { z } from 'zod'
+import * as z from 'zod/mini'
 import type { LngLat } from './geo'
 
 /** Komoot's public Photon geocoder: OSM data, no key, CORS-enabled, fair use. */
@@ -14,23 +14,42 @@ export interface Place extends LngLat {
   detail: string
 }
 
+const town = (name: string, lat: number, lng: number): Place => ({
+  id: `town:${name}`,
+  name,
+  detail: '',
+  lng,
+  lat,
+})
+
+/** Where most long drives go, one tap away. */
+export const BIG_TOWNS = [
+  town('Montréal', 45.5019, -73.5674),
+  town('Québec', 46.8131, -71.2075),
+  town('Sherbrooke', 45.401, -71.8929),
+  town('Gatineau', 45.4287, -75.7134),
+  town('Trois-Rivières', 46.3432, -72.543),
+  town('Saguenay', 48.428, -71.0686),
+  town('Rimouski', 48.449, -68.524),
+]
+
+const text = z.nullish(z.string())
+
 const photonSchema = z.object({
   features: z.array(
     z.object({
       geometry: z.object({ coordinates: z.tuple([z.number(), z.number()]) }),
-      properties: z
-        .object({
-          osm_type: z.string().nullish(),
-          osm_id: z.number().nullish(),
-          name: z.string().nullish(),
-          housenumber: z.string().nullish(),
-          street: z.string().nullish(),
-          city: z.string().nullish(),
-          county: z.string().nullish(),
-          state: z.string().nullish(),
-          country: z.string().nullish(),
-        })
-        .loose(),
+      properties: z.looseObject({
+        osm_type: text,
+        osm_id: z.nullish(z.number()),
+        name: text,
+        housenumber: text,
+        street: text,
+        city: text,
+        county: text,
+        state: text,
+        country: text,
+      }),
     }),
   ),
 })

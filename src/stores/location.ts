@@ -21,9 +21,6 @@ export interface Fix extends LngLat {
   ts: number
 }
 
-export const RADII_KM = [5, 10, 25] as const
-export type RadiusKm = (typeof RADII_KM)[number]
-
 /** Drive mode: how far ahead a station is still worth driving to. */
 export const AHEAD_RANGES_KM = [10, 25, 50, 100] as const
 export type AheadRangeKm = (typeof AHEAD_RANGES_KM)[number]
@@ -33,16 +30,16 @@ export type TripRange = 'trip' | AheadRangeKm
 interface LocationState {
   status: GeoStatus
   fix: Fix | null
+  /** Found where they are, or can't without asking them. */
+  tried: boolean
   /** Drive mode: continuous tracking, follow camera, screen kept on. */
   driving: boolean
   /** Camera tracks the user; cleared when they pan the map. */
   follow: boolean
-  radiusKm: RadiusKm
   aheadKm: AheadRangeKm
   tripRange: TripRange
 }
 
-const RADIUS_KEY = 'plein:radius'
 const AHEAD_KEY = 'plein:ahead'
 
 function stored<T extends number>(
@@ -70,9 +67,9 @@ function remember(key: string, value: number) {
 export const locationStore = createStore<LocationState>({
   status: 'idle',
   fix: null,
+  tried: false,
   driving: false,
   follow: false,
-  radiusKm: 10,
   aheadKm: 25,
   tripRange: 'trip',
 })
@@ -137,7 +134,8 @@ function watch() {
   })
 }
 
-export function locateOnce(): Promise<Fix | null> {
+/** Where the device is, and by default every place it goes from here on. */
+export function locateOnce(tracking = true): Promise<Fix | null> {
   if (!supported()) {
     patch({ status: 'unsupported' })
     return Promise.resolve(null)
@@ -152,7 +150,7 @@ export function locateOnce(): Promise<Fix | null> {
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         onPosition(pos)
-        watch()
+        if (tracking) watch()
         resolve(locationStore.state.fix)
       },
       (err) => {
@@ -186,11 +184,6 @@ export function setFollow(follow: boolean) {
   if (locationStore.state.follow !== follow) patch({ follow })
 }
 
-export function setRadius(radiusKm: RadiusKm) {
-  remember(RADIUS_KEY, radiusKm)
-  patch({ radiusKm })
-}
-
 export function setAheadRange(aheadKm: AheadRangeKm) {
   remember(AHEAD_KEY, aheadKm)
   patch({ aheadKm })
@@ -201,17 +194,15 @@ export function setTripRange(tripRange: TripRange) {
 }
 
 /** Restore preferences and, if permission was already granted, locate quietly. */
-export async function initLocation() {
-  patch({
-    radiusKm: stored(RADIUS_KEY, RADII_KM, 10),
-    aheadKm: stored(AHEAD_KEY, AHEAD_RANGES_KM, 25),
-  })
+export async function initLocation(tracking = true) {
+  patch({ aheadKm: stored(AHEAD_KEY, AHEAD_RANGES_KM, 25) })
   try {
     const permission = await navigator.permissions.query({
       name: 'geolocation',
     })
-    if (permission.state === 'granted') await locateOnce()
+    if (permission.state === 'granted') await locateOnce(tracking)
   } catch {
     // Permissions API unavailable; wait for the user to ask.
   }
+  patch({ tried: true })
 }

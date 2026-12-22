@@ -8,12 +8,22 @@ import {
   fetchStation,
   fetchStationHistory,
   fetchStationSearch,
+  fetchToday,
 } from './history.functions'
 import type { Range } from './history'
 import type { Fuel } from './stations'
+import type { PlaceRef } from './today'
 
 // Prices are checked once an hour; nothing here goes stale quickly.
 const staleTime = 10 * 60_000
+
+/** The front page's place, or wherever the visitor seems to be. */
+export const todayQueryOptions = (place?: PlaceRef) =>
+  queryOptions({
+    queryKey: ['history', 'today', place ?? null],
+    queryFn: () => fetchToday({ data: place ?? {} }),
+    staleTime,
+  })
 
 /** Every region side by side. */
 export const marketQueryOptions = (fuel: Fuel) =>

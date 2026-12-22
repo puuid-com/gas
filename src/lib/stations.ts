@@ -1,4 +1,4 @@
-import { z } from 'zod'
+import * as z from 'zod/mini'
 
 export const SOURCE_URL = 'https://regieessencequebec.ca/stations.geojson.gz'
 
@@ -33,28 +33,30 @@ export interface StationsData {
   stations: Array<Station>
 }
 
+const text = z.nullish(z.string())
+
 const upstreamSchema = z.object({
-  metadata: z.object({ generated_at: z.string() }).loose(),
+  metadata: z.looseObject({ generated_at: z.string() }),
   features: z.array(
     z.object({
       geometry: z.object({
-        coordinates: z.tuple([z.number(), z.number()]).rest(z.number()),
+        coordinates: z.tuple([z.number(), z.number()], z.number()),
       }),
       properties: z.object({
-        Name: z.string().nullish(),
-        brand: z.string().nullish(),
-        Address: z.string().nullish(),
-        PostalCode: z.string().nullish(),
-        Region: z.string().nullish(),
-        Prices: z
-          .array(
+        Name: text,
+        brand: text,
+        Address: text,
+        PostalCode: text,
+        Region: text,
+        Prices: z.nullish(
+          z.array(
             z.object({
               GasType: z.string(),
-              Price: z.string().nullish(),
-              IsAvailable: z.boolean().nullish(),
+              Price: text,
+              IsAvailable: z.nullish(z.boolean()),
             }),
-          )
-          .nullish(),
+          ),
+        ),
       }),
     }),
   ),
@@ -77,6 +79,10 @@ export function slugify(value: string) {
 }
 
 const PARTICLES = new Set([
+  'à',
+  'd',
+  'l',
+  's',
   'de',
   'du',
   'des',

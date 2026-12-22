@@ -10,15 +10,12 @@ import { TanStackRouterDevtoolsPanel } from '@tanstack/react-router-devtools'
 import { TanStackDevtools } from '@tanstack/react-devtools'
 
 import TanStackQueryDevtools from '#/integrations/tanstack-query/devtools'
-import { Toaster } from '#/components/ui/sonner'
-import { TooltipProvider } from '#/components/ui/tooltip'
 import { initTheme, themeScript } from '#/stores/theme'
 
 import { getLocale, getTextDirection } from '#/paraglide/runtime'
 import { m } from '#/paraglide/messages'
 
-import geistMono from '@fontsource-variable/geist-mono/files/geist-mono-latin-wght-normal.woff2?url'
-import geist from '@fontsource-variable/geist/files/geist-latin-wght-normal.woff2?url'
+import font from '@fontsource-variable/radio-canada/files/radio-canada-latin-wght-normal.woff2?url'
 import appCss from '../styles.css?url'
 
 import type { QueryClient } from '@tanstack/react-query'
@@ -44,25 +41,22 @@ export const Route = createRootRouteWithContext<MyRouterContext>()({
       },
       { title: `${m.app_name()} — ${m.app_description()}` },
       { name: 'description', content: m.app_description() },
-      { name: 'theme-color', content: '#ffffff' },
+      { name: 'theme-color', content: '#f7f7f4' },
       { name: 'mobile-web-app-capable', content: 'yes' },
       { name: 'apple-mobile-web-app-capable', content: 'yes' },
-      {
-        name: 'apple-mobile-web-app-status-bar-style',
-        content: 'black-translucent',
-      },
+      { name: 'apple-mobile-web-app-status-bar-style', content: 'default' },
       { name: 'apple-mobile-web-app-title', content: m.app_name() },
     ],
     links: [
       // Fetched with the page rather than after the stylesheet, so text
       // doesn't paint in a fallback font and then shift.
-      ...[geist, geistMono].map((href) => ({
+      {
         rel: 'preload',
-        href,
+        href: font,
         as: 'font',
         type: 'font/woff2',
         crossOrigin: 'anonymous' as const,
-      })),
+      },
       { rel: 'stylesheet', href: appCss },
       { rel: 'manifest', href: '/manifest.webmanifest' },
       { rel: 'icon', href: '/icon.svg', type: 'image/svg+xml' },
@@ -72,19 +66,20 @@ export const Route = createRootRouteWithContext<MyRouterContext>()({
   shellComponent: RootDocument,
 })
 
-/** Keep the previous page readable while the history loader changes place or period. */
-function HistoryProgress() {
-  const pending = useRouterState({
-    select: (state) =>
-      state.status === 'pending' && state.location.pathname === '/history',
-  })
+/** The page stays readable while the next one loads; a slow one says so. */
+function LoadingBar() {
+  const pending = useRouterState({ select: (s) => s.status === 'pending' })
   if (!pending) return null
   return (
     <div
       role="status"
-      className="pointer-events-none fixed inset-x-0 top-[max(env(safe-area-inset-top),0.75rem)] z-50 mx-auto w-fit border bg-background px-3 py-2 text-xs shadow-sm transition-opacity delay-200 duration-0 starting:opacity-0"
+      className="pointer-events-none fixed inset-x-0 top-0 z-50 h-1 overflow-hidden opacity-100 transition-opacity delay-200 duration-150 starting:opacity-0"
     >
-      {m.loading_prices()}
+      <span className="sr-only">{m.loading_prices()}</span>
+      <span
+        aria-hidden
+        className="loading-bar block h-full w-2/5 rounded-full"
+      />
     </div>
   )
 }
@@ -99,9 +94,8 @@ function RootDocument({ children }: { children: React.ReactNode }) {
         <ScriptOnce children={themeScript} />
       </head>
       <body>
-        <TooltipProvider delayDuration={400}>{children}</TooltipProvider>
-        <HistoryProgress />
-        <Toaster position="top-center" />
+        {children}
+        <LoadingBar />
         <TanStackDevtools
           config={{ position: 'bottom-left', hideUntilHover: true }}
           plugins={[

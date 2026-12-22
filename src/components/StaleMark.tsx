@@ -1,29 +1,10 @@
 import { IconClockExclamation } from '@tabler/icons-react'
-import { useQuery } from '@tanstack/react-query'
 import { Alert, AlertDescription, AlertTitle } from '#/components/ui/alert'
 import { formatDay } from '#/lib/format'
 import { STALE_DAYS, isStale, unchangedDays } from '#/lib/history'
-import { staleStationsQueryOptions } from '#/lib/history.query'
 import { cn } from '#/lib/utils'
 import { getLocale } from '#/paraglide/runtime'
 import { m } from '#/paraglide/messages'
-
-/**
- * Days a station's prices have gone unchanged, when that's long enough that
- * they were probably not updated; undefined otherwise or while loading.
- */
-export function useStaleDays(id: string) {
-  const { data } = useQuery({
-    ...staleStationsQueryOptions,
-    select: ({ asOf, changedAt }) => {
-      const since = changedAt[id] as number | undefined
-      return since == null || asOf == null
-        ? undefined
-        : unchangedDays(since, asOf)
-    },
-  })
-  return data
-}
 
 /** Compact "Not updated · 12 d" mark, for rows and tight cards. */
 export function StaleTag({

@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import {
   angleDiff,
+  around,
   bearingDeg,
   distanceKm,
+  fitView,
   formatDistance,
   formatLatLng,
   indexRoute,
@@ -30,10 +32,37 @@ describe('geo', () => {
   })
 
   it('formats distances per locale', () => {
-    expect(formatDistance(0.43, 'fr')).toBe('430 m')
-    expect(formatDistance(3.24, 'fr')).toBe('3,2 km')
-    expect(formatDistance(3.24, 'en')).toBe('3.2 km')
-    expect(formatDistance(42.6, 'en')).toBe('43 km')
+    expect(formatDistance(0.43, 'fr')).toBe('430\u00a0m')
+    expect(formatDistance(3.24, 'fr')).toBe('3,2\u00a0km')
+    expect(formatDistance(3.24, 'en')).toBe('3.2\u00a0km')
+    expect(formatDistance(42.6, 'en')).toBe('43\u00a0km')
+  })
+
+  it('boxes everything within a distance', () => {
+    const [[west, south], [east, north]] = around(quebec, 10)
+    expect(distanceKm(quebec, { ...quebec, lat: north })).toBeCloseTo(10, 1)
+    expect(distanceKm(quebec, { ...quebec, lat: south })).toBeCloseTo(10, 1)
+    expect(distanceKm(quebec, { ...quebec, lng: west })).toBeCloseTo(10, 1)
+    expect(distanceKm(quebec, { ...quebec, lng: east })).toBeCloseTo(10, 1)
+  })
+
+  it('tells what a map shows once it is moved somewhere', () => {
+    const town = around(quebec, 10)
+    const [[west, south], [east, north]] = fitView(town, {
+      width: 600,
+      height: 300,
+      maxZoom: 14,
+    })
+    // As high as asked for, and as wide as the screen allows.
+    expect(south).toBeCloseTo(town[0][1], 6)
+    expect(north).toBeCloseTo(town[1][1], 6)
+    expect(east - west).toBeCloseTo(2 * (town[1][0] - town[0][0]), 2)
+    expect((west + east) / 2).toBeCloseTo(quebec.lng, 6)
+
+    // A single point: no closer than the zoom allows.
+    const at: [number, number] = [quebec.lng, quebec.lat]
+    const close = fitView([at, at], { width: 512, height: 512, maxZoom: 10 })
+    expect(close[1][0] - close[0][0]).toBeCloseTo(360 / 2 ** 10, 6)
   })
 
   it('round-trips URL coordinates', () => {

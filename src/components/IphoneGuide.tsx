@@ -1,3 +1,6 @@
+import { IconMail } from '@tabler/icons-react'
+import { Card } from '#/components/Card'
+import { PageTitle } from '#/components/layout/PageTitle'
 import { Button } from '#/components/ui/button'
 
 const email = 'olivierdeschenes9@gmail.com'
@@ -12,21 +15,18 @@ export function IphoneGuide({
   sections: Array<[string, string]>
 }) {
   return (
-    <article className="mx-auto max-w-2xl px-4 py-14 md:py-20">
-      <header className="grid justify-items-start gap-5 pb-10">
-        <h1 className="text-4xl font-semibold tracking-tighter md:text-5xl">
-          {title}
-        </h1>
-        <p className="leading-relaxed text-muted-foreground">{intro}</p>
-        <Button asChild variant="outline">
-          <a href={`mailto:${email}`}>{email}</a>
+    <article className="mx-auto grid max-w-3xl gap-4 px-4 pt-4 pb-12 sm:px-6 lg:pt-10">
+      <PageTitle title={title}>
+        <p className="max-w-prose text-lg leading-snug text-pretty">{intro}</p>
+        <Button asChild>
+          <a href={`mailto:${email}`}>
+            <IconMail data-icon="inline-start" />
+            {email}
+          </a>
         </Button>
-      </header>
+      </PageTitle>
       {sections.map(([heading, body]) => (
-        <section key={heading} className="space-y-2 border-t py-7">
-          <h2 className="text-lg font-semibold tracking-tight">{heading}</h2>
-          <p className="leading-relaxed text-muted-foreground">{body}</p>
-        </section>
+        <Card key={heading} title={heading} answer={body} />
       ))}
     </article>
   )
