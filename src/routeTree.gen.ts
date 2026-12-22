@@ -14,6 +14,8 @@ import { Route as MapRouteImport } from './routes/map'
 import { Route as SiteIndexRouteImport } from './routes/_site/index'
 import { Route as SiteChangelogRouteImport } from './routes/_site/changelog'
 import { Route as SiteHistoryRouteImport } from './routes/_site/history'
+import { Route as SitePrivacyRouteImport } from './routes/_site/privacy'
+import { Route as SiteSupportRouteImport } from './routes/_site/support'
 import { Route as ApiSnapshotRouteImport } from './routes/api/snapshot'
 
 const SiteRoute = SiteRouteImport.update({
@@ -40,6 +42,16 @@ const SiteHistoryRoute = SiteHistoryRouteImport.update({
   path: '/history',
   getParentRoute: () => SiteRoute,
 } as any)
+const SitePrivacyRoute = SitePrivacyRouteImport.update({
+  id: '/privacy',
+  path: '/privacy',
+  getParentRoute: () => SiteRoute,
+} as any)
+const SiteSupportRoute = SiteSupportRouteImport.update({
+  id: '/support',
+  path: '/support',
+  getParentRoute: () => SiteRoute,
+} as any)
 const ApiSnapshotRoute = ApiSnapshotRouteImport.update({
   id: '/api/snapshot',
   path: '/api/snapshot',
@@ -51,12 +63,16 @@ export interface FileRoutesByFullPath {
   '/map': typeof MapRoute
   '/changelog': typeof SiteChangelogRoute
   '/history': typeof SiteHistoryRoute
+  '/privacy': typeof SitePrivacyRoute
+  '/support': typeof SiteSupportRoute
   '/api/snapshot': typeof ApiSnapshotRoute
 }
 export interface FileRoutesByTo {
   '/map': typeof MapRoute
   '/changelog': typeof SiteChangelogRoute
   '/history': typeof SiteHistoryRoute
+  '/privacy': typeof SitePrivacyRoute
+  '/support': typeof SiteSupportRoute
   '/api/snapshot': typeof ApiSnapshotRoute
   '/': typeof SiteIndexRoute
 }
@@ -66,20 +82,38 @@ export interface FileRoutesById {
   '/map': typeof MapRoute
   '/_site/changelog': typeof SiteChangelogRoute
   '/_site/history': typeof SiteHistoryRoute
+  '/_site/privacy': typeof SitePrivacyRoute
+  '/_site/support': typeof SiteSupportRoute
   '/api/snapshot': typeof ApiSnapshotRoute
   '/_site/': typeof SiteIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/map' | '/changelog' | '/history' | '/api/snapshot'
+  fullPaths:
+    | '/'
+    | '/map'
+    | '/changelog'
+    | '/history'
+    | '/privacy'
+    | '/support'
+    | '/api/snapshot'
   fileRoutesByTo: FileRoutesByTo
-  to: '/map' | '/changelog' | '/history' | '/api/snapshot' | '/'
+  to:
+    | '/map'
+    | '/changelog'
+    | '/history'
+    | '/privacy'
+    | '/support'
+    | '/api/snapshot'
+    | '/'
   id:
     | '__root__'
     | '/_site'
     | '/map'
     | '/_site/changelog'
     | '/_site/history'
+    | '/_site/privacy'
+    | '/_site/support'
     | '/api/snapshot'
     | '/_site/'
   fileRoutesById: FileRoutesById
@@ -127,6 +161,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SiteHistoryRouteImport
       parentRoute: typeof SiteRoute
     }
+    '/_site/privacy': {
+      id: '/_site/privacy'
+      path: '/privacy'
+      fullPath: '/privacy'
+      preLoaderRoute: typeof SitePrivacyRouteImport
+      parentRoute: typeof SiteRoute
+    }
+    '/_site/support': {
+      id: '/_site/support'
+      path: '/support'
+      fullPath: '/support'
+      preLoaderRoute: typeof SiteSupportRouteImport
+      parentRoute: typeof SiteRoute
+    }
     '/api/snapshot': {
       id: '/api/snapshot'
       path: '/api/snapshot'
@@ -140,12 +188,16 @@ declare module '@tanstack/react-router' {
 interface SiteRouteChildren {
   SiteChangelogRoute: typeof SiteChangelogRoute
   SiteHistoryRoute: typeof SiteHistoryRoute
+  SitePrivacyRoute: typeof SitePrivacyRoute
+  SiteSupportRoute: typeof SiteSupportRoute
   SiteIndexRoute: typeof SiteIndexRoute
 }
 
 const SiteRouteChildren: SiteRouteChildren = {
   SiteChangelogRoute: SiteChangelogRoute,
   SiteHistoryRoute: SiteHistoryRoute,
+  SitePrivacyRoute: SitePrivacyRoute,
+  SiteSupportRoute: SiteSupportRoute,
   SiteIndexRoute: SiteIndexRoute,
 }
 

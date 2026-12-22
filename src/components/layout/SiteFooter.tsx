@@ -22,6 +22,12 @@ export function SiteFooter() {
         </span>
         {/* Phones have no room for it in the header. */}
         <LocaleSwitcher className="sm:hidden" />
+        <Link to="/support" className={linkClass}>
+          {m.support_title()}
+        </Link>
+        <Link to="/privacy" className={linkClass}>
+          {m.privacy_title()}
+        </Link>
         {site.repository && (
           <a href={site.repository} className={linkClass}>
             {m.footer_source()}

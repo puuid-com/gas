@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.16.0] - 2026-12-22
+
+### Added
+
+- Find iPhone help in English and French, including how to set up widgets, stop price alerts and manage your location data.
+
 ## [1.15.2] - 2026-12-21
 
 ### Fixed
