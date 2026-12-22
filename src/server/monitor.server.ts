@@ -74,10 +74,10 @@ export async function monitor(env: Env & AppleKeys, now: number) {
     .run()
   const due = db
     .prepare(
-      'SELECT * FROM price_alerts WHERE checked < ?1 ORDER BY checked LIMIT 20',
+      'SELECT * FROM price_alerts WHERE checked < ?1 ORDER BY checked LIMIT 5',
     )
     .bind(now)
-  let batch = await due.all<Device>()
+  const batch = await due.all<Device>()
   if (!batch.results.length) return
   const [feed, stale, deliver] = await Promise.all([
     fetchStations(),
@@ -93,28 +93,22 @@ export async function monitor(env: Env & AppleKeys, now: number) {
       .map((s) => [s.id, s]),
   )
   let failures = 0
-  while (batch.results.length) {
-    for (const device of batch.results) {
-      const p = preferences.parse(JSON.parse(device.preferences))
-      const previous: AlertState = JSON.parse(device.state)
-      // Include the price already in force at the start of the window.
-      const { state, notice } = await evaluate(
-        p,
-        previous,
-        stations,
-        now,
-        async (id, price) => {
-          const row = await db
-            .prepare(
-              `SELECT min(${p.fuel}) AS low FROM price_changes
+  async function checkDevice(device: Device) {
+    const p = preferences.parse(JSON.parse(device.preferences))
+    const previous: AlertState = JSON.parse(device.state)
+    // Include the price already in force at the start of the window.
+    const [{ state, notice }, claim] = await Promise.all([
+      evaluate(p, previous, stations, now, async (id, price) => {
+        const row = await db
+          .prepare(
+            `SELECT min(${p.fuel}) AS low FROM price_changes
           WHERE station_id=?1 AND at >= (SELECT max(at) FROM price_changes WHERE station_id=?1 AND at<=?2)`,
-            )
-            .bind(id, now - 30 * DAY)
-            .first<{ low: number | null }>()
-          return row?.low != null && price <= row.low
-        },
-      )
-      const claim = await db
+          )
+          .bind(id, now - 30 * DAY)
+          .first<{ low: number | null }>()
+        return row?.low != null && price <= row.low
+      }),
+      db
         .prepare(
           'UPDATE price_alerts SET checked=?1 WHERE owner=?2 AND checked=?3 AND updated=?4 AND preferences=?5 AND token=?6',
         )
@@ -126,33 +120,39 @@ export async function monitor(env: Env & AppleKeys, now: number) {
           device.preferences,
           device.token,
         )
-        .run()
-      if (!claim.meta.changes) continue
-      if (notice) {
-        try {
-          if (!(await deliver(device.token, p.sandbox, notice, p.fuel))) {
-            await db
-              .prepare('DELETE FROM price_alerts WHERE owner=?1 AND token=?2')
-              .bind(device.owner, device.token)
-              .run()
-            continue
-          }
-        } catch {
-          failures++
-          continue
+        .run(),
+    ])
+    if (!claim.meta.changes) return
+    if (notice) {
+      try {
+        if (!(await deliver(device.token, p.sandbox, notice, p.fuel))) {
+          await db
+            .prepare('DELETE FROM price_alerts WHERE owner=?1 AND token=?2')
+            .bind(device.owner, device.token)
+            .run()
+          return
         }
+      } catch {
+        failures++
+        return
       }
-      const encoded = JSON.stringify(state)
-      if (encoded !== device.state)
-        await db
-          .prepare(
-            'UPDATE price_alerts SET state=?1 WHERE owner=?2 AND checked=?3 AND preferences=?4',
-          )
-          .bind(encoded, device.owner, now, device.preferences)
-          .run()
     }
-    if (batch.results.length < 20) break
-    batch = await due.all<Device>()
+    const encoded = JSON.stringify(state)
+    if (encoded !== device.state)
+      await db
+        .prepare(
+          'UPDATE price_alerts SET state=?1 WHERE owner=?2 AND checked=?3 AND preferences=?4',
+        )
+        .bind(encoded, device.owner, now, device.preferences)
+        .run()
   }
+  async function checkPage(devices: Array<Device>): Promise<void> {
+    await Promise.all(devices.map(checkDevice))
+    if (devices.length === 5) {
+      const next = await due.all<Device>()
+      await checkPage(next.results)
+    }
+  }
+  await checkPage(batch.results)
   if (failures) throw new Error('Failed price notifications: ' + failures)
 }

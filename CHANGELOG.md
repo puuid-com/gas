@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.15.1] - 2026-12-21
+
+### Fixed
+
+- Price alerts can reach you sooner when several people are watching the same price change.
+
 ## [1.15.0] - 2026-12-21
 
 ### Added
