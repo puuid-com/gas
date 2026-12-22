@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.18.0] - 2026-12-22
+
+### Added
+
+- See what this website remembers about you and which services it uses. The privacy page now covers the site as well as the iPhone app.
+
 ## [1.17.1] - 2026-12-22
 
 ### Fixed

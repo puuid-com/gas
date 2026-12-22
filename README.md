@@ -62,7 +62,12 @@ position out of the URL.
 Trips use two free, keyless public services straight from the browser: Komoot's
 Photon for place search and the OSRM demo server for driving routes. Both are
 fair-use with no uptime guarantee; `src/lib/places.ts` and `src/lib/routing.ts`
-are the only files to change to swap providers.
+are the only code to change to swap providers.
+
+The privacy page (`privacy_web_*` in `messages/`) says what the cookie and the
+browser keep and names every outside service: change it whenever that changes.
+Cloudflare adds its visit counter and a cookie against bots to the pages it
+serves, so check a real visit, not only the code.
 
 ## Stack
 
@@ -97,6 +102,8 @@ one typeface (Radio Canada). The tokens are in `src/styles.css`.
 - Green and red only ever mean cheap and expensive, never alone: a word, an
   arrow or the number says it too.
 - Phones first, with everything reachable by the thumb.
+- Light and dark both matter: look at a change in the two. Nothing moves unless
+  it tells you something.
 
 ## Price history
 

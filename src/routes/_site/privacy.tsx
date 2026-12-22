@@ -23,6 +23,8 @@ function Privacy() {
         [m.privacy_alerts_title(), m.privacy_alerts_body()],
         [m.privacy_retention_title(), m.privacy_retention_body()],
         [m.privacy_services_title(), m.privacy_services_body()],
+        [m.privacy_web_title(), m.privacy_web_body()],
+        [m.privacy_web_maps_title(), m.privacy_web_maps_body()],
         [m.privacy_contact_title(), m.privacy_contact_body()],
       ]}
     />

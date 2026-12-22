@@ -367,7 +367,7 @@
   "support_prices_title": "Pourquoi le prix à la pompe est-il différent?",
   "support_prices_body": "Les prix proviennent de la Régie de l’énergie du Québec. Une mise à jour peut prendre du temps. Vérifiez le carburant sélectionné et le prix sur place. Pour signaler un écart, indiquez la station, le carburant et l’heure.",
   "privacy_title": "Confidentialité",
-  "privacy_intro": "Politique du 22 décembre 2026 pour Gas sur iPhone et ses widgets. Olivier Deschênes répond à vos questions et demandes d’accès, de correction ou de suppression.",
+  "privacy_intro": "Politique du 22 décembre 2026 pour ce site web, Gas sur iPhone et ses widgets. Olivier Deschênes répond à vos questions et demandes d’accès, de correction ou de suppression.",
   "privacy_device_title": "Sur votre iPhone",
   "privacy_device_body": "Aucun compte n’est requis. Gas conserve vos favoris, vos zones, vos réglages et des données de prix sur votre appareil. Les widgets partagent ces données et peuvent utiliser votre dernière position connue. Gas ne vend pas vos données et ne vous suit pas à des fins publicitaires.",
   "privacy_location_title": "Position et trajets",
@@ -376,8 +376,12 @@
   "privacy_alerts_body": "Pour envoyer les alertes via Apple, Gas conserve chez Cloudflare le jeton de notification de l’appareil, un identifiant d’installation haché, les identifiants des stations surveillées, vos règles, votre langue, le carburant, le volume et l’état des alertes. Ces stations peuvent révéler une zone approximative. Le service d’alertes ne reçoit ni vos coordonnées GPS ni les noms de vos zones.",
   "privacy_retention_title": "Suppression des alertes",
   "privacy_retention_body": "Pour supprimer votre abonnement du serveur, désactivez les alertes de prix dans Gas avec une connexion Internet et attendez la confirmation. Supprimer l’app ou couper les notifications dans iOS ne suffit pas à supprimer immédiatement l’abonnement. Le service supprime les abonnements non renouvelés depuis plus de 90 jours.",
-  "privacy_services_title": "Services externes et partage",
+  "privacy_services_title": "Services externes et partage sur iPhone",
   "privacy_services_body": "Gas demande les prix à la Régie de l’énergie du Québec et l’historique à gas.puuid.com selon votre sélection. Les services en ligne reçoivent votre adresse IP. Apple traite les recherches de lieux et les demandes d’itinéraire, qui peuvent inclure votre position. L’app de navigation choisie reçoit les destinations demandées. Si vous partagez un trajet ou un fichier, les destinataires choisis voient son contenu.",
+  "privacy_web_title": "Sur ce site web",
+  "privacy_web_body": "La page d’accueil devine votre ville à partir de votre connexion Internet et ne l’enregistre pas. Si vous choisissez une ville, une région ou un carburant, un témoin (cookie) s’en souvient pendant un an. Vos réglages et les huit dernières adresses de vos trajets restent dans votre navigateur. Le site n’a pas de publicité. Cloudflare, qui l’héberge, compte les visites sans témoin et garde un témoin jusqu’à un an pour repérer les robots.",
+  "privacy_web_maps_title": "Position, carte et trajets sur ce site web",
+  "privacy_web_maps_body": "Avec votre accord, le site utilise votre position pour trouver les stations à proximité. Nous recevons seulement votre ville, jamais votre position exacte. Votre navigateur va chercher les prix à la Régie de l’énergie du Québec et la carte chez OpenFreeMap, qui peut voir quelle zone vous regardez. Photon reçoit les adresses que vous cherchez, et votre secteur approximatif si votre position est activée. OSRM reçoit le départ et l’arrivée de vos trajets, et le départ peut être votre position exacte. Tous ces services reçoivent votre adresse IP. Le lien d’un trajet contient ses adresses : toute personne à qui vous l’envoyez peut les voir.",
   "privacy_contact_title": "Courriels d’assistance",
   "privacy_contact_body": "Si vous nous écrivez, nous utilisons votre adresse et le contenu du message pour traiter votre demande. Évitez de joindre des renseignements personnels inutiles. Vous pouvez demander la suppression de votre correspondance."
 }

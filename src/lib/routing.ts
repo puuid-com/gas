@@ -4,7 +4,8 @@ import type { LngLat, RouteLine } from './geo'
 
 /**
  * Project OSRM's public demo server: no key, CORS-enabled, fair use with no
- * uptime guarantee. Swapping providers only touches this file.
+ * uptime guarantee. Swapping providers only touches this file and the privacy
+ * page, which names them.
  */
 const OSRM_URL = 'https://router.project-osrm.org/route/v1/driving/'
 
