@@ -1,4 +1,13 @@
-import { IconChevronDown, IconMapPinFilled } from '@tabler/icons-react'
+import {
+  IconBriefcase,
+  IconChevronDown,
+  IconHeart,
+  IconHistory,
+  IconHome,
+  IconMapPin,
+  IconMapPinFilled,
+  IconSettings,
+} from '@tabler/icons-react'
 import type { ComponentType } from 'react'
 
 import { BeforeAfter, Chip, Figure, Footer, Header, Shot } from './kit'
@@ -20,6 +29,24 @@ import { m } from '#/paraglide/messages'
 // and reuse the `m.*` labels the real UI shows. Tooling, docs and refactor
 // releases get none. `previews.test.ts` checks every key is a real release.
 export const previews: Record<string, ComponentType> = {
+  '1.18.1': () => (
+    <Figure>
+      <BeforeAfter
+        className="grid gap-3 bg-card p-4"
+        before={<OnYourPhone kept={KEPT} />}
+        after={
+          <OnYourPhone
+            kept={{
+              ...KEPT,
+              recents: IconHistory,
+              home: IconHome,
+              work: IconBriefcase,
+            }}
+          />
+        }
+      />
+    </Figure>
+  ),
   '1.18.0': () => (
     <Figure>
       <Shot className="grid gap-1.5 bg-card p-4">
@@ -739,6 +766,31 @@ export const previews: Record<string, ComponentType> = {
       />
     </Figure>
   ),
+}
+
+const KEPT = { favorites: IconHeart, areas: IconMapPin, settings: IconSettings }
+
+/** What the privacy page says the iPhone app keeps, one icon each. */
+function OnYourPhone({
+  kept,
+}: {
+  kept: Record<string, ComponentType<{ className?: string }>>
+}) {
+  return (
+    <>
+      <strong className="text-base">{m.privacy_device_title()}</strong>
+      <div className="flex gap-2">
+        {Object.entries(kept).map(([name, Icon]) => (
+          <span
+            key={name}
+            className="grid size-8 place-items-center rounded-lg bg-muted"
+          >
+            <Icon className="size-4" />
+          </span>
+        ))}
+      </div>
+    </>
+  )
 }
 
 // The front page's town button.

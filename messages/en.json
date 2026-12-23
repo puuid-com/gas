@@ -369,7 +369,7 @@
   "privacy_title": "Privacy policy",
   "privacy_intro": "This policy covers this website, Gas for iPhone and its widgets as of December 22, 2026. Contact Olivier Deschênes with questions or requests to access, correct or delete your data.",
   "privacy_device_title": "On your iPhone",
-  "privacy_device_body": "No account is required. Gas stores favorites, saved areas, settings and cached prices on your device. Widgets share this data and can use your last known location. Gas does not sell your data or track you for advertising.",
+  "privacy_device_body": "No account is required. Gas stores your favorites, saved areas, recent places, settings and cached prices on your device, along with your home and work addresses if you add them. Widgets use your favorites, saved areas and settings, and can use your last known location. Gas does not sell your data or track you for advertising.",
   "privacy_location_title": "Location and trips",
   "privacy_location_body": "With permission, Gas uses your location to compare nearby stations and can continue in the background during a drive you start. End the drive or revoke location access in iPhone Settings. You can also select a city manually.",
   "privacy_alerts_title": "Optional price alerts",

@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.18.1] - 2026-12-22
+
+### Changed
+
+- See what Gas for iPhone does with your home and work addresses: it saves them on your phone, not on our server. The privacy page also lists recent places and says what widgets use.
+
 ## [1.18.0] - 2026-12-22
 
 ### Added
