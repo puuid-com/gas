@@ -174,6 +174,15 @@ export function formatHour(hour: number, locale: string) {
   )
 }
 
+/** Unix seconds → "7 h 33" (fr) / "7:33 a.m." (en), kept on one line. */
+export const formatTime = (seconds: number, locale: string) =>
+  dateFormat(locale === 'fr' ? 'fr-CA' : hourLocale(locale), 'hm', {
+    hour: 'numeric',
+    minute: '2-digit',
+  })
+    .format(new Date(seconds * 1000))
+    .replaceAll(/\s/g, '\u00a0')
+
 /** 0 → "Monday" / "lundi", 6 → "Sunday"; short for column headings. */
 export function formatWeekday(
   weekday: number,

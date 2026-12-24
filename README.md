@@ -45,8 +45,8 @@ one (fuel, town) carries over to the others.
   station) and one question per card, each with its answer in a sentence: is it
   high, what did each place charge hour by hour, when does it usually drop,
   where is it going, where is it cheaper. The hours are strips, one row for each
-  region, town or station of the place, or for each day of a station. The
-  daily averages, every check and the CSV files are under "numbers". A Worker
+  region, town or station of the place, or for each day of a station, under the
+  sun's way through the same hours, worked out on the device. The daily averages, every check and the CSV files are under "numbers". A Worker
   cron checks every station once an hour and saves the prices that moved to D1,
   with the medians; a year is kept. Whether a price is low, usual or high is
   where it falls among those of the past 30 days, each counting for as long as
@@ -158,6 +158,7 @@ tunnel.
   week, worked out from the saved prices
 - `src/lib/price-strips.ts`: the hour-by-hour strips: their order, their colours
   and the days of a station
+- `src/lib/sun.ts`: how high the sun is, and when it rises and sets
 - `src/lib/price-analysis.ts`: daily comparisons, statistics and CSV export
 - `src/server/history.ts`: D1 snapshot job and history queries; exposed as
   server functions in `src/lib/history.functions.ts`

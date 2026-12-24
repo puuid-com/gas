@@ -6,11 +6,12 @@ import { Button } from '#/components/ui/button'
 import { ToggleGroup, ToggleGroupItem } from '#/components/ui/toggle-group'
 import { useHistorySearch, usePickPlace } from '#/hooks/use-history-search'
 import { useCostco } from '#/hooks/use-costco'
-import { formatDay, formatWeekday } from '#/lib/format'
+import { useMiddleOf } from '#/hooks/use-stations'
+import { formatDay, formatTime, formatWeekday } from '#/lib/format'
 import { DAY } from '#/lib/history'
 import { placeHoursQueryOptions } from '#/lib/history.query'
 import { cents, hourName, price } from '#/lib/i18n'
-import { clock, weekdayOf } from '#/lib/price-patterns'
+import { clock, dayStart, weekdayOf } from '#/lib/price-patterns'
 import {
   dayStrips,
   lowestStretch,
@@ -18,8 +19,10 @@ import {
   stripScale,
 } from '#/lib/price-strips'
 import { isCostco } from '#/lib/stations'
+import { skyOfDay, skyOver, sunTimes } from '#/lib/sun'
 import { m } from '#/paraglide/messages'
 import { getLocale } from '#/paraglide/runtime'
+import type { LngLat } from '#/lib/geo'
 import type { PricePoint } from '#/lib/history'
 import type { dailySwing } from '#/lib/price-patterns'
 import type { Strip } from '#/lib/price-strips'
@@ -66,6 +69,7 @@ function PlaceHoursCard({
     placeHoursQueryOptions({ fuel, region, city }),
   )
   const costco = useCostco()
+  const place = useMiddleOf({ region, city })
   const [hours, setHours] = useState(PERIODS[0])
   const [all, setAll] = useState(false)
   const strips = placeStrips(data, hours).filter(
@@ -83,6 +87,9 @@ function PlaceHoursCard({
       : hourName(time.hour)
   }
   const every = hours > 24 ? 12 : 6
+  // Each strip begins on the hour, whatever the minute of the checks.
+  const from = (Math.floor(data.to / HOUR) - hours + 1) * HOUR
+  const sky = place ? skyOver(from, hours, place) : null
   return (
     <Card
       title={m.strips_title()}
@@ -108,6 +115,15 @@ function PlaceHoursCard({
         label={m.strips_title()}
         names="13.5rem"
         rest={m.strips_now()}
+        sun={
+          place === null
+            ? undefined
+            : {
+                name: <SunName noon={clock(data.to).noon} place={place} />,
+                sky,
+                now: (data.to - from) / HOUR,
+              }
+        }
         scale={stripScale(strips.map((s) => s.prices))}
         hourTitle={(hour) => moment(hour, 'short')}
         marks={Array.from({ length: hours }, (_, hour) => hour).flatMap(
@@ -129,6 +145,7 @@ function PlaceHoursCard({
           prices: strip.prices,
           rest: strip.now,
           faded: strip.stale,
+          turns: sky?.turns,
         }))}
       />
       {strips.length > SHOWN && (
@@ -208,6 +225,31 @@ function PlaceName({
   )
 }
 
+/** When the sun rises and sets that day, once we know where. */
+function SunName({ noon, place }: { noon: number; place?: LngLat }) {
+  const locale = getLocale()
+  const times = place && sunTimes(noon, place)
+  const text = times && {
+    rise: formatTime(times.rise, locale),
+    set: formatTime(times.set, locale),
+  }
+  return (
+    <div className="flex items-baseline gap-x-1.5 leading-snug whitespace-nowrap sm:block">
+      <span aria-hidden className="block text-[15px] font-semibold">
+        {m.strips_sun()}
+      </span>
+      {text && (
+        <>
+          <span aria-hidden className="block text-[13px] text-muted-foreground">
+            {m.strips_sun_times(text)}
+          </span>
+          <span className="sr-only">{m.strips_sun_text(text)}</span>
+        </>
+      )}
+    </div>
+  )
+}
+
 /** One station, day by day: when it drops, and how low. */
 function StationDaysCard({
   points,
@@ -217,8 +259,10 @@ function StationDaysCard({
   swing: ReturnType<typeof dailySwing>
 }) {
   const locale = getLocale()
+  const place = useMiddleOf({ station: useHistorySearch().station })
   const days = dayStrips(points)
-  const today = clock(points[points.length - 1].at).noon
+  const last = points[points.length - 1].at
+  const today = clock(last).noon
   const dayName = (at: number) =>
     at === today
       ? m.history_today()
@@ -245,8 +289,17 @@ function StationDaysCard({
     >
       <Strips
         label={m.hours_title()}
-        names="7rem"
+        names="9rem"
         rest={m.history_lowest()}
+        sun={
+          place === null
+            ? undefined
+            : {
+                name: <SunName noon={today} place={place} />,
+                sky: place ? skyOfDay(today, place) : null,
+                now: (last - dayStart(today)) / HOUR,
+              }
+        }
         scale={stripScale(days.map((d) => d.prices))}
         hourTitle={hourName}
         marks={[6, 12, 18].map((hour) => ({ hour, label: hourName(hour) }))}
@@ -260,6 +313,7 @@ function StationDaysCard({
           ),
           prices: day.prices,
           rest: day.low,
+          turns: place ? skyOfDay(day.at, place).turns : undefined,
         }))}
       />
     </Card>

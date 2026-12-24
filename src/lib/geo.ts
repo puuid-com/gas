@@ -19,6 +19,14 @@ export function distanceKm(a: LngLat, b: LngLat) {
   return 2 * EARTH_RADIUS_KM * Math.asin(Math.min(1, Math.sqrt(h)))
 }
 
+/** The average of some points: close enough to the middle of a place. */
+export function middleOf(points: ReadonlyArray<LngLat>): LngLat | null {
+  if (!points.length) return null
+  const average = (key: keyof LngLat) =>
+    points.reduce((sum, point) => sum + point[key], 0) / points.length
+  return { lng: average('lng'), lat: average('lat') }
+}
+
 /** Initial compass bearing from `a` to `b`, 0–360° (0 = north). */
 export function bearingDeg(a: LngLat, b: LngLat) {
   const dLng = rad(b.lng - a.lng)

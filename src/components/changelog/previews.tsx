@@ -21,6 +21,7 @@ import { formatDistance } from '#/lib/geo'
 import { getLocale } from '#/paraglide/runtime'
 import { fuelLabel, hourName } from '#/lib/i18n'
 import { FUELS } from '#/lib/stations'
+import { skyOfDay } from '#/lib/sun'
 import { cn } from '#/lib/utils'
 import { m } from '#/paraglide/messages'
 
@@ -30,34 +31,14 @@ import { m } from '#/paraglide/messages'
 // and reuse the `m.*` labels the real UI shows. Tooling, docs and refactor
 // releases get none. `previews.test.ts` checks every key is a real release.
 export const previews: Record<string, ComponentType> = {
+  '1.20.0': () => (
+    <Figure>
+      <HourlyShot sun />
+    </Figure>
+  ),
   '1.19.0': () => (
     <Figure>
-      <Shot className="grid gap-3 bg-card p-4">
-        <div className="flex items-center justify-between gap-3">
-          <strong className="text-base">{m.strips_title()}</strong>
-          <Chip>{m.strips_hours({ hours: 24 })}</Chip>
-        </div>
-        <Strips
-          label={m.strips_title()}
-          names="5.5rem"
-          rest={m.strips_now()}
-          scale={{ middle: 142.9, extent: 8 }}
-          hourTitle={hourName}
-          marks={[6, 12, 18].map((hour) => ({ hour, label: hourName(hour) }))}
-          rows={HOURLY.map(([name, ...stretch]) => {
-            const prices = stretch.flatMap(([price, hours]) =>
-              Array.from({ length: hours }, () => price),
-            )
-            return {
-              id: name,
-              label: name,
-              name: <strong className="text-sm">{name}</strong>,
-              prices,
-              rest: prices[prices.length - 1],
-            }
-          })}
-        />
-      </Shot>
+      <HourlyShot />
     </Figure>
   ),
   '1.18.1': () => (
@@ -871,6 +852,51 @@ const HOURLY: ReadonlyArray<
   ['Esso', [159.9, 9], [148.9, 5], [142.9, 10]],
   ['Ultramar', [158.9, 11], [144.9, 13]],
 ]
+
+/** A town's strips from midnight to midnight, on the day of the release. */
+function HourlyShot({ sun }: { sun?: boolean }) {
+  const noon = Date.UTC(2026, 11, 24, 17) / 1000
+  const place = { lat: 45.56, lng: -73.89 }
+  const sky = sun ? skyOfDay(noon, place) : null
+  return (
+    <Shot className="grid gap-3 bg-card p-4">
+      <div className="flex items-center justify-between gap-3">
+        <strong className="text-base">{m.strips_title()}</strong>
+        <Chip>{m.strips_hours({ hours: 24 })}</Chip>
+      </div>
+      <Strips
+        label={m.strips_title()}
+        names="5.5rem"
+        rest={m.strips_now()}
+        sun={
+          sky
+            ? {
+                name: <strong className="text-sm">{m.strips_sun()}</strong>,
+                sky,
+                now: 14,
+              }
+            : undefined
+        }
+        scale={{ middle: 142.9, extent: 8 }}
+        hourTitle={hourName}
+        marks={[6, 12, 18].map((hour) => ({ hour, label: hourName(hour) }))}
+        rows={HOURLY.map(([name, ...stretch]) => {
+          const prices = stretch.flatMap(([price, hours]) =>
+            Array.from({ length: hours }, () => price),
+          )
+          return {
+            id: name,
+            label: name,
+            name: <strong className="text-sm">{name}</strong>,
+            prices,
+            rest: prices[prices.length - 1],
+            turns: sky?.turns,
+          }
+        })}
+      />
+    </Shot>
+  )
+}
 
 // Twelve days' highest and lowest prices, from the top of the picture.
 const DAILY_RANGES = [

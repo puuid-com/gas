@@ -48,6 +48,9 @@ export function clock(at: number) {
   }
 }
 
+/** Midnight in Quebec, from the noon of that day. */
+export const dayStart = (noon: number) => noon - 17 * 3600 - quebecOffset(noon)
+
 /** Day of the week a day falls on, by its noon: 0 is Monday. */
 export const weekdayOf = (noon: number) =>
   (new Date(noon * 1000).getUTCDay() + 6) % 7

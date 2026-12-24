@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.20.0] - 2026-12-24
+
+### Added
+
+- See the sun rise and set over the prices in Stats. The strips now start with the sky at each hour, dark at night and light by day, with the times of sunrise and sunset.
+- Compare any price with the daylight. Two marks across every strip show when the sun came up and went down there, and the sun follows the hour you pick.
+
 ## [1.19.0] - 2026-12-24
 
 ### Added

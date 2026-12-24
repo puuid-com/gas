@@ -74,6 +74,10 @@
   --sky-high-end: #ffeadb;
   --hill-high-far: #f1ac93;
   --hill-high-near: #d98a73;
+  /* The sky over the hours of a day. */
+  --sun-night: #2b3a63;
+  --sun-dusk: #fbc19c;
+  --sun-day: #a8d5f7;
 }
 
 .dark {
@@ -130,6 +134,9 @@
   --sky-high-end: #6b3434;
   --hill-high-far: #4a2733;
   --hill-high-near: #341d2a;
+  --sun-night: #0a1120;
+  --sun-dusk: #6b4348;
+  --sun-day: #2c547c;
 }
 
 @theme inline {

@@ -1,9 +1,11 @@
 import { useRef, useState } from 'react'
+import { SkyBand } from '#/components/charts/Sky'
 import { stretches } from '#/lib/price-strips'
 import { price } from '#/lib/i18n'
 import { cn } from '#/lib/utils'
 import { m } from '#/paraglide/messages'
 import type { StripScale } from '#/lib/price-strips'
+import type { Sky } from '#/lib/sun'
 
 export interface StripRow {
   id: string | number
@@ -15,6 +17,16 @@ export interface StripRow {
   /** The price beside the strip until an hour is picked. */
   rest: number
   faded?: boolean
+  /** When the sun rises or sets, in hours from the start. */
+  turns?: ReadonlyArray<number>
+}
+
+export interface StripSun {
+  name: React.ReactNode
+  /** Null while it isn't known where the place is. */
+  sky: Sky | null
+  /** Where the sun is until an hour is picked, in hours from the start. */
+  now: number
 }
 
 const COLUMNS =
@@ -32,6 +44,7 @@ const PRICE = 'col-start-2 text-right sm:col-start-3'
 export function Strips({
   label,
   rows,
+  sun,
   scale,
   marks,
   rest,
@@ -41,6 +54,8 @@ export function Strips({
   /** Names the chart for people who can't see it. */
   label: string
   rows: ReadonlyArray<StripRow>
+  /** The sun over the same hours, above the rows. */
+  sun?: StripSun
   scale: StripScale
   marks: ReadonlyArray<{ hour: number; label: string; strong?: boolean }>
   /** What the prices on the right are until an hour is picked. */
@@ -139,6 +154,20 @@ export function Strips({
           ))}
         </div>
       </div>
+      {sun && (
+        <div className={cn(COLUMNS, 'mb-2.5 gap-y-1 sm:mb-1')}>
+          <div className="col-start-1 row-start-1 min-w-0">{sun.name}</div>
+          {sun.sky ? (
+            <SkyBand
+              sky={sun.sky}
+              hour={active == null ? sun.now : active + 0.5}
+              className={cn(STRIP, 'relative h-11')}
+            />
+          ) : (
+            <span className={cn(STRIP, 'h-11 rounded-[5px] bg-muted')} />
+          )}
+        </div>
+      )}
       <ol className="grid gap-2.5 sm:gap-1">
         {rows.map((row) => (
           <li key={row.id} className={cn(COLUMNS, 'gap-y-1')}>
@@ -166,6 +195,9 @@ export function Strips({
                     {price(value)}
                   </span>
                 </span>
+              ))}
+              {row.turns?.map((hour) => (
+                <Turn key={hour} left={at(hour)} />
               ))}
               {active != null && (
                 <span
@@ -205,6 +237,17 @@ export function Strips({
     </div>
   )
 }
+
+/** Sunrise or sunset, above and below the price so both can be read. */
+const Turn = ({ left }: { left: string }) => (
+  <span
+    className="pointer-events-none absolute -inset-y-0.5 flex w-px -translate-x-1/2 flex-col justify-between"
+    style={{ left }}
+  >
+    <span className="h-2 bg-foreground/60" />
+    <span className="h-2 bg-foreground/60" />
+  </span>
+)
 
 /** Grey in the middle, greener the cheaper and redder the dearer. */
 function colourOf(value: number, { middle, extent }: StripScale) {

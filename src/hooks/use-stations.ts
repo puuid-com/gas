@@ -3,7 +3,7 @@ import { useSelector } from '@tanstack/react-store'
 import { useAppSearch } from '#/hooks/use-app-search'
 import { useStaleStations } from '#/hooks/use-stale'
 import { groupCities } from '#/lib/cities'
-import { boundsOf } from '#/lib/geo'
+import { boundsOf, middleOf } from '#/lib/geo'
 import { matchStations } from '#/lib/station-search'
 import { isCostco } from '#/lib/stations'
 import { stationsQueryOptions } from '#/lib/stations.query'
@@ -11,7 +11,7 @@ import { computeFuelStats } from '#/lib/pricing'
 import { mapStore } from '#/stores/map'
 import { prefsStore } from '#/stores/prefs'
 import type { City } from '#/lib/cities'
-import type { Bounds } from '#/lib/geo'
+import type { Bounds, LngLat } from '#/lib/geo'
 import type { FuelStats, StaleIds } from '#/lib/pricing'
 import type { Fuel, Station, StationsData } from '#/lib/stations'
 
@@ -82,6 +82,27 @@ export function getCities(stations: ReadonlyArray<Station>) {
   let cities = citiesCache.get(stations)
   if (!cities) citiesCache.set(stations, (cities = groupCities(stations)))
   return cities
+}
+
+/**
+ * Where a station, a town, a region or all of Quebec is, by its stations.
+ * Undefined until the live prices arrive, null when none of them is there.
+ */
+export function useMiddleOf({
+  region,
+  city,
+  station,
+}: {
+  region?: string
+  city?: string
+  station?: string
+}): LngLat | null | undefined {
+  const { data, isPending } = useStationFeed()
+  if (isPending) return undefined
+  if (!data) return null
+  if (station) return data.byId.get(station) ?? null
+  if (city) return middleOf(getCities(data.stations).get(city)?.stations ?? [])
+  return middleOf(data.stations.filter((s) => !region || s.region === region))
 }
 
 /** A town or a region, and what the map shows of it. */
