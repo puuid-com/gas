@@ -43,7 +43,7 @@ export function MapBar({ trip }: { trip: Trip }) {
       <FuelToggle
         value={fuel}
         onChange={(next) => void setSearch({ fuel: next })}
-        className="bg-card shadow-float [--segment:var(--secondary)] lg:shadow-card"
+        className="bg-card shadow-float lg:shadow-card"
       />
       {!trip.active && <TripOffer />}
     </div>

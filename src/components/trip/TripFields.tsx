@@ -1,5 +1,10 @@
 import { lazy } from 'react'
-import { IconCircleDot, IconMapPinFilled, IconX } from '@tabler/icons-react'
+import {
+  IconChevronRight,
+  IconCircleDot,
+  IconMapPinFilled,
+  IconX,
+} from '@tabler/icons-react'
 import { LazyDialog } from '#/components/LazyDialog'
 import { Button } from '#/components/ui/button'
 import { useAppSearch } from '#/hooks/use-app-search'
@@ -17,7 +22,7 @@ export function TripFields() {
   const { setOrigin, setDestination, clear } = useTripActions()
   return (
     <div className="flex items-stretch rounded-2xl bg-muted">
-      <div className="grid min-w-0 flex-1">
+      <div className="relative grid min-w-0 flex-1 before:absolute before:top-10 before:bottom-10 before:left-[1.5625rem] before:border-l-2 before:border-dotted before:border-muted-foreground/50">
         <Field
           end="from"
           icon={<IconCircleDot aria-hidden className="size-5 text-user" />}
@@ -68,7 +73,7 @@ function Field({
       trigger={
         <button
           type="button"
-          className="flex h-15 min-w-0 items-center gap-3 rounded-2xl px-4 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+          className="flex h-15 min-w-0 items-center gap-3 rounded-2xl px-4 text-left transition-colors outline-none hover:bg-foreground/5 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
         >
           {icon}
           <span className="min-w-0 flex-1 leading-tight">
@@ -84,6 +89,10 @@ function Field({
               {value ?? m.trip_type_address()}
             </span>
           </span>
+          <IconChevronRight
+            aria-hidden
+            className="size-4 shrink-0 text-muted-foreground"
+          />
         </button>
       }
     >

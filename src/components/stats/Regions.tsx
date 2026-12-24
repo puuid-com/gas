@@ -1,6 +1,7 @@
 import { Card } from '#/components/Card'
 import { Sparkline } from '#/components/charts/Sparkline'
 import { ColumnMove } from '#/components/PumpPrice'
+import { Table } from '#/components/ui/table'
 import { usePickPlace } from '#/hooks/use-history-search'
 import { QUEBEC } from '#/lib/history'
 import { price } from '#/lib/i18n'
@@ -22,6 +23,7 @@ export function RegionsCard({
   return (
     <Card
       title={m.regions_title()}
+      className="max-[360px]:px-3"
       answer={
         cheap &&
         dear &&
@@ -32,11 +34,10 @@ export function RegionsCard({
           high: price(dear.median),
         })
       }
-      className="lg:p-8"
     >
-      <table className="figures w-full border-separate border-spacing-0">
+      <Table className="figures border-separate border-spacing-0 text-base">
         <thead>
-          <tr className="text-right text-[13px] text-muted-foreground *:pb-2 *:pl-2 *:font-medium">
+          <tr className="text-right text-[13px] text-muted-foreground *:pb-2 *:pl-1 min-[375px]:*:pl-2 *:font-medium">
             <th scope="col" className="pl-0! text-left">
               {m.history_region()}
             </th>
@@ -55,7 +56,7 @@ export function RegionsCard({
             />
           ))}
         </tbody>
-      </table>
+      </Table>
     </Card>
   )
 }
@@ -72,19 +73,19 @@ function RegionRow({
   return (
     <tr
       className={cn(
-        'relative transition-colors *:border-t *:py-2.5 *:pl-2 hover:bg-muted',
+        'relative transition-colors *:border-t *:py-2.5 *:pl-1 min-[375px]:*:pl-2 hover:bg-muted',
         selected && 'bg-muted',
       )}
     >
-      <th scope="row" className="pl-0! text-left font-medium sm:w-1/2">
-        <span className="grid items-center gap-x-6 gap-y-1.5 sm:grid-cols-[1fr_9rem]">
+      <th scope="row" className="min-w-20 pl-0! text-left font-medium sm:w-1/2">
+        <span className="grid grid-cols-1 items-center gap-x-6 gap-y-1.5 sm:grid-cols-[minmax(0,1fr)_9rem]">
           <button
             type="button"
             aria-pressed={selected}
             onClick={() => void pickPlace({ region: all ? undefined : region })}
             // The whole row is the button.
             className={cn(
-              'text-left text-[15px] leading-tight outline-none after:absolute after:inset-0 focus-visible:after:rounded-lg focus-visible:after:ring-2 focus-visible:after:ring-ring',
+              'text-left text-sm leading-tight wrap-anywhere outline-none min-[375px]:text-[15px] after:absolute after:inset-0 focus-visible:after:rounded-lg focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-ring',
               all && 'font-bold',
             )}
           >

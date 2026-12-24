@@ -1,6 +1,8 @@
 import {
   IconBriefcase,
   IconChevronDown,
+  IconCircle,
+  IconCircleCheckFilled,
   IconHeart,
   IconHistory,
   IconHome,
@@ -31,6 +33,15 @@ import { m } from '#/paraglide/messages'
 // and reuse the `m.*` labels the real UI shows. Tooling, docs and refactor
 // releases get none. `previews.test.ts` checks every key is a real release.
 export const previews: Record<string, ComponentType> = {
+  '1.21.0': () => (
+    <Figure>
+      <BeforeAfter
+        className="grid items-center p-3"
+        before={<PriceSignShot />}
+        after={<PriceSignShot updated />}
+      />
+    </Figure>
+  ),
   '1.20.0': () => (
     <Figure>
       <HourlyShot sun />
@@ -814,6 +825,41 @@ function Town({ name }: { name: string }) {
         {name}
         <IconChevronDown className="size-4" />
       </span>
+    </div>
+  )
+}
+
+/** The roadside sign with the same prices and fuel selected. */
+function PriceSignShot({ updated = false }: { updated?: boolean }) {
+  return (
+    <div
+      className={cn(
+        'grid gap-1 rounded-xl bg-card p-1.5 text-card-foreground shadow-card',
+        updated && 'dark',
+      )}
+    >
+      {[151.9, 176.9, 209.9].map((price, i) => {
+        const selected = i === 0
+        const Icon = selected ? IconCircleCheckFilled : IconCircle
+        return (
+          <span
+            key={price}
+            className={cn(
+              'flex items-center gap-2 px-2 py-1.5 text-[13px] font-semibold',
+              updated ? 'rounded-md' : 'rounded-2xl',
+              selected && 'bg-primary text-primary-foreground',
+            )}
+          >
+            {updated && <Icon aria-hidden className="size-4" />}
+            {fuelLabel(FUELS[i])}
+            <PumpPrice
+              price={price}
+              unit={updated}
+              className="ml-auto text-3xl"
+            />
+          </span>
+        )
+      })}
     </div>
   )
 }

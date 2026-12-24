@@ -29,7 +29,11 @@ export function FuelToggle({
       className={cn('w-full', className)}
     >
       {FUELS.map((fuel) => (
-        <ToggleGroupItem key={fuel} value={fuel} className="h-10 flex-1 px-4">
+        <ToggleGroupItem
+          key={fuel}
+          value={fuel}
+          className="h-10 flex-1 px-2 data-[state=on]:bg-primary data-[state=on]:text-primary-foreground data-[state=on]:shadow-none sm:px-4"
+        >
           {fuelLabel(fuel)}
         </ToggleGroupItem>
       ))}

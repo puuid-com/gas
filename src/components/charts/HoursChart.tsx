@@ -2,6 +2,7 @@ import { Dot, Drawing, Key, Legend, Plot } from './Plot'
 import { curve } from './paths'
 import { priceScale } from './scale'
 import { hourName, price } from '#/lib/i18n'
+import { cn } from '#/lib/utils'
 import { m } from '#/paraglide/messages'
 import type { XY } from './paths'
 import type { HourPrices } from '#/lib/price-patterns'
@@ -38,7 +39,7 @@ export function HoursChart({
   const usual = hours.some((h) => h.usual)
   const yesterday = hours.some((h) => h.yesterday != null)
   return (
-    <div className="grid gap-3">
+    <div className="@container grid gap-3">
       <Plot
         label={label}
         scale={scale}
@@ -52,6 +53,13 @@ export function HoursChart({
           ).map((hour) => ({
             x: middle(hour),
             label: hourName(hour),
+            // The first label can use the space below the vertical axis.
+            className: cn(
+              hour === 0 && '-translate-x-1/2',
+              cheapest != null &&
+                Math.abs(hour - cheapest) < 5 &&
+                '@max-sm:hidden',
+            ),
           })),
           ...(cheapest == null
             ? []
@@ -59,7 +67,10 @@ export function HoursChart({
                 {
                   x: middle(cheapest),
                   label: hourName(cheapest),
-                  className: 'font-semibold text-cheap',
+                  className: cn(
+                    'font-semibold text-cheap',
+                    cheapest === 0 && '-translate-x-1/2',
+                  ),
                 },
               ]),
         ]}

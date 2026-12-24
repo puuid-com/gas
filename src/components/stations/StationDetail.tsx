@@ -130,22 +130,25 @@ function FuelBoard({ station }: { station: Station }) {
               void setSearch({ fuel })
             }}
             className={cn(
-              'grid min-w-0 gap-1.5 rounded-2xl px-3 pt-2 pb-3 text-left transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring',
+              'grid min-w-0 justify-items-center gap-1.5 rounded-lg px-1 py-3 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card',
               fuel === chosen
-                ? 'ring-2 ring-foreground ring-inset'
+                ? 'bg-primary text-primary-foreground'
                 : 'bg-muted enabled:hover:bg-accent',
             )}
           >
-            <span className="truncate text-[13px] font-medium">
+            <span className="truncate text-[13px] font-semibold">
               {fuelLabel(fuel)}
             </span>
             {price == null ? (
-              <span className="text-[1.7rem] leading-none text-muted-foreground">
+              <span className="text-[1.75rem] min-[375px]:text-[1.875rem] leading-none text-muted-foreground">
                 <span className="sr-only">{m.unavailable()}</span>
                 <span aria-hidden>—</span>
               </span>
             ) : (
-              <PumpPrice price={price} className="text-[1.7rem]" />
+              <PumpPrice
+                price={price}
+                className="text-[1.75rem] min-[375px]:text-[1.875rem]"
+              />
             )}
           </button>
         )

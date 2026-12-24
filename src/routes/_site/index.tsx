@@ -93,8 +93,8 @@ function Home() {
         onFuel={(next) => setScope({ fuel: next })}
         onPlace={(next) => (next ? setScope({ place: next }) : goNearMe())}
       />
-      <div className="mx-auto grid max-w-6xl gap-4 px-4 pt-2 sm:px-6 lg:grid-cols-2 lg:gap-6 lg:pt-4">
-        <div className="grid content-start gap-4 lg:gap-6">
+      <div className="mx-auto grid max-w-6xl grid-cols-1 gap-4 px-4 pt-4 sm:px-6 lg:grid-cols-2 lg:gap-6 lg:pt-6">
+        <div className="grid min-w-0 grid-cols-1 content-start gap-4 lg:gap-6">
           <NearMe
             fuel={fuel}
             place={today?.place}
@@ -104,7 +104,7 @@ function Home() {
           <TripPrompt />
         </div>
         {now && (
-          <div className="grid content-start gap-4 lg:gap-6">
+          <div className="grid min-w-0 grid-cols-1 content-start gap-4 md:grid-cols-2 lg:grid-cols-1 lg:gap-6">
             <Card title={m.when_title()} answer={bestTime(now)}>
               <HoursChart
                 hours={now.hours}
@@ -150,22 +150,22 @@ function TripPrompt() {
     <Link
       to="/map"
       search={{ fuel, tab: 'trip', view: 'list' }}
-      className="group flex items-center gap-4 rounded-3xl bg-foreground p-5 text-background shadow-card dark:bg-secondary dark:text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:p-6"
+      className="group flex items-center gap-3 rounded-3xl bg-primary-foreground p-5 text-white shadow-card outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:gap-4 sm:p-6 dark:bg-secondary"
     >
-      <span className="grid size-13 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground">
-        <IconRoute aria-hidden className="size-7" />
+      <span className="shrink-0 text-primary">
+        <IconRoute aria-hidden className="size-8" />
       </span>
       <span className="flex-1">
         <span className="block text-xl leading-tight font-bold tracking-tight">
           {m.trip_ask()}
         </span>
-        <span className="mt-1 block text-pretty opacity-80">
+        <span className="mt-1 block text-sm leading-snug text-pretty opacity-80 lg:text-base">
           {m.trip_ask_detail()}
         </span>
       </span>
       <IconArrowRight
         aria-hidden
-        className="size-6 shrink-0 transition-transform group-hover:translate-x-1"
+        className="size-6 shrink-0 group-hover:text-primary"
       />
     </Link>
   )

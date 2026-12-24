@@ -50,21 +50,26 @@ export function StationRow({
   const stale = staleDays != null
   const title = stationTitle(station)
   return (
-    <div className="station-row transition-colors hover:bg-muted">
+    <div
+      className={cn(
+        'station-row transition-colors',
+        best ? 'bg-primary/12 hover:bg-primary/20' : 'hover:bg-muted',
+      )}
+    >
       <div className="min-w-0">
         <Link
           to="/map"
           search={search}
           replace={replace}
           // The whole row opens the station; the button on it goes there.
-          className="block truncate font-semibold outline-none after:absolute after:inset-0 after:rounded-2xl focus-visible:after:ring-2 focus-visible:after:ring-ring"
+          className="block truncate font-semibold outline-none after:absolute after:inset-0 after:rounded-lg focus-visible:after:ring-2 focus-visible:after:ring-ring"
         >
           {title}
         </Link>
         {town && (
           <p className="truncate text-[13px] text-muted-foreground">{town}</p>
         )}
-        <p className="truncate text-[13px] text-muted-foreground">
+        <p className="line-clamp-2 text-[13px] leading-snug text-muted-foreground">
           {away && (
             <span className="font-medium text-foreground">{away} · </span>
           )}
@@ -74,7 +79,9 @@ export function StationRow({
           <StaleTag days={staleDays} />
         ) : (
           note && (
-            <p className="mt-0.5 text-[13px] font-medium text-cheap">{note}</p>
+            <p className="mt-1 text-[13px] leading-snug font-semibold text-pretty text-cheap">
+              {note}
+            </p>
           )
         )}
       </div>
@@ -82,7 +89,7 @@ export function StationRow({
         <PumpPrice
           price={price}
           className={cn(
-            best ? 'text-4xl' : 'text-[1.7rem]',
+            'text-[1.75rem] min-[375px]:text-[1.875rem]',
             stale && 'text-muted-foreground',
           )}
         />
@@ -94,7 +101,7 @@ export function StationRow({
         asChild
         variant={best ? 'default' : 'secondary'}
         size="icon-lg"
-        className="relative"
+        className="relative size-11 min-[375px]:size-12"
       >
         <a
           href={directionsUrl(app, station, then)}

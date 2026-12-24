@@ -21,7 +21,7 @@ export function TabBar({ className }: { className?: string }) {
               {...link}
               aria-current={active ? 'page' : undefined}
               className={cn(
-                'group flex h-16 flex-col items-center justify-center gap-0.5 text-xs font-medium text-muted-foreground outline-none',
+                'group flex h-16 flex-col items-center justify-center gap-1 text-xs font-medium text-muted-foreground outline-none',
                 active && 'font-semibold text-foreground',
               )}
             >
@@ -29,7 +29,7 @@ export function TabBar({ className }: { className?: string }) {
                 className={cn(
                   'grid h-8 w-14 place-items-center rounded-full transition-colors group-active:bg-muted group-focus-visible:ring-2 group-focus-visible:ring-ring',
                   active &&
-                    'bg-primary text-primary-foreground group-active:bg-primary',
+                    'bg-primary-foreground text-primary group-active:bg-primary-foreground dark:bg-secondary',
                 )}
               >
                 <Icon aria-hidden className="size-6" />

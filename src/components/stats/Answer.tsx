@@ -78,17 +78,21 @@ export function Answer({
     { label: m.stats_in_month(), change: changeOver(points, 30) },
   ]
   return (
-    <section className="grid gap-x-12 gap-y-6 rounded-3xl bg-card p-5 shadow-card sm:p-6 lg:grid-cols-2 lg:p-8">
-      <div className="flex flex-wrap items-center gap-x-6 gap-y-4 lg:flex-nowrap">
-        <div className="shrink-0 rounded-2xl bg-primary px-4 pt-3 pb-2.5 text-primary-foreground">
-          <PumpPrice price={now.price} unit className="text-6xl" />
-          <p className="mt-1.5 text-[13px] font-medium">{fuelLabel(fuel)}</p>
+    <section className="grid min-w-0 gap-x-12 gap-y-5 rounded-3xl bg-card p-5 shadow-card sm:p-6 lg:grid-cols-2 lg:gap-y-6">
+      <div className="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-3 sm:gap-x-6 sm:gap-y-1.5">
+        <div className="rounded-lg bg-primary px-3 py-2 text-primary-foreground sm:row-span-2 sm:px-4 sm:py-3">
+          <PumpPrice
+            price={now.price}
+            unit
+            className="text-[2.5rem] min-[375px]:text-5xl sm:text-6xl"
+          />
+          <p className="text-[13px] font-semibold">{fuelLabel(fuel)}</p>
         </div>
-        <div className="min-w-48 flex-1">
-          <h2 className="text-2xl leading-tight font-bold tracking-tight text-balance">
-            {headline(standing)}
-          </h2>
-          <p className="mt-1.5 text-pretty">{standingText(standing)}</p>
+        <h2 className="text-xl leading-tight font-bold tracking-tight text-balance min-[375px]:text-2xl sm:self-end">
+          {headline(standing)}
+        </h2>
+        <div className="col-span-full sm:col-start-2 sm:self-start">
+          <p className="text-pretty">{standingText(standing)}</p>
           <p className="mt-1.5 text-[13px] text-muted-foreground">
             {priceLabel}
           </p>
@@ -97,7 +101,7 @@ export function Answer({
       {standing && standing.min !== standing.max && (
         <MonthScale standing={standing} />
       )}
-      <dl className="grid grid-cols-6 gap-2 lg:col-span-2 lg:flex lg:*:flex-1">
+      <dl className="grid grid-cols-6 gap-x-2 gap-y-4 border-t pt-4 lg:col-span-2 lg:flex lg:gap-x-6 lg:*:flex-1">
         {changes.map(({ label, change }) => (
           <Tile
             key={label}
@@ -195,14 +199,14 @@ function Tile({
   children: React.ReactNode
 }) {
   return (
-    <div className={cn('min-w-0 rounded-2xl bg-muted p-3', className)}>
+    <div className={cn('min-w-0', className)}>
       <dt className="text-[13px] leading-tight text-muted-foreground">
         {label}
       </dt>
-      <dd className="mt-1 text-xl leading-tight font-bold tracking-tight">
+      <dd className="figures mt-1 text-lg leading-tight font-bold tracking-tight min-[375px]:text-xl">
         {value}
       </dd>
-      <dd className="mt-0.5 text-[13px] leading-tight text-muted-foreground">
+      <dd className="mt-0.5 text-[13px] leading-tight text-pretty text-muted-foreground">
         {children}
       </dd>
     </div>

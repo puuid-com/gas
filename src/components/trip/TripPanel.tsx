@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { IconHistory } from '@tabler/icons-react'
 import { useSelector } from '@tanstack/react-store'
 import { FuelToggle } from '#/components/FuelToggle'
+import { Highway } from '#/components/home/Scenery'
 import { SettingsButton } from '#/components/layout/SettingsButton'
 import { RowList } from '#/components/stations/RowList'
 import { RowSkeletons } from '#/components/stations/RowSkeletons'
@@ -36,29 +37,38 @@ export function TripPanel({ trip }: { trip: Trip }) {
       ? candidates
       : [...candidates].sort((a, b) => a.alongKm - b.alongKm)
   const cheapest = candidates.at(0)
+  const header = (
+    <div className="grid shrink-0 gap-4 px-4 pt-[max(env(safe-area-inset-top),0.75rem)] pb-4 lg:px-5 lg:pt-5">
+      <div className="flex min-h-12 items-center justify-between gap-3 lg:min-h-0">
+        <h1 className="text-[1.75rem] leading-tight font-bold tracking-tight">
+          {to ? (routeSummary(trip) ?? m.tab_trip()) : m.trip_to_placeholder()}
+        </h1>
+        <SettingsButton className="size-11 bg-foreground/5 lg:hidden" />
+      </div>
+      <TripFields />
+      {to ? (
+        <OnTheWay trip={trip} sort={sort} onSort={setSort} />
+      ) : (
+        <Planning />
+      )}
+    </div>
+  )
+  if (!to) {
+    return (
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain">
+        {header}
+        <div className="pointer-events-none relative mt-auto max-h-40 flex-1 overflow-hidden">
+          <Highway mood="usual" />
+        </div>
+      </div>
+    )
+  }
   return (
     <RowList
       rows={stops}
       keyOf={(stop) => stop.station.id}
       about={to}
-      header={
-        <div className="grid gap-4 px-4 pt-[max(env(safe-area-inset-top),0.75rem)] pb-3 lg:px-5 lg:pt-5">
-          <div className="flex min-h-12 items-center justify-between gap-3 pl-1 lg:min-h-0 lg:pl-0">
-            <h1 className="text-2xl leading-tight font-bold tracking-tight">
-              {to
-                ? (routeSummary(trip) ?? m.tab_trip())
-                : m.trip_to_placeholder()}
-            </h1>
-            <SettingsButton className="size-12 lg:hidden" />
-          </div>
-          <TripFields />
-          {to ? (
-            <OnTheWay trip={trip} sort={sort} onSort={setSort} />
-          ) : (
-            <Planning />
-          )}
-        </div>
-      }
+      header={header}
     >
       {(stop) => <StopRow stop={stop} trip={trip} best={stop === cheapest} />}
     </RowList>
@@ -75,16 +85,18 @@ function Planning() {
   const { setDestination } = useTripActions()
   return (
     <>
-      <p className="px-1 text-pretty text-muted-foreground lg:px-0">
-        {m.trip_intro()}
-      </p>
+      <p className="text-pretty text-muted-foreground">{m.trip_intro()}</p>
       {saved.length === 0 ? (
         <ul aria-label={m.trip_ideas()} className="flex flex-wrap gap-2">
           {BIG_TOWNS.filter(
             (town) => !fix || distanceKm(fix, town) > AWAY_KM,
           ).map((town) => (
             <li key={town.id}>
-              <Button variant="secondary" onClick={() => setDestination(town)}>
+              <Button
+                variant="outline"
+                className="h-11"
+                onClick={() => setDestination(town)}
+              >
                 {town.name}
               </Button>
             </li>

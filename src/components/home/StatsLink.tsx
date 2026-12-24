@@ -9,7 +9,11 @@ import type { Fuel } from '#/lib/stations'
 /** On to everything we know about this place's prices. */
 export function StatsLink({ fuel, place }: { fuel: Fuel; place: Place }) {
   return (
-    <Button asChild variant="secondary" className="justify-self-start">
+    <Button
+      asChild
+      variant="ghost"
+      className="-mx-3 -mb-3 h-12 justify-between rounded-lg border-0 px-3"
+    >
       <Link to="/history" search={{ ...placeSearch(place), fuel }}>
         {m.stats_all()}
         <IconArrowRight data-icon="inline-end" />

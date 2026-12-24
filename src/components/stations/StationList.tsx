@@ -83,20 +83,20 @@ export function StationList({ nearby }: { nearby: Nearby | null }) {
       keyOf={(row) => row.station.id}
       about={bounds}
       header={
-        <div className="grid gap-4 px-5 pt-2 pb-2 lg:pt-5">
+        <div className="grid gap-3 px-5 pt-3 pb-3 lg:pt-5">
           <div>
-            <h2 className="text-xl leading-tight font-bold tracking-tight text-balance">
+            <h2 className="text-xl leading-tight font-bold tracking-tight text-balance wrap-anywhere">
               {title}
             </h2>
             {nearby ? (
-              <p className="mt-0.5 text-muted-foreground">
+              <p className="mt-0.5 text-sm text-muted-foreground">
                 {listSummary(nearby)}
               </p>
             ) : (
               <Skeleton className="mt-2 mb-1 h-4 w-48" />
             )}
           </div>
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <ToggleGroup
               type="single"
               value={sorted}

@@ -30,7 +30,7 @@ export function WeekBars({
         return (
           <li
             key={day.at}
-            className="figures grid h-10 grid-cols-[4.75rem_3rem_1fr_3rem] items-center gap-2 border-t first:border-0"
+            className="figures grid h-10 grid-cols-[5rem_2.5rem_1fr_2.5rem] items-center gap-3 border-t text-sm first:border-0 lg:grid-cols-[5.5rem_2.5rem_1fr_2.5rem] lg:gap-4 lg:text-base"
           >
             <span
               className={today ? 'font-semibold' : 'first-letter:uppercase'}

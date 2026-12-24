@@ -47,9 +47,9 @@ export function NearMe({
   const fix = useSelector(locationStore, (s) => s.fix)
   const origin = nearMe ? fix : null
   return (
-    <section className="flex flex-col rounded-3xl bg-card p-2 shadow-card">
-      <div className="flex min-h-12 items-center justify-between gap-3 px-3 pt-2">
-        <h2 className="text-xl leading-tight font-bold tracking-tight">
+    <section className="flex min-w-0 flex-col rounded-3xl bg-card p-2 shadow-card sm:px-3">
+      <div className="flex min-h-12 flex-wrap items-center justify-between gap-2 px-3 pt-2">
+        <h2 className="min-w-0 flex-[1_1_55%] text-xl leading-tight font-bold tracking-tight text-balance wrap-anywhere sm:text-[1.375rem]">
           {origin
             ? m.near_here()
             : place?.city
@@ -63,7 +63,7 @@ export function NearMe({
       <Button
         asChild
         variant="ghost"
-        className="mt-1 h-12 justify-between rounded-2xl px-3"
+        className="mt-1 h-12 justify-between rounded-lg border-0 px-3"
       >
         <Link
           to="/map"
@@ -83,6 +83,7 @@ function Locate({ onNearMe }: { onNearMe: () => void }) {
     <Button
       variant="secondary"
       size="sm"
+      className="h-10 px-3"
       disabled={locating}
       onClick={onNearMe}
     >
@@ -173,7 +174,7 @@ function Picks({
   fuel: Fuel
 }) {
   return (
-    <ol className="mt-1 grid">
+    <ol className="mt-3 grid">
       {candidates.slice(0, SHOWN.wide).map((candidate, i) => {
         const { station, price, distanceKm: away } = candidate
         const saving = i || median == null ? 0 : medianGap(median, price)

@@ -1,6 +1,6 @@
 import { IconChevronDown, IconMapPinFilled } from '@tabler/icons-react'
 import { PriceBoard } from './PriceBoard'
-import { Foreground, Landscape } from './Scenery'
+import { Landscape } from './Scenery'
 import { PlacePicker } from '#/components/PlacePicker'
 import { Button } from '#/components/ui/button'
 import { cents, hourName, tankSaving } from '#/lib/i18n'
@@ -68,20 +68,20 @@ export function Hero({
   const advice = now && adviceText(now, today.hour)
   return (
     <section
-      className="relative isolate overflow-hidden pt-[calc(5rem+env(safe-area-inset-top))] lg:pt-28"
+      className="relative isolate overflow-hidden pt-[calc(4.25rem+env(safe-area-inset-top))] md:pt-[calc(5.5rem+env(safe-area-inset-top))] lg:pt-28"
       style={{
         background: `linear-gradient(var(--sky-${mood}-top), var(--sky-${mood}-end))`,
       }}
     >
       <Landscape mood={mood} />
-      <div className="mx-auto grid max-w-6xl gap-x-16 gap-y-7 px-4 sm:px-6 lg:grid-cols-[1fr_27rem] lg:items-end">
-        <div className="lg:self-start lg:pb-60">
+      <div className="mx-auto grid max-w-6xl gap-5 px-4 pb-20 sm:px-6 md:grid-cols-[minmax(0,1fr)_46%] md:items-center md:gap-8 md:pb-36 lg:grid-cols-[minmax(0,1fr)_26rem] lg:gap-16 lg:pb-44">
+        <div className="min-w-0">
           <PlacePicker
             onPick={onPlace}
             trigger={
               <Button
                 variant="outline"
-                className="mb-5 max-w-full border-transparent bg-card pr-3 pl-3 shadow-card"
+                className="mb-3 h-11 max-w-[calc(100%-5rem)] gap-2 border-0 bg-card px-3.5 text-[15px] shadow-card md:mb-5 md:max-w-full"
                 aria-label={m.place_change({ place })}
               >
                 <IconMapPinFilled
@@ -93,27 +93,26 @@ export function Hero({
               </Button>
             }
           />
-          <h1 className="text-[clamp(2.25rem,10.5vw,3rem)] leading-[1.04] font-bold tracking-[-0.03em] text-balance lg:text-7xl">
+          <h1 className="max-w-[15ch] text-4xl leading-[1.02] font-bold tracking-[-0.035em] text-balance min-[375px]:text-[2.625rem] sm:text-5xl lg:text-6xl xl:text-7xl">
             {headline(now)}
           </h1>
           {advice && (
-            <p className="mt-4 max-w-lg text-lg leading-snug text-pretty lg:text-xl">
+            <p className="mt-3 max-w-lg text-[1.0625rem] leading-snug text-pretty md:mt-4 md:text-lg lg:text-xl">
               {advice}
             </p>
           )}
         </div>
-        <div className="mx-auto w-full max-w-md">
+        <div className="relative mx-auto grid w-full min-w-0 max-w-md self-stretch items-center">
           <PriceBoard fuels={today?.fuels} value={fuel} onChange={onFuel} />
           <div
             aria-hidden
-            className="mx-auto flex h-24 w-2/3 justify-between *:w-2.5 *:bg-foreground lg:h-44 dark:*:bg-segment"
+            className="absolute inset-x-[16%] top-1/2 -bottom-11 -z-10 flex justify-between md:-bottom-28 lg:-bottom-36"
           >
-            <span />
-            <span />
+            <span className="sign-post" />
+            <span className="sign-post" />
           </div>
         </div>
       </div>
-      <Foreground />
     </section>
   )
 }

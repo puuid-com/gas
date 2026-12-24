@@ -1,133 +1,139 @@
-import { cn } from '#/lib/utils'
 import type { Level } from '#/lib/price-patterns'
 
-const SPRUCE =
-  'M0-62 13-36H7l13 22h-8l14 24H-26l14-24h-8l13-22h-6Z M-3 10h6v8h-6Z'
+const SPRUCE = 'M0-74 10-49H6l10 21H10l13 23H3v12h-6v-12h-20l13-23h-6l10-21h-4Z'
 
-/** x, y and size of each spruce, by the hill it grows on. */
-const FAR = [
-  [604, 164, 0.5],
-  [632, 169, 0.7],
-  [1046, 208, 0.6],
-  [1074, 207, 0.75],
+/** Small stands of spruce, from the distant ridge down to the shoulder. */
+const RIDGE = [
+  [97, 89, 0.5],
+  [114, 91, 0.7],
+  [135, 90, 0.4],
+  [365, 104, 0.38],
+  [377, 105, 0.48],
+  [396, 108, 0.35],
+  [558, 117, 0.28],
+  [567, 117, 0.38],
+  [577, 118, 0.23],
+  [870, 112, 0.4],
+  [884, 111, 0.58],
+  [901, 113, 0.34],
+  [1135, 99, 0.42],
+  [1150, 98, 0.65],
+  [1166, 99, 0.48],
 ] as const
-const NEAR = [
-  [88, 224, 1],
-  [138, 214, 1.3],
-  [186, 208, 0.9],
-  [498, 236, 0.85],
-  [536, 246, 1.15],
-  [914, 268, 1.2],
-  [952, 272, 0.9],
-  [1246, 262, 1],
-  [1300, 254, 1.35],
-  [1352, 243, 0.95],
+const ROADSIDE = [
+  [12, 131, 1.55],
+  [56, 136, 1.1],
+  [82, 135, 0.8],
+  [220, 151, 0.7],
+  [244, 152, 1.08],
+  [269, 152, 0.78],
+  [294, 151, 0.45],
+  [447, 139, 0.48],
+  [465, 138, 0.77],
+  [482, 138, 0.53],
+  [513, 139, 0.39],
+  [526, 140, 0.32],
+  [806, 132, 0.25],
+  [816, 133, 0.37],
+  [827, 134, 0.29],
+  [945, 146, 0.67],
+  [967, 149, 0.94],
+  [984, 149, 0.59],
+  [1200, 142, 0.44],
+  [1215, 141, 0.57],
+  [1314, 125, 0.85],
+  [1346, 122, 1.4],
+  [1381, 120, 1.05],
+  [1411, 122, 0.7],
 ] as const
 
 function Spruces({
   at,
-  fill,
 }: {
   at: ReadonlyArray<readonly [number, number, number]>
-  fill: string
 }) {
   return at.map(([x, y, size]) => (
     <path
       key={x}
       d={SPRUCE}
       transform={`translate(${x} ${y}) scale(${size})`}
-      fill={fill}
     />
   ))
 }
 
-/** The sky and hills behind the sign, the colour of today's price. */
+/** The same stretch of highway in the colours of today's price. */
 export function Landscape({ mood }: { mood: Level }) {
-  const far = `var(--hill-${mood}-far)`
-  const near = `var(--hill-${mood}-near)`
   return (
     <div
       aria-hidden
-      className="pointer-events-none absolute inset-0 -z-10 overflow-hidden"
+      className="pointer-events-none absolute inset-0 -z-20 overflow-hidden"
     >
-      <Stars />
-      <span
-        className={cn(
-          'absolute top-22 right-7 size-14 rounded-full bg-primary sm:right-[12%] lg:right-auto lg:left-[52%] lg:size-20',
-          // Dear days end in a big low sun.
-          mood === 'high' ? 'lg:top-auto lg:bottom-34 lg:size-28' : 'lg:top-32',
-        )}
-      />
-      <svg
-        viewBox="0 0 1440 320"
-        preserveAspectRatio="xMidYMax slice"
-        className="absolute inset-x-0 bottom-0 h-64 w-full sm:h-80"
-      >
-        <path
-          d="M0 176C210 96 420 118 650 178s420 66 790-52v194H0Z"
-          fill={far}
-        />
-        <Spruces at={FAR} fill={far} />
-        <path d="M0 246c260-78 500-60 760-4s460 40 680-30v108H0Z" fill={near} />
-        <Spruces at={NEAR} fill={near} />
-      </svg>
+      <Sky />
+      <Highway mood={mood} />
     </div>
   )
 }
 
-/** Above the sign and beside the headline, where there's nothing to read. */
-const STARS = [
-  [35, 5],
-  [44, 9],
-  [52, 3],
-  [61, 7],
-  [68, 11],
-  [76, 4],
-] as const
-const WIDE_STARS = [
-  [57, 21],
-  [63, 30],
-  [70, 17],
-  [81, 24],
-  [88, 14],
-  [95, 27],
-] as const
-
-/** Dark mode is night. */
-function Stars() {
-  const stars = (at: ReadonlyArray<readonly [number, number]>, wide = false) =>
-    at.map(([x, y], i) => (
-      <span
-        key={x}
-        className={cn(
-          'absolute hidden rounded-full bg-foreground/50',
-          wide ? 'dark:lg:block' : 'dark:block',
-          i % 3 ? 'size-0.5' : 'size-1',
-        )}
-        style={{ left: `${x}%`, top: `${y}%` }}
-      />
-    ))
+/** Keep the bends in the road in view, even in the narrow trip panel. */
+export function Highway({ mood }: { mood: Level }) {
   return (
-    <>
-      {stars(STARS)}
-      {stars(WIDE_STARS, true)}
-    </>
+    <svg
+      aria-hidden
+      viewBox="0 0 1440 200"
+      preserveAspectRatio="none"
+      className="absolute bottom-0 left-1/2 h-full max-h-32 w-full min-w-[54rem] -translate-x-1/2 md:max-h-40 lg:max-h-48"
+    >
+      <path
+        fill={`var(--hill-${mood}-far)`}
+        d="M0 30Q46 24 94 48L154 62Q213 77 276 59T386 57L453 74Q483 75 522 89Q563 101 611 92L685 76Q737 65 787 84Q821 94 851 83L946 52Q985 40 1047 60T1180 53L1270 30Q1302 22 1342 35L1440 58V200H0Z"
+      />
+      <g fill={`var(--hill-${mood}-near)`}>
+        <path d="M0 62Q107 93 192 88T362 99Q473 113 527 111T650 119Q708 131 822 115T1018 101Q1175 94 1261 75T1440 65V200H0Z" />
+        <Spruces at={RIDGE} />
+      </g>
+      <g fill={`var(--pine-${mood})`}>
+        <path d="M0 113Q195 160 355 140T610 134L707 127Q800 124 927 141T1187 138Q1311 111 1440 103V200H0Z" />
+        <Spruces at={ROADSIDE} />
+      </g>
+      <path
+        fill="var(--asphalt)"
+        d="M663 128C773 132 798 138 686 143C545 149 395 153 304 200H691C606 172 666 166 750 156C852 144 818 132 695 128Z"
+      />
+      <path
+        fill="var(--sun)"
+        opacity=".85"
+        d="M678 128C771 132 807 138 691 144C548 151 423 158 348 200H337C417 157 555 150 688 144C799 139 776 132 678 128ZM687 128C822 134 822 144 742 155C640 167 590 173 658 200H671C594 173 656 166 746 155C833 143 818 133 687 128Z"
+      />
+      <path
+        className="fill-primary"
+        d="M497 200Q501 190 515 184L526 184Q514 192 513 200ZM545 174Q559 169 589 164H598Q569 170 556 174ZM621 159L664 154H671L629 159ZM696 151L725 148H731L702 151ZM748 145L763 143H768L754 145ZM771 141L777 139H780L775 141ZM772 137L762 135H765L775 137Z"
+      />
+    </svg>
   )
 }
 
-/** The hill in front, which the rest of the page is printed on. */
-export function Foreground() {
+/** Keep the day and night sky clear of both the headline and the sign. */
+function Sky() {
   return (
     <svg
-      viewBox="0 0 1440 60"
-      preserveAspectRatio="none"
-      aria-hidden
-      className="pointer-events-none absolute inset-x-0 -bottom-px h-10 w-full sm:h-14"
+      viewBox="0 0 160 110"
+      className="absolute top-[calc(4rem+env(safe-area-inset-top))] right-0 w-24 fill-(--sun) md:top-auto md:right-1/2 md:bottom-16 md:w-32 md:translate-x-1/2 lg:bottom-20 lg:w-40"
     >
-      <path
-        d="M0 34C300 2 640 4 960 28s380 18 480 2v30H0Z"
-        className="fill-background"
-      />
+      <g className="dark:hidden">
+        <circle cx="80" cy="55" r="39" />
+        <path
+          fill="white"
+          opacity=".72"
+          d="M0 68Q8 63 20 64Q37 47 56 62Q72 61 80 68ZM100 37Q108 32 114 33Q125 19 139 32Q153 31 160 37Z"
+        />
+      </g>
+      <g className="hidden dark:block">
+        <path d="M88 15a38 38 0 1 0 29 51A38 38 0 0 1 88 15Z" />
+        <path d="m122 15 2 8 8 2-8 2-2 8-2-8-8-2 8-2ZM23 60l2 6 6 2-6 2-2 6-2-6-6-2 6-2Z" />
+        <circle cx="41" cy="22" r="2" />
+        <circle cx="102" cy="43" r="2" />
+        <circle cx="144" cy="61" r="1.5" />
+      </g>
     </svg>
   )
 }

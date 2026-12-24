@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.21.0] - 2026-12-24
+
+### Changed
+
+- See nearby stations sooner on your phone. Today has a shorter roadside sign with a check by your fuel and ¢/L beside every price.
+- Spot the cheapest stop in the list on Today, the map or your trip. Longer addresses get a second line.
+- Compare the current price with the past day, week and month in a more compact Stats view.
+
 ## [1.20.0] - 2026-12-24
 
 ### Added

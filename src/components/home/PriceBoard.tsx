@@ -1,3 +1,4 @@
+import { IconCircle, IconCircleCheckFilled } from '@tabler/icons-react'
 import { PriceMove, PumpPrice } from '#/components/PumpPrice'
 import { fuelLabel } from '#/lib/i18n'
 import { FUELS } from '#/lib/stations'
@@ -21,22 +22,28 @@ export function PriceBoard({
   return (
     <fieldset
       className={cn(
-        'grid gap-1 rounded-3xl bg-card p-2 text-card-foreground shadow-float',
+        'dark grid min-w-0 gap-1 rounded-2xl bg-card p-1.5 text-card-foreground shadow-float sm:p-2',
         className,
       )}
     >
       <legend className="sr-only">{m.today_prices()}</legend>
-      {FUELS.map((fuel) => {
+      {FUELS.map((fuel, i) => {
         const today = fuels?.[fuel]
         const chosen = fuel === value
         return (
           <label
             key={fuel}
             className={cn(
-              'flex min-h-19 items-center gap-3 rounded-2xl px-4 transition-colors has-focus-visible:ring-2 has-focus-visible:ring-ring',
+              'relative flex min-h-16 items-center gap-2 rounded-lg px-3 py-1.5 transition-colors has-focus-visible:ring-2 has-focus-visible:ring-ring sm:gap-3 sm:px-4 md:min-h-19 lg:min-h-21',
               chosen
                 ? 'bg-primary text-primary-foreground'
-                : today && 'cursor-pointer hover:bg-muted',
+                : today
+                  ? 'cursor-pointer hover:bg-secondary'
+                  : 'text-muted-foreground',
+              !chosen &&
+                i > 0 &&
+                value !== FUELS[i - 1] &&
+                'before:absolute before:inset-x-4 before:-top-0.5 before:border-t before:border-white/15',
             )}
           >
             <input
@@ -48,12 +55,23 @@ export function PriceBoard({
               onChange={() => onChange(fuel)}
               className="sr-only"
             />
+            {chosen ? (
+              <IconCircleCheckFilled
+                aria-hidden
+                className="size-5 shrink-0 sm:size-6"
+              />
+            ) : (
+              <IconCircle
+                aria-hidden
+                className="size-5 shrink-0 text-muted-foreground sm:size-6"
+              />
+            )}
             <span className="min-w-0 flex-1">
-              <span className="block text-lg leading-snug font-semibold">
-                {fuelLabel(fuel)}
+              <span className="block text-lg leading-tight font-semibold lg:text-xl">
+                {fuelLabel(fuel)}{' '}
               </span>
               {today?.day != null && (
-                <span className="text-[13px]">
+                <span className="mt-0.5 block text-[13px] leading-tight sm:text-sm">
                   {today.day === 0 ? (
                     <span className={cn(!chosen && 'text-muted-foreground')}>
                       {m.today_same()}
@@ -61,7 +79,10 @@ export function PriceBoard({
                   ) : (
                     <PriceMove
                       change={today.day}
-                      className={cn(chosen && 'text-current')}
+                      className={cn(
+                        'whitespace-normal',
+                        chosen && 'text-current',
+                      )}
                     >
                       <span
                         className={cn(
@@ -75,11 +96,19 @@ export function PriceBoard({
                   )}
                 </span>
               )}
-            </span>
+            </span>{' '}
             {today ? (
-              <PumpPrice price={today.price} className="text-5xl" />
+              <PumpPrice
+                price={today.price}
+                unit
+                className="text-[2.75rem] sm:text-5xl lg:text-[3.5rem]"
+              />
             ) : (
-              <span className="text-2xl text-muted-foreground">—</span>
+              <span
+                className={cn('text-2xl', !chosen && 'text-muted-foreground')}
+              >
+                —
+              </span>
             )}
           </label>
         )
