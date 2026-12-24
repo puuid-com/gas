@@ -2,17 +2,21 @@ import {
   QUEBEC,
   STALE_DAYS,
   KEPT_DAYS,
+  PLACE_HOURS,
   DAY,
   computeRegionStats,
   PATTERN_DAYS,
   historyStart,
+  isStale,
   samePrices,
   searchKey,
 } from '#/lib/history'
 import type {
   CityHistory,
+  HourRow,
   Market,
   PlaceHistory,
+  PlaceHours,
   PriceChange,
   PricePoint,
   Prices,
@@ -25,12 +29,13 @@ import type {
 import {
   clock,
   dailyPrices,
+  hourlyMoves,
   pointsAt,
   summarizeRegions,
 } from '#/lib/price-patterns'
 import { fuelToday } from '#/lib/today'
 import type { PlaceRef, Today } from '#/lib/today'
-import { groupCities } from '#/lib/cities'
+import { cityIds, groupCities } from '#/lib/cities'
 import { median } from '#/lib/pricing'
 import { FUELS } from '#/lib/stations'
 import type { Fuel, StationsData } from '#/lib/stations'
@@ -40,6 +45,7 @@ import type { Fuel, StationsData } from '#/lib/stations'
 
 /** Rows per JSON-bound statement, well under D1's 2 MB value limit. */
 const CHUNK = 500
+const HOUR = 3600
 
 function chunk<T>(items: ReadonlyArray<T>, size = CHUNK) {
   const chunks: Array<Array<T>> = []
@@ -459,6 +465,143 @@ export async function getCityHistory(
     latest < span.last ? latest : span.checked,
   )
   return { name: row.name, ...placeHistory(points, span.checked) }
+}
+
+type PlacedChange = PriceChange & { id: string }
+
+/** The changes of many places at once, by place. */
+function byPlace(rows: ReadonlyArray<PlacedChange>) {
+  const places = new Map<string, Array<PriceChange>>()
+  for (const { id, at, price } of rows) {
+    const changes = places.get(id)
+    if (changes) changes.push({ at, price })
+    else places.set(id, [{ at, price }])
+  }
+  return places
+}
+
+/**
+ * What each part of a place charged over the past PLACE_HOURS: Quebec's
+ * regions, a region's towns or a town's stations. Every history is read by
+ * key, from the last change before the start.
+ */
+export async function getPlaceHours(
+  db: D1Database,
+  { fuel, region, city }: { fuel: Fuel; region?: string; city?: string },
+): Promise<PlaceHours> {
+  const kind = city ? 'station' : region ? 'city' : 'region'
+  const span = await snapshotRange(db)
+  if (!span) return { kind, from: 0, to: 0, rows: [] }
+  const to = Math.floor(span.checked / HOUR) * HOUR
+  const from = to - (PLACE_HOURS - 1) * HOUR
+  const row = (
+    place: Omit<HourRow, 'prices'>,
+    changes: ReadonlyArray<PriceChange> = [],
+  ): Array<HourRow> => {
+    const prices = hourlyMoves(changes, from)
+    // One that doesn't sell this fuel any more has nothing to compare.
+    return prices.at(-1)?.price == null ? [] : [{ ...place, prices }]
+  }
+
+  if (kind === 'region') {
+    const { results } = await db
+      .prepare(
+        `SELECT region AS id, at, median AS price FROM region_stats
+         WHERE fuel = ?1 AND at >= ?2 AND region != '' ORDER BY at`,
+      )
+      .bind(fuel, from)
+      .all<PlacedChange>()
+    return {
+      kind,
+      from,
+      to,
+      rows: [...byPlace(results)].flatMap(([id, changes]) =>
+        row({ id, name: id, stale: false }, changes),
+      ),
+    }
+  }
+
+  // The feed spells towns several ways, so they are told apart here.
+  const { results: all } = await db
+    .prepare(
+      `SELECT id, name, brand, address, city, region, changed_at
+       FROM stations WHERE seen_at >= ?1 AND ${fuel} IS NOT NULL`,
+    )
+    .bind(span.last)
+    .all<
+      Pick<
+        StationRow,
+        'id' | 'name' | 'brand' | 'address' | 'city' | 'region'
+      > & {
+        changed_at: number
+      }
+    >()
+
+  if (city) {
+    const stations = all.filter((s) => cityIds(s).some((id) => id === city))
+    const { results } = await db
+      .prepare(
+        `SELECT p.station_id AS id, p.at, p.${fuel} AS price
+         FROM json_each(?1) s CROSS JOIN price_changes p
+         ON p.station_id = s.value AND p.at >= coalesce((
+           SELECT max(q.at) FROM price_changes q
+           WHERE q.station_id = s.value AND q.at <= ?2
+         ), 0) ORDER BY p.at`,
+      )
+      .bind(JSON.stringify(stations.map((s) => s.id)), from)
+      .all<PlacedChange>()
+    const changes = byPlace(results)
+    return {
+      kind,
+      from,
+      to,
+      rows: stations.flatMap((s) =>
+        row(
+          {
+            id: s.id,
+            name: s.brand ?? s.name,
+            street: s.address.split(',')[0].trim(),
+            stale: isStale(s.changed_at, span.checked),
+          },
+          changes.get(s.id),
+        ),
+      ),
+    }
+  }
+
+  // Whether every station of a town is stale, under each id it can have.
+  const towns = new Map<string, boolean>()
+  for (const s of all) {
+    if (s.region !== region) continue
+    const stale = isStale(s.changed_at, span.checked)
+    for (const id of cityIds(s)) towns.set(id, stale && (towns.get(id) ?? true))
+  }
+  const { results } = await db
+    .prepare(
+      `SELECT c.city AS id, c.name, c.at, c.median AS price
+       FROM json_each(?1) t CROSS JOIN city_stats c
+       ON c.city = t.value AND c.fuel = ?2 AND c.at >= coalesce((
+         SELECT max(q.at) FROM city_stats q
+         WHERE q.city = t.value AND q.fuel = ?2 AND q.at <= ?3
+       ), 0) ORDER BY c.at`,
+    )
+    .bind(JSON.stringify([...towns.keys()]), fuel, from)
+    .all<PlacedChange & { name: string }>()
+  const names = new Map(results.map((r) => [r.id, r.name]))
+  return {
+    kind,
+    from,
+    to,
+    rows: [...byPlace(results)].flatMap(([id, changes]) =>
+      // Every reading saves every town: one missing from the last is gone.
+      changes[changes.length - 1].at < span.last
+        ? []
+        : row(
+            { id, name: names.get(id)!, stale: towns.get(id) ?? false },
+            changes,
+          ),
+    ),
+  }
 }
 
 /** A station's current prices and how long snapshots go back: two rows. */

@@ -2,6 +2,7 @@ import { keepPreviousData, queryOptions } from '@tanstack/react-query'
 import {
   fetchCityHistory,
   fetchMarket,
+  fetchPlaceHours,
   fetchRegionHistory,
   fetchStaleList,
   fetchStaleStations,
@@ -52,6 +53,18 @@ export const cityHistoryQueryOptions = (input: {
   queryOptions({
     queryKey: ['history', 'city', input],
     queryFn: () => fetchCityHistory({ data: input }),
+    staleTime,
+  })
+
+/** A place's regions, towns or stations, hour by hour. */
+export const placeHoursQueryOptions = (input: {
+  fuel: Fuel
+  region?: string
+  city?: string
+}) =>
+  queryOptions({
+    queryKey: ['history', 'hours', input],
+    queryFn: () => fetchPlaceHours({ data: input }),
     staleTime,
   })
 

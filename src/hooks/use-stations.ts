@@ -5,6 +5,7 @@ import { useStaleStations } from '#/hooks/use-stale'
 import { groupCities } from '#/lib/cities'
 import { boundsOf } from '#/lib/geo'
 import { matchStations } from '#/lib/station-search'
+import { isCostco } from '#/lib/stations'
 import { stationsQueryOptions } from '#/lib/stations.query'
 import { computeFuelStats } from '#/lib/pricing'
 import { mapStore } from '#/stores/map'
@@ -22,12 +23,10 @@ function indexStations(data: StationsData): IndexedStations {
   return { ...data, byId: new Map(data.stations.map((s) => [s.id, s])) }
 }
 
-const membersOnly = (s: Station) => /costco/i.test(s.brand ?? s.name)
-
 function indexPublicStations(data: StationsData): IndexedStations {
   return indexStations({
     ...data,
-    stations: data.stations.filter((s) => !membersOnly(s)),
+    stations: data.stations.filter((s) => !isCostco(s.brand ?? s.name)),
   })
 }
 

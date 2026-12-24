@@ -5,9 +5,10 @@ import * as z from 'zod/mini'
 import { Answer } from '#/components/stats/Answer'
 import { Curious } from '#/components/stats/Curious'
 import { Heading, StationLine } from '#/components/stats/Heading'
+import { HoursCard } from '#/components/stats/HourStrips'
 import { RegionsCard } from '#/components/stats/Regions'
 import { StaleList } from '#/components/stats/StaleList'
-import { DaysCard, HoursCard, SlideCard } from '#/components/stats/Timing'
+import { DaysCard, SlideCard } from '#/components/stats/Timing'
 import { TrendCard } from '#/components/stats/Trend'
 import { WhereCard } from '#/components/stats/Where'
 import { Button } from '#/components/ui/button'
@@ -17,6 +18,7 @@ import { QUEBEC, RANGES, RANGE_DAYS } from '#/lib/history'
 import {
   cityHistoryQueryOptions,
   marketQueryOptions,
+  placeHoursQueryOptions,
   regionHistoryQueryOptions,
   staleListQueryOptions,
   stationHistoryQueryOptions,
@@ -73,6 +75,10 @@ export const Route = createFileRoute('/_site/history')({
     return Promise.all([
       queryClient.ensureQueryData(marketQueryOptions(fuel)),
       queryClient.ensureQueryData(staleListQueryOptions(region)),
+      !station &&
+        queryClient.ensureQueryData(
+          placeHoursQueryOptions({ fuel, region, city }),
+        ),
       station
         ? queryClient.ensureQueryData(
             stationHistoryQueryOptions({ id: station, fuel, range }),
@@ -247,10 +253,8 @@ function PlacePage({
             priceLabel={details ? m.stats_pump() : m.stats_middle()}
             reference={reference}
           />
-          <div className="grid gap-4 lg:grid-cols-2 lg:gap-6">
-            <HoursCard points={points} swing={swing} />
-            <DaysCard points={points} />
-          </div>
+          <HoursCard points={points} swing={swing} region={region} />
+          <DaysCard points={points} />
           <TrendCard
             days={days}
             stats={stats}

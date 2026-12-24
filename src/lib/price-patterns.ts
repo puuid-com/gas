@@ -468,6 +468,19 @@ export function priceTicks(values: ReadonlyArray<number>) {
   return Array.from({ length: to - from + 1 }, (_, i) => (from + i) * step)
 }
 
+/** The price from each hour it moved, and what it was at the start. */
+export function hourlyMoves(changes: ReadonlyArray<PriceChange>, from: number) {
+  const moves: Array<PriceChange> = []
+  for (const change of changes) {
+    const at = Math.max(from, Math.floor(change.at / 3600) * 3600)
+    // Two in the same hour, or before the start: the latest one counts.
+    if (moves.at(-1)?.at === at) moves.pop()
+    const price = change.price == null ? null : tenth(change.price)
+    if ((moves.at(-1)?.price ?? null) !== price) moves.push({ at, price })
+  }
+  return moves
+}
+
 export type Spread = ReturnType<typeof priceSpread>
 
 /** Stations at each price, leaving the odd outlier off the scale. */

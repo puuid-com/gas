@@ -37,6 +37,9 @@ export function isReadingHour(ms: number) {
 /** The weekly pattern's window: eight weeks, plus half a week on either side. */
 export const PATTERN_DAYS = 63
 
+/** How far back places are compared hour by hour. */
+export const PLACE_HOURS = 48
+
 /** Region key for province-wide stats. */
 export const QUEBEC = ''
 
@@ -214,6 +217,29 @@ export interface StationSummary {
   /** First and latest reading times. */
   first: number
   last: number
+}
+
+/** One place's prices over the past PLACE_HOURS, among its neighbours'. */
+export interface HourRow {
+  /** A region's name, a town's id or a station's. */
+  id: string
+  name: string
+  /** A station's street. */
+  street?: string
+  /** Nobody seems to have updated its prices in a while. */
+  stale: boolean
+  /** Its price from each hour it moved, the first from the start. */
+  prices: Array<PriceChange>
+}
+
+/** What each part of a place charged, hour by hour, for one fuel. */
+export interface PlaceHours {
+  /** Quebec is made of regions, a region of towns and a town of stations. */
+  kind: 'region' | 'city' | 'station'
+  /** Start of the first and of the latest hour. */
+  from: number
+  to: number
+  rows: Array<HourRow>
 }
 
 export interface StationHistory extends StationSummary, PlaceHistory {}

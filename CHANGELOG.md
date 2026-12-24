@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.19.0] - 2026-12-24
+
+### Added
+
+- See what every station in your town charged at each hour of the past 24 or 48. Stats now has a strip for each station, with every price written on it for as long as it lasted.
+- Compare towns and regions the same way. A region shows a strip for each town, and all of Quebec one for each region. Click a name to open it.
+- See when a station drops its price. Its page has a strip for each of the past days, from midnight to midnight, with the lowest price of the day.
+- Slide over the strips to read every price at the same hour.
+
+### Changed
+
+- The strips replace the chart of today's prices in Stats. That one is still on the front page.
+
 ## [1.18.1] - 2026-12-22
 
 ### Changed

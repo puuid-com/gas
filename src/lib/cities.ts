@@ -29,6 +29,15 @@ function cleanName(name: string) {
   return name.replace(/\s*\(.*\)$/, '').replace(/-\s+/g, '-')
 }
 
+/**
+ * The ids a town's stations can go by: its name, with the region after it when
+ * two towns share one. Which of the two is up to `groupCities`.
+ */
+export function cityIds({ city, region }: { city: string; region: string }) {
+  const key = cityKey(cleanName(city))
+  return [key, `${key}-${slugify(region)}`]
+}
+
 function mostCommon(values: ReadonlyArray<string>) {
   const counts = new Map<string, number>()
   for (const v of values) counts.set(v, (counts.get(v) ?? 0) + 1)

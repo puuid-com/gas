@@ -6,6 +6,7 @@ import { DAY } from '#/lib/history'
 import {
   getCityHistory,
   getMarket,
+  getPlaceHours,
   getRegionHistory,
   getStationHistory,
   getToday,
@@ -192,5 +193,104 @@ describe('getToday', () => {
     await save(START, true, station('a', 150))
     expect(await getToday(db, { city: 'nowhere' })).toBeNull()
     expect(await getToday(db, { region: 'Nowhere' })).toBeNull()
+  })
+})
+
+describe('getPlaceHours', () => {
+  const fuel = 'regular'
+  const prices = (...rows: Array<[hour: number, price: number | null]>) =>
+    rows.map(([hour, price]) => ({ at: START + hour * HOUR, price }))
+
+  it('compares stations, towns and regions over the same two days', async () => {
+    const inTown = (id: string, city: string, price: number) => ({
+      ...station(id, price),
+      city,
+    })
+    // Two spellings of one town, and a station that never moves.
+    const shops = (a: number, b: number) => [
+      inTown('a', 'St-Jérôme', a),
+      inTown('b', 'SAINT-JEROME', b),
+      inTown('c', 'Ailleurs', 170),
+    ]
+    await save(START - 5 * DAY, true, ...shops(140, 160))
+    await save(START - 2 * DAY, true, ...shops(150, 160))
+    await save(START - HOUR, false, ...shops(152, 160))
+    await save(START, true, ...shops(152, 158))
+
+    // Forty-eight hours, the latest check's included.
+    const from = START - 47 * HOUR
+    const start = (START - from) / HOUR
+    expect(await getPlaceHours(db, { fuel, city: 'saint-jerome' })).toEqual({
+      kind: 'station',
+      from,
+      to: START,
+      rows: [
+        {
+          id: 'a',
+          name: 'a',
+          street: '1 rue a',
+          stale: false,
+          prices: prices([-start, 150], [-1, 152]),
+        },
+        {
+          id: 'b',
+          name: 'b',
+          street: '1 rue b',
+          stale: false,
+          prices: prices([-start, 160], [0, 158]),
+        },
+      ],
+    })
+
+    const towns = await getPlaceHours(db, { fuel, region: 'Laval' })
+    expect(towns.kind).toBe('city')
+    const byName = towns.rows.sort((a, b) => b.id.localeCompare(a.id))
+    expect(byName).toEqual([
+      {
+        id: 'saint-jerome',
+        name: 'St-Jérôme',
+        stale: false,
+        prices: prices([-start, 155], [-1, 156], [0, 155]),
+      },
+      {
+        id: 'ailleurs',
+        name: 'Ailleurs',
+        stale: false,
+        prices: prices([-start, 170]),
+      },
+    ])
+
+    const quebec = await getPlaceHours(db, { fuel })
+    expect(quebec.kind).toBe('region')
+    expect(quebec.rows).toEqual([
+      {
+        id: 'Laval',
+        name: 'Laval',
+        stale: false,
+        prices: prices([-1, 160], [0, 158]),
+      },
+    ])
+  })
+
+  it('marks outdated prices, and drops what is gone or not sold', async () => {
+    const closed = { ...station('closed', 150), city: 'a' }
+    const diesel = {
+      ...station('diesel', 0),
+      city: 'a',
+      prices: { regular: null, super: null, diesel: 180 },
+    }
+    await save(START - 8 * DAY, true, station('a', 150), closed, diesel)
+    await save(START, true, station('a', 150), diesel)
+    const { rows } = await getPlaceHours(db, { fuel, city: 'a' })
+    expect(rows).toMatchObject([{ id: 'a', stale: true }])
+    const towns = await getPlaceHours(db, { fuel, region: 'Laval' })
+    expect(towns.rows).toMatchObject([{ id: 'a', stale: true }])
+  })
+
+  it('has nothing before the first check, or of a place it never saw', async () => {
+    expect((await getPlaceHours(db, { fuel })).rows).toEqual([])
+    await save(START, true, station('a', 150))
+    expect((await getPlaceHours(db, { fuel, city: 'x' })).rows).toEqual([])
+    expect((await getPlaceHours(db, { fuel, region: 'X' })).rows).toEqual([])
   })
 })

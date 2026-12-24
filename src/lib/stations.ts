@@ -62,6 +62,9 @@ const upstreamSchema = z.object({
   ),
 })
 
+/** Costco sells gas to its members only. */
+export const isCostco = (name: string) => /costco/i.test(name)
+
 /** "199.4¢" → 199.4 */
 export function parsePrice(raw: string | null | undefined): number | null {
   if (!raw) return null

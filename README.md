@@ -43,7 +43,9 @@ one (fuel, town) carries over to the others.
   destination, so they go to the station.
 - **Stats** (`/history`): one place at a time (Quebec, a region, a town or a
   station) and one question per card, each with its answer in a sentence: is it
-  high, when does it usually drop, where is it going, where is it cheaper. The
+  high, what did each place charge hour by hour, when does it usually drop,
+  where is it going, where is it cheaper. The hours are strips, one row for each
+  region, town or station of the place, or for each day of a station. The
   daily averages, every check and the CSV files are under "numbers". A Worker
   cron checks every station once an hour and saves the prices that moved to D1,
   with the medians; a year is kept. Whether a price is low, usual or high is
@@ -154,6 +156,8 @@ tunnel.
 - `src/lib/today.ts`: what the front page says, worked out on the server
 - `src/lib/price-patterns.ts`: low or high, daily ranges, jumps and times of the
   week, worked out from the saved prices
+- `src/lib/price-strips.ts`: the hour-by-hour strips: their order, their colours
+  and the days of a station
 - `src/lib/price-analysis.ts`: daily comparisons, statistics and CSV export
 - `src/server/history.ts`: D1 snapshot job and history queries; exposed as
   server functions in `src/lib/history.functions.ts`

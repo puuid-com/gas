@@ -5,6 +5,7 @@ import { getDb } from '#/server/db.server'
 import {
   getCityHistory,
   getMarket,
+  getPlaceHours,
   getRegionHistory,
   getStaleStations,
   getStation,
@@ -55,6 +56,15 @@ export const fetchCityHistory = createServerFn({ method: 'GET' })
   .handler(({ data }) =>
     sharedAnswer(['city', data.fuel, data.range, data.city], () =>
       getCityHistory(getDb(), data),
+    ),
+  )
+
+/** What a place's regions, towns or stations charged, hour by hour. */
+export const fetchPlaceHours = createServerFn({ method: 'GET' })
+  .validator(z.object({ fuel: z.enum(FUELS), region, city: id.optional() }))
+  .handler(({ data }) =>
+    sharedAnswer(['hours', data.fuel, data.region, data.city], () =>
+      getPlaceHours(getDb(), data),
     ),
   )
 

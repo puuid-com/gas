@@ -1,50 +1,13 @@
 import { Card } from '#/components/Card'
-import { HoursChart } from '#/components/charts/HoursChart'
 import { SlideChart } from '#/components/charts/SlideChart'
 import { formatDate, formatHour, formatWeekday } from '#/lib/format'
 import { cents, daysCount, hourName } from '#/lib/i18n'
-import { BLOCK_HOURS, hourlyPrices, weekPattern } from '#/lib/price-patterns'
+import { BLOCK_HOURS, weekPattern } from '#/lib/price-patterns'
 import { cn } from '#/lib/utils'
 import { m } from '#/paraglide/messages'
 import { getLocale } from '#/paraglide/runtime'
 import type { PricePoint } from '#/lib/history'
-import type { Jump, PatternCell, dailySwing } from '#/lib/price-patterns'
-
-/** Today against the hours it usually rises and falls. */
-export function HoursCard({
-  points,
-  swing,
-}: {
-  points: ReadonlyArray<PricePoint>
-  swing: ReturnType<typeof dailySwing>
-}) {
-  return (
-    <Card
-      title={m.hours_title()}
-      answer={
-        !swing
-          ? m.when_short()
-          : !swing.reliable
-            ? m.when_flat()
-            : [
-                m.when_best({
-                  cheap: hourName(swing.cheap),
-                  dear: hourName(swing.dear),
-                  amount: cents(swing.cents),
-                }),
-                m.hours_true({ lower: swing.lower, total: swing.total }),
-              ].join(' ')
-      }
-    >
-      <HoursChart
-        hours={hourlyPrices(points)}
-        cheapest={swing?.reliable ? swing.cheap : undefined}
-        label={m.hours_title()}
-        className="h-44"
-      />
-    </Card>
-  )
-}
+import type { Jump, PatternCell } from '#/lib/price-patterns'
 
 /** A moment this far below its week's average, this often, is worth the wait. */
 const WORTH_CENTS = 1
