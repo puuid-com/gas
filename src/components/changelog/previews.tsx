@@ -3,12 +3,14 @@ import {
   IconChevronDown,
   IconCircle,
   IconCircleCheckFilled,
+  IconGasStation,
   IconHeart,
   IconHistory,
   IconHome,
   IconMapPin,
   IconMapPinFilled,
   IconSettings,
+  IconTag,
 } from '@tabler/icons-react'
 import type { ComponentType } from 'react'
 
@@ -33,6 +35,24 @@ import { m } from '#/paraglide/messages'
 // and reuse the `m.*` labels the real UI shows. Tooling, docs and refactor
 // releases get none. `previews.test.ts` checks every key is a real release.
 export const previews: Record<string, ComponentType> = {
+  '1.21.1': () => (
+    <Figure>
+      <BeforeAfter
+        className="grid content-start gap-3 bg-card p-4"
+        before={<OnYourPhone kept={{ ...KEPT, ...PLACES }} />}
+        after={
+          <OnYourPhone
+            kept={{
+              ...KEPT,
+              ...PLACES,
+              fills: IconGasStation,
+              discounts: IconTag,
+            }}
+          />
+        }
+      />
+    </Figure>
+  ),
   '1.21.0': () => (
     <Figure>
       <BeforeAfter
@@ -57,16 +77,7 @@ export const previews: Record<string, ComponentType> = {
       <BeforeAfter
         className="grid gap-3 bg-card p-4"
         before={<OnYourPhone kept={KEPT} />}
-        after={
-          <OnYourPhone
-            kept={{
-              ...KEPT,
-              recents: IconHistory,
-              home: IconHome,
-              work: IconBriefcase,
-            }}
-          />
-        }
+        after={<OnYourPhone kept={{ ...KEPT, ...PLACES }} />}
       />
     </Figure>
   ),
@@ -792,6 +803,7 @@ export const previews: Record<string, ComponentType> = {
 }
 
 const KEPT = { favorites: IconHeart, areas: IconMapPin, settings: IconSettings }
+const PLACES = { recents: IconHistory, home: IconHome, work: IconBriefcase }
 
 /** What the privacy page says the iPhone app keeps, one icon each. */
 function OnYourPhone({
@@ -802,7 +814,7 @@ function OnYourPhone({
   return (
     <>
       <strong className="text-base">{m.privacy_device_title()}</strong>
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         {Object.entries(kept).map(([name, Icon]) => (
           <span
             key={name}

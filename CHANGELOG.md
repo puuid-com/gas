@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.21.1] - 2026-12-24
+
+### Changed
+
+- See what Gas for iPhone does with your fill-ups and discounts: it saves them on your phone, and we never receive them. The privacy page also covers the last station you got directions to.
+
 ## [1.21.0] - 2026-12-24
 
 ### Changed
