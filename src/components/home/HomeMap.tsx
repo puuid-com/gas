@@ -113,7 +113,7 @@ export function HomeMap({ fuel, place, nearMe }: About) {
   if (blank || !best || !bounds) return null
   const palette = paletteOf(theme)
   return (
-    <div className="absolute inset-x-0 bottom-0 -z-10 h-[calc(var(--climb)+var(--ground))]">
+    <div className="absolute inset-0">
       <div
         className={cn(
           'absolute inset-0 transition-opacity duration-300 motion-reduce:transition-none',
@@ -122,7 +122,7 @@ export function HomeMap({ fuel, place, nearMe }: About) {
       >
         <div
           id={CLEAR_ID}
-          className="absolute inset-x-11 top-[calc(var(--climb)+6rem)] bottom-18 md:inset-x-40 md:top-[calc(var(--climb)+7rem)] md:bottom-12"
+          className="absolute inset-x-11 top-[calc(var(--climb)+6rem)] bottom-23 md:inset-x-40 md:top-[calc(var(--climb)+7rem)] md:bottom-24"
         />
         <Map
           mapLib={maplibregl}
@@ -230,7 +230,7 @@ export function HomeMap({ fuel, place, nearMe }: About) {
         </Map>
       </div>
       {map && (
-        <div className="absolute right-2 bottom-12 grid justify-items-end gap-2 md:right-3 md:bottom-3">
+        <div className="absolute right-2 bottom-17 grid justify-items-end gap-2 md:right-3 md:bottom-18">
           <ZoomButtons map={map} />
           {moved && (
             <Button

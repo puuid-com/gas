@@ -36,6 +36,15 @@ import { m } from '#/paraglide/messages'
 // and reuse the `m.*` labels the real UI shows. Tooling, docs and refactor
 // releases get none. `previews.test.ts` checks every key is a real release.
 export const previews: Record<string, ComponentType> = {
+  '1.25.0': () => (
+    <Figure>
+      <BeforeAfter
+        className="flex min-h-88 flex-col"
+        before={<RoadShot page="under" />}
+        after={<RoadShot page="over" />}
+      />
+    </Figure>
+  ),
   '1.24.0': () => (
     <Figure>
       <BeforeAfter
@@ -902,7 +911,7 @@ function MapGround() {
 }
 
 // The week's prices on a road, between the answer and the map.
-function RoadShot() {
+function RoadShot({ page }: { page?: 'under' | 'over' }) {
   const road = 'M-10 16H18C42 16 42 8 66 8S90 34 114 34 138 46 162 46H230'
   return (
     <div className="relative isolate flex flex-1 flex-col bg-(--map-land)">
@@ -924,7 +933,10 @@ function RoadShot() {
       <svg
         viewBox="0 0 200 200"
         preserveAspectRatio="xMidYMax slice"
-        className="absolute inset-x-0 bottom-0 -z-10 h-48 w-full"
+        className={cn(
+          'absolute inset-x-0 -z-10 w-full',
+          page === 'under' ? 'bottom-18 h-32' : 'bottom-0 h-48',
+        )}
         fill="none"
         aria-hidden
       >
@@ -970,8 +982,23 @@ function RoadShot() {
       </div>
       <PumpPrice
         price={146.9}
-        className="absolute right-12 bottom-9 rounded-lg border-2 border-primary-foreground bg-primary px-2 py-1 text-xl text-primary-foreground"
+        className={cn(
+          'absolute right-12 rounded-lg border-2 border-primary-foreground bg-primary px-2 py-1 text-xl text-primary-foreground',
+          page === 'under' ? 'bottom-19' : page ? 'bottom-15' : 'bottom-9',
+        )}
       />
+      {page && (
+        <div
+          className={cn(
+            'absolute inset-x-0 bottom-0 px-3',
+            page === 'under' && 'h-18 bg-background pt-3',
+          )}
+        >
+          <div className="h-full rounded-t-2xl bg-card px-3.5 pt-3 pb-2 font-semibold shadow-card">
+            {m.near_here()}
+          </div>
+        </div>
+      )}
     </div>
   )
 }

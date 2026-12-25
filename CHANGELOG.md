@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.25.0] - 2026-12-25
+
+### Changed
+
+- The map on Today fills the rest of your screen, so you see more streets and more prices without zooming.
+- Scroll down for the cheapest stations and when to fill up. Their titles show at the bottom of the map.
+
 ## [1.24.2] - 2026-12-25
 
 ### Fixed

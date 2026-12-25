@@ -102,8 +102,9 @@ function Home() {
           </Suspense>
         )}
       </Hero>
-      <div className="relative mx-auto grid max-w-6xl grid-cols-1 gap-4 px-4 max-md:-mt-10 sm:px-6 md:pt-4 lg:grid-cols-2 lg:grid-rows-[auto_1fr] lg:gap-6 lg:pt-6">
-        <div className="min-w-0 lg:row-span-2">
+      {/* Their titles show over the map's edge: there's more under it. */}
+      <div className="relative mx-auto -mt-15 grid max-w-6xl grid-cols-1 gap-4 px-4 sm:px-6 lg:grid-cols-2 lg:grid-rows-[auto_1fr] lg:gap-6">
+        <div className="min-w-0 rounded-3xl dark:ring-1 dark:ring-input lg:row-span-2">
           <NearMe
             fuel={fuel}
             place={today?.place}
@@ -118,7 +119,7 @@ function Home() {
           <Card
             title={m.when_title()}
             answer={bestTime(now)}
-            className="lg:col-start-2 lg:row-start-1"
+            className="dark:ring-input lg:col-start-2 lg:row-start-1 lg:dark:ring-1"
           >
             <HoursChart
               hours={now.hours}

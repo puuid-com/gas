@@ -95,7 +95,7 @@ export function Hero({
   onPlace: (place?: PlaceRef) => void
   /** The place comes from where they are, rather than from a choice. */
   nearMe: boolean
-  /** The map, once there is one, on the ground: `--climb` and `--ground`. */
+  /** The map, once there is one: it fills the ground, from `--climb` down. */
   children?: React.ReactNode
 }) {
   const now = today?.fuels[fuel]
@@ -103,64 +103,69 @@ export function Hero({
   const place = today?.place.name || m.whole_province()
   const advice = now && adviceText(now, today.hour)
   return (
-    <section className="relative isolate overflow-hidden bg-(--map-land) pt-[calc(4.25rem+env(safe-area-inset-top))] [--climb:2.75rem] [--ground:14rem] md:pt-[calc(5.5rem+env(safe-area-inset-top))] md:[--climb:4.25rem] md:[--ground:20rem] lg:pt-28">
-      {children}
-      {/* The road takes it down to the ground. */}
-      <div
-        className="absolute inset-x-0 top-0 bottom-[calc(var(--climb)+var(--ground))] -z-10"
-        style={{
-          background: `linear-gradient(var(--sky-${mood}-top), var(--sky-${mood}-end))`,
-        }}
-      />
+    <section className="isolate flex min-h-[calc(100svh-4rem-env(safe-area-inset-bottom))] flex-col overflow-hidden bg-(--map-land) [--climb:2.75rem] md:[--climb:4.25rem] lg:min-h-svh">
       {/* Clicks under the road are for the map. */}
-      <div className="pointer-events-none mx-auto max-w-6xl px-4 pb-(--ground) sm:px-6">
-        <div className="*:pointer-events-auto">
-          <div className="mb-3 flex gap-2 md:mb-5">
-            <PlacePicker
-              onPick={onPlace}
-              trigger={
-                <Button
-                  variant="outline"
-                  className="h-11 min-w-0 shrink gap-2 border-0 bg-card px-3.5 text-[15px] shadow-card"
-                  aria-label={m.place_change({ place })}
-                >
-                  <IconMapPinFilled
-                    aria-hidden
-                    className={nearMe ? 'text-user' : undefined}
-                  />
-                  <span className="truncate">{place}</span>
-                  <IconChevronDown aria-hidden className="size-4" />
-                </Button>
-              }
-            />
-            <NativeSelect
-              aria-label={m.fuel_label()}
-              value={fuel}
-              onChange={(event) => onFuel(event.target.value as Fuel)}
-              className="shrink-0 rounded-full bg-card shadow-card lg:[&_select]:text-[15px] [&_select]:bg-transparent [&_select]:font-semibold"
-            >
-              {FUELS.map((id) => (
-                <NativeSelectOption
-                  key={id}
-                  value={id}
-                  disabled={today != null && !today.fuels[id]}
-                >
-                  {fuelLabel(id)}
-                </NativeSelectOption>
-              ))}
-            </NativeSelect>
+      <div className="pointer-events-none relative pt-[calc(4.25rem+env(safe-area-inset-top))] md:pt-[calc(5.5rem+env(safe-area-inset-top))] lg:pt-28">
+        {/* The road takes it down to the ground. */}
+        <div
+          className="absolute inset-x-0 top-0 bottom-(--climb) -z-10"
+          style={{
+            background: `linear-gradient(var(--sky-${mood}-top), var(--sky-${mood}-end))`,
+          }}
+        />
+        <div className="mx-auto max-w-6xl px-4 sm:px-6">
+          <div className="*:pointer-events-auto">
+            <div className="mb-3 flex gap-2 md:mb-5">
+              <PlacePicker
+                onPick={onPlace}
+                trigger={
+                  <Button
+                    variant="outline"
+                    className="h-11 min-w-0 shrink gap-2 border-0 bg-card px-3.5 text-[15px] shadow-card"
+                    aria-label={m.place_change({ place })}
+                  >
+                    <IconMapPinFilled
+                      aria-hidden
+                      className={nearMe ? 'text-user' : undefined}
+                    />
+                    <span className="truncate">{place}</span>
+                    <IconChevronDown aria-hidden className="size-4" />
+                  </Button>
+                }
+              />
+              <NativeSelect
+                aria-label={m.fuel_label()}
+                value={fuel}
+                onChange={(event) => onFuel(event.target.value as Fuel)}
+                className="shrink-0 rounded-full bg-card shadow-card lg:[&_select]:text-[15px] [&_select]:bg-transparent [&_select]:font-semibold"
+              >
+                {FUELS.map((id) => (
+                  <NativeSelectOption
+                    key={id}
+                    value={id}
+                    disabled={today != null && !today.fuels[id]}
+                  >
+                    {fuelLabel(id)}
+                  </NativeSelectOption>
+                ))}
+              </NativeSelect>
+            </div>
+            <h1 className="max-w-[15ch] text-4xl leading-[1.02] font-bold tracking-[-0.035em] text-balance min-[375px]:text-[2.625rem] sm:text-5xl md:max-w-none lg:text-6xl xl:text-7xl">
+              {headline(now)}
+            </h1>
+            {advice && (
+              <p className="mt-3 max-w-lg text-[1.0625rem] leading-snug text-pretty md:mt-4 md:max-w-[60%] md:text-lg lg:text-xl">
+                {advice}
+              </p>
+            )}
+            {now && <TodaySign fuel={now} />}
           </div>
-          <h1 className="max-w-[15ch] text-4xl leading-[1.02] font-bold tracking-[-0.035em] text-balance min-[375px]:text-[2.625rem] sm:text-5xl md:max-w-none lg:text-6xl xl:text-7xl">
-            {headline(now)}
-          </h1>
-          {advice && (
-            <p className="mt-3 max-w-lg text-[1.0625rem] leading-snug text-pretty md:mt-4 md:max-w-[60%] md:text-lg lg:text-xl">
-              {advice}
-            </p>
-          )}
-          {now && <TodaySign fuel={now} />}
+          <WeekRoad fuel={now} mood={mood} className="mt-19 md:mt-24" />
         </div>
-        <WeekRoad fuel={now} mood={mood} className="mt-19 md:mt-24" />
+      </div>
+      {/* What's left of the screen, up to under the road at its highest. */}
+      <div className="relative -z-10 -mt-(--climb) min-h-[calc(var(--climb)+15.25rem)] flex-1 md:min-h-[calc(var(--climb)+20rem)]">
+        {children}
       </div>
     </section>
   )
