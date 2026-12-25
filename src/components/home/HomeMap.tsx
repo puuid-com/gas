@@ -88,6 +88,7 @@ export function HomeMap({ fuel, place, nearMe }: About) {
   const best = picks.at(0)
   const usual = nearby?.range?.median
   const listed = picks.map((c) => c.station)
+  const listedIds = new Set(listed.map((s) => s.id))
   // Clear until they look around, then everywhere they may go.
   const stations = (moved && data?.stations) || listed
   const bounds = boundsOf([...(here ? [here] : []), ...listed])
@@ -189,7 +190,7 @@ export function HomeMap({ fuel, place, nearMe }: About) {
                       price == null || usual == null || station.id in stale
                         ? -1
                         : tierOf(medianGap(price, usual)),
-                    star: listed.includes(station),
+                    star: listedIds.has(station.id),
                     dim: false,
                   })
                 }),

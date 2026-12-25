@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.23.1] - 2026-12-25
+
+### Changed
+
+- Moving the map on Today asks slightly less of your device when it shows every station.
+
 ## [1.23.0] - 2026-12-25
 
 ### Added
