@@ -28,6 +28,8 @@ export function RoadVehicle({
         backgroundImage: `url(${vehicles})`,
         backgroundSize: `${MODELS.length * 100}% ${PAINTS * 100}%`,
         backgroundPosition: `${x * 100}% ${y * 100}%`,
+        // Each model hits the bumps at a different time.
+        animationDelay: `${-x * 2}s`,
       }}
     />
   )

@@ -211,6 +211,40 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Only the paint and the vehicles move. Prices and tap targets stay put. */
+@utility moving-road {
+  & .road-dashes {
+    animation: road-dashes 1.2s linear infinite;
+  }
+  & .road-vehicle {
+    animation: suspension 2.4s ease-in-out infinite;
+  }
+  &:has([aria-expanded='true']) :is(.road-dashes, .road-vehicle) {
+    animation-play-state: paused;
+  }
+}
+@keyframes road-dashes {
+  to {
+    /* One dash (15) and one gap (13) back along the road. */
+    stroke-dashoffset: 28px;
+  }
+}
+@keyframes suspension {
+  14% {
+    transform: translateY(-1px) rotate(-0.6deg);
+  }
+  26% {
+    transform: translateY(0.25px) rotate(0.3deg);
+  }
+  40%,
+  84% {
+    transform: none;
+  }
+  62% {
+    transform: translateY(-0.6px) rotate(-0.3deg);
+  }
+}
+
 /* MapLibre darkens the map to explain itself whenever the page is scrolled over
    it. The page scrolling is what was asked for. */
 .maplibregl-map .maplibregl-cooperative-gesture-screen {

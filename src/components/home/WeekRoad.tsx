@@ -53,6 +53,7 @@ export function WeekRoad({
     <div
       className={cn(
         'relative mr-4.5 ml-3.5 h-(--climb) md:mr-23 md:ml-6.5',
+        stops.length > 0 && 'motion-safe:moving-road',
         className,
       )}
     >
@@ -77,7 +78,10 @@ export function WeekRoad({
         <g className="stroke-(--road) stroke-[22.5px] md:stroke-[30.5px]">
           <path {...paint} />
         </g>
-        <g className="stroke-primary stroke-[2.5px]" strokeDasharray="15 13">
+        <g
+          className="road-dashes stroke-primary stroke-[2.5px]"
+          strokeDasharray="15 13"
+        >
           <path {...paint} />
         </g>
       </svg>
@@ -102,7 +106,7 @@ export function WeekRoad({
                 <RoadVehicle
                   model={vehicles[weekdayOf(at)]}
                   tier={priceTier(fuel.standing, price)}
-                  className="bottom-5 w-[min(11vw,3.5rem)] group-hover:drop-shadow-[0_0_3px_white] group-aria-expanded:drop-shadow-[0_0_3px_white] md:w-16 lg:w-19"
+                  className="road-vehicle bottom-5 w-[min(11vw,3.5rem)] group-hover:drop-shadow-[0_0_3px_white] group-aria-expanded:drop-shadow-[0_0_3px_white] md:w-16 lg:w-19"
                 />
                 <span
                   className={cn(

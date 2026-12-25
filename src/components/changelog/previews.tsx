@@ -38,12 +38,21 @@ import { m } from '#/paraglide/messages'
 // and reuse the `m.*` labels the real UI shows. Tooling, docs and refactor
 // releases get none. `previews.test.ts` checks every key is a real release.
 export const previews: Record<string, ComponentType> = {
+  '1.28.0': () => (
+    <Figure>
+      <BeforeAfter
+        className="flex min-h-80 flex-col"
+        before={<RoadShot vehicles="still" />}
+        after={<RoadShot vehicles="moving" />}
+      />
+    </Figure>
+  ),
   '1.27.0': () => (
     <Figure>
       <BeforeAfter
         className="flex min-h-80 flex-col"
         before={<RoadShot />}
-        after={<RoadShot vehicles />}
+        after={<RoadShot vehicles="still" />}
       />
     </Figure>
   ),
@@ -947,10 +956,10 @@ const ROAD_DAYS = [
 
 function RoadShot({
   page,
-  vehicles = false,
+  vehicles,
 }: {
   page?: 'under' | 'over' | 'day'
-  vehicles?: boolean
+  vehicles?: 'still' | 'moving'
 }) {
   const road = 'M-10 16H18C42 16 42 8 66 8S90 34 114 34 138 46 162 46H230'
   return (
@@ -996,7 +1005,11 @@ function RoadShot({
             <path d={road} vectorEffect="non-scaling-stroke" />
           </g>
           <g strokeWidth="1.5" stroke="var(--primary)" strokeDasharray="8 7">
-            <path d={road} vectorEffect="non-scaling-stroke" />
+            <path
+              d={road}
+              vectorEffect="non-scaling-stroke"
+              strokeDashoffset={vehicles === 'moving' ? 7 : 0}
+            />
           </g>
         </svg>
         {ROAD_DAYS.map(({ price, left, top, tier, model }) => (
@@ -1005,6 +1018,17 @@ function RoadShot({
             className="absolute"
             style={{ left: `${left}%`, top: `${(top / 56) * 100}%` }}
           >
+            {vehicles === 'moving' && (
+              <svg
+                aria-hidden
+                viewBox="0 0 18 9"
+                className="absolute right-4 bottom-px w-4 stroke-white/85"
+                strokeWidth="1.5"
+                strokeLinecap="round"
+              >
+                <path d="M1 2h14M6 7h11" />
+              </svg>
+            )}
             {vehicles ? (
               <RoadVehicle
                 model={model}

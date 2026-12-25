@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.28.0] - 2026-12-25
+
+### Changed
+
+- On Today, the yellow dashes slide past and the vehicles bob gently under each day's price.
+- The road pauses while you check a day's hourly prices and stays still if you prefer reduced motion.
+
 ## [1.27.0] - 2026-12-25
 
 ### Changed
