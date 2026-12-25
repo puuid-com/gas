@@ -1,6 +1,5 @@
 import { IconChevronDown, IconMapPinFilled } from '@tabler/icons-react'
 import { WeekRoad } from './WeekRoad'
-import type { Model } from './vehicles'
 import { PlacePicker } from '#/components/PlacePicker'
 import { PriceMove, PumpPrice } from '#/components/PumpPrice'
 import { Button } from '#/components/ui/button'
@@ -84,7 +83,6 @@ function TodaySign({ fuel }: { fuel: FuelToday }) {
  */
 export function Hero({
   today,
-  vehicles,
   fuel,
   onFuel,
   onPlace,
@@ -92,7 +90,6 @@ export function Hero({
   children,
 }: {
   today?: Today | null
-  vehicles: ReadonlyArray<Model>
   fuel: Fuel
   onFuel: (fuel: Fuel) => void
   onPlace: (place?: PlaceRef) => void
@@ -163,12 +160,7 @@ export function Hero({
             )}
             {now && <TodaySign fuel={now} />}
           </div>
-          <WeekRoad
-            fuel={now}
-            mood={mood}
-            vehicles={vehicles}
-            className="mt-19 md:mt-24"
-          />
+          <WeekRoad fuel={now} mood={mood} className="mt-19 md:mt-24" />
         </div>
       </div>
       {/* What's left of the screen, up to under the road at its highest. */}

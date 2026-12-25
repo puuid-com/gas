@@ -112,11 +112,13 @@ one typeface (Radio Canada). The tokens are in `src/styles.css`.
 - Light and dark both matter: look at a change in the two. Nothing moves unless
   it tells you something.
 
-The vehicles on Today's road come from `art/vehicles.blend`. Render the scene
-in Blender and encode the transparent result as `src/assets/vehicles.avif`.
-Each column is a model in the order in `src/components/home/vehicles.ts`.
-Rows follow `priceTier`, from green through yellow to red. The page picks
-seven different models when it loads, one per weekday.
+Today's road is seen from above, like the map under it. Its traffic is the one
+thing that moves for its own sake, so the cars stay black, white and gray: the
+only colour is each day's marker, from `priceTier`. They follow the road with
+CSS alone (`offset-path: shape()`), and stand still under reduced motion.
+
+`art/vehicles.blend` and `src/assets/vehicles.avif` are the 3D vehicles that
+were there before. Only the changelog's pictures of 1.27 to 1.29 use them.
 
 ## Price history
 

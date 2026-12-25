@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.30.0] - 2026-12-25
+
+### Changed
+
+- The road on Today is now seen from above, like the map under it. Black, white and gray cars drive along it both ways, with their headlights on in the dark theme.
+- A coloured dot beside the road marks each day: green when gas was cheap, gray when it was usual and red when it was expensive. Press it for that day's hourly prices.
+- The cartoon vehicles are gone. The traffic stops while you check a day, and stays still if you prefer reduced motion.
+
 ## [1.29.0] - 2026-12-25
 
 ### Changed

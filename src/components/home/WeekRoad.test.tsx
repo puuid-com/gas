@@ -1,14 +1,11 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { expect, it } from 'vitest'
 import { WeekRoad } from './WeekRoad'
-import { vehiclesForWeek } from './vehicles'
-import { stopsOf } from './week-stops'
+import { roadThrough, stopsOf } from './week-stops'
 import { DAY } from '#/lib/history'
 import { cents, price } from '#/lib/i18n'
 import { fuelToday } from '#/lib/today'
 import { m } from '#/paraglide/messages'
-
-const vehicles = vehiclesForWeek()
 
 /** 10 AM in Quebec, a day apart; null for a day without a reading. */
 const week = (...prices: Array<number | null>) =>
@@ -47,9 +44,7 @@ it('puts a first day at the end of the road', () => {
 })
 
 it('lists the days in order, today last', () => {
-  render(
-    <WeekRoad vehicles={vehicles} fuel={week(140.9, 150.9)} mood="usual" />,
-  )
+  render(<WeekRoad fuel={week(140.9, 150.9)} mood="usual" />)
   const days = within(
     screen.getByRole('list', { name: m.week_title() }),
   ).getAllByRole('listitem')
@@ -58,42 +53,36 @@ it('lists the days in order, today last', () => {
   expect(days[1]).toHaveTextContent(m.history_today())
 })
 
-it('gives each weekday a different model and paints even today by price', () => {
-  const fuel = week(140, 142, 145, 150, 155, 158, 160)
-  const { rerender } = render(
-    <WeekRoad vehicles={vehicles} fuel={fuel} mood="high" />,
+it('marks every day, even today, with the colour of its price', () => {
+  render(
+    <WeekRoad fuel={week(140, 142, 145, 150, 155, 158, 160)} mood="high" />,
   )
-  const paint = () =>
-    screen.getAllByRole('button').map((button) => {
-      const car = button.querySelector<HTMLElement>(
-        '[style*="background-image"]',
-      )!
-      expect(car).toHaveAttribute('aria-hidden', 'true')
-      return car.style.backgroundPosition.split(' ')
-    })
-  const full = paint()
-  expect(new Set(full.map(([model]) => model)).size).toBe(7)
-  expect(full[0][1]).toBe('0%')
-  expect(full[3][1]).toBe('50%')
-  expect(full[6][1]).toBe('100%')
+  const colours = screen
+    .getAllByRole('button')
+    .map(
+      (day) =>
+        day.querySelector<HTMLElement>('[aria-hidden][style*="--tier"]')?.style
+          .background,
+    )
+  expect(colours).toHaveLength(7)
+  expect(colours[0]).toBe('var(--tier-0)')
+  expect(colours[3]).toBe('var(--tier-2)')
+  expect(colours[6]).toBe('var(--tier-4)')
+})
 
-  // A different fuel can be missing a day and have a cheaper price today.
-  rerender(
-    <WeekRoad
-      vehicles={vehicles}
-      fuel={week(140, null, 145, 150, 155, 158, 135)}
-      mood="low"
-    />,
+it('sends the cars down the road it paints', () => {
+  const { paint, drive } = roadThrough([
+    { x: 0, y: 100 },
+    { x: 100, y: 0 },
+  ])
+  expect(paint).toBe('M-300 100H0C50 100 50 0 100 0H400')
+  expect(drive).toBe(
+    'shape(from calc(50cqw - 50vw - 6rem) 100cqh, line to 0cqw 100cqh, curve to 100cqw 0cqh with 50cqw 100cqh / 50cqw 0cqh, line to calc(50cqw + 50vw + 6rem) 0cqh)',
   )
-  const changed = paint()
-  expect(changed).toHaveLength(6)
-  expect(changed[5]).toEqual([full[6][0], '0%'])
 })
 
 it('opens a day, and says how it compares with today', () => {
-  render(
-    <WeekRoad vehicles={vehicles} fuel={week(140.9, 150.9)} mood="usual" />,
-  )
+  render(<WeekRoad fuel={week(140.9, 150.9)} mood="usual" />)
   const [before, today] = screen.getAllByRole('button')
   fireEvent.click(before)
   expect(screen.getByRole('dialog').textContent).toContain(
@@ -108,6 +97,6 @@ it('opens a day, and says how it compares with today', () => {
 })
 
 it('is only a road until there are prices', () => {
-  render(<WeekRoad vehicles={vehicles} mood="usual" />)
+  render(<WeekRoad mood="usual" />)
   expect(screen.queryByRole('list')).toBeNull()
 })

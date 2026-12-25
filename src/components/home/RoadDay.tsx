@@ -41,7 +41,7 @@ export function RoadDay({
   /** How far down the climb it is, in percent. */
   y: number
   className?: string
-  /** Its price and its vehicle on the road. */
+  /** Its price and its marker by the road. */
   children: React.ReactNode
 }) {
   const name = today

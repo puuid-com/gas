@@ -17,13 +17,14 @@ import {
 import type { ComponentType } from 'react'
 
 import { BeforeAfter, Chip, Figure, Footer, Header, Shot } from './kit'
+import { RoadVehicle } from './RoadVehicle'
 import quebecRoad from '#/assets/quebec-road.webp'
 import { Logo } from '#/components/Logo'
 import { MedianGap, PumpPrice } from '#/components/PumpPrice'
 import { Skeleton } from '#/components/ui/skeleton'
 import { DayChart } from '#/components/charts/DayChart'
 import { Strips } from '#/components/charts/Strips'
-import { RoadVehicle } from '#/components/home/RoadVehicle'
+import { RoadCar } from '#/components/home/RoadCar'
 import { formatPrice, formatWeekday } from '#/lib/format'
 import { formatDistance } from '#/lib/geo'
 import { getLocale } from '#/paraglide/runtime'
@@ -39,6 +40,15 @@ import { m } from '#/paraglide/messages'
 // and reuse the `m.*` labels the real UI shows. Tooling, docs and refactor
 // releases get none. `previews.test.ts` checks every key is a real release.
 export const previews: Record<string, ComponentType> = {
+  '1.30.0': () => (
+    <Figure>
+      <BeforeAfter
+        className="flex min-h-80 flex-col"
+        before={<RoadShot vehicles="still" />}
+        after={<RoadShot vehicles="above" />}
+      />
+    </Figure>
+  ),
   '1.29.0': () => (
     <Figure>
       <BeforeAfter before={<VehicleHover glow />} after={<VehicleHover />} />
@@ -981,12 +991,20 @@ const ROAD_DAYS = [
   { price: 151.9, left: 74, top: 46, tier: 0, model: 'supercar' },
 ] as const
 
+/** Cars from above, each on the right of the road's middle. */
+const TRAFFIC = [
+  { paint: 'white', left: 19, top: 16, turn: -9 },
+  { paint: 'black', left: 45, top: 35, turn: 27 },
+  { paint: 'graphite', left: 60, top: 28, turn: 185 },
+  { paint: 'grey', left: 86, top: 51, turn: 0 },
+] as const
+
 function RoadShot({
   page,
   vehicles,
 }: {
   page?: 'under' | 'over' | 'day'
-  vehicles?: 'still' | 'moving'
+  vehicles?: 'still' | 'moving' | 'above'
 }) {
   const road = 'M-10 16H18C42 16 42 8 66 8S90 34 114 34 138 46 162 46H230'
   return (
@@ -1039,6 +1057,19 @@ function RoadShot({
             />
           </g>
         </svg>
+        {vehicles === 'above' &&
+          TRAFFIC.map(({ paint, left, top, turn }) => (
+            <RoadCar
+              key={paint}
+              paint={paint}
+              className="absolute w-5 -translate-1/2"
+              style={{
+                left: `${left}%`,
+                top: `${(top / 56) * 100}%`,
+                rotate: `${turn}deg`,
+              }}
+            />
+          ))}
         {ROAD_DAYS.map(({ price, left, top, tier, model }) => (
           <span
             key={price}
@@ -1056,7 +1087,7 @@ function RoadShot({
                 <path d="M1 2h14M6 7h11" />
               </svg>
             )}
-            {vehicles ? (
+            {vehicles === 'still' || vehicles === 'moving' ? (
               <RoadVehicle
                 model={model}
                 tier={tier}
@@ -1069,6 +1100,8 @@ function RoadShot({
                   page === 'day' && tier === 4
                     ? 'border-white'
                     : 'border-(--road)',
+                  vehicles === 'above' &&
+                    '-top-2.5 size-2.5 border-(--sky-low-end)',
                 )}
                 style={{ background: `var(--tier-${tier})` }}
               />

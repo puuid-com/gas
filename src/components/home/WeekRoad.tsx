@@ -1,7 +1,6 @@
 import { RoadDay } from './RoadDay'
-import { RoadVehicle } from './RoadVehicle'
-import { stopsOf } from './week-stops'
-import type { Model } from './vehicles'
+import { Traffic } from './Traffic'
+import { roadThrough, stopsOf } from './week-stops'
 import { PumpPrice } from '#/components/PumpPrice'
 import { priceTier } from '#/components/charts/colours'
 import { formatWeekday } from '#/lib/format'
@@ -12,20 +11,6 @@ import { m } from '#/paraglide/messages'
 import type { Level } from '#/lib/price-patterns'
 import type { FuelToday } from '#/lib/today'
 
-/** Far enough past the first and last days to leave the widest screens. */
-const [WEST, EAST] = [-300, 400]
-
-/** Level at each day, then up or down to the next. */
-function roadThrough(stops: ReadonlyArray<{ x: number; y: number }>) {
-  const start = stops.at(0) ?? { x: 0, y: 50 }
-  const bends = stops.slice(1).map((to, i) => {
-    const from = stops[i]
-    const half = (from.x + to.x) / 2
-    return `C${half} ${from.y} ${half} ${to.y} ${to.x} ${to.y}`
-  })
-  return `M${WEST} ${start.y}H${start.x}${bends.join('')}H${EAST}`
-}
-
 /**
  * The past week as a road between the sky and the map, which climbs and drops
  * with the price and ends at today's sign.
@@ -33,18 +18,16 @@ function roadThrough(stops: ReadonlyArray<{ x: number; y: number }>) {
 export function WeekRoad({
   fuel,
   mood,
-  vehicles,
   className,
 }: {
   fuel?: FuelToday
   mood: Level
-  vehicles: ReadonlyArray<Model>
   className?: string
 }) {
   const stops = fuel ? stopsOf(fuel.week) : []
   const road = roadThrough(stops)
   const paint = {
-    d: road,
+    d: road.paint,
     fill: 'none',
     vectorEffect: 'non-scaling-stroke',
     className: 'pointer-events-auto',
@@ -65,7 +48,7 @@ export function WeekRoad({
       >
         {/* The sky down to the road: under it is the map. */}
         <path
-          d={`${road}V-4H${WEST}Z`}
+          d={road.sky}
           fill={`var(--sky-${mood}-end)`}
           className="pointer-events-auto"
         />
@@ -78,13 +61,11 @@ export function WeekRoad({
         <g className="stroke-(--road) stroke-[22.5px] md:stroke-[30.5px]">
           <path {...paint} />
         </g>
-        <g
-          className="road-dashes stroke-primary stroke-[2.5px]"
-          strokeDasharray="15 13"
-        >
+        <g className="stroke-primary stroke-[2.5px]" strokeDasharray="15 13">
           <path {...paint} />
         </g>
       </svg>
+      {stops.length > 0 && <Traffic road={road.drive} />}
       {fuel && (
         <ol aria-label={m.week_title()}>
           {stops.map(({ at, today, price, hours, x, y, lift }) => (
@@ -101,16 +82,22 @@ export function WeekRoad({
                 hours={hours}
                 today={today}
                 y={y}
-                className="pointer-events-auto absolute -bottom-5 flex min-w-11 -translate-x-1/2 cursor-pointer flex-col items-center rounded-xl pb-5 outline-none focus-visible:ring-3 focus-visible:ring-ring md:min-w-20"
+                className="group pointer-events-auto absolute -bottom-5 flex min-w-11 -translate-x-1/2 cursor-pointer flex-col items-center rounded-xl pb-5 outline-none focus-visible:ring-3 focus-visible:ring-ring md:min-w-20"
               >
-                <RoadVehicle
-                  model={vehicles[weekdayOf(at)]}
-                  tier={priceTier(fuel.standing, price)}
-                  className="road-vehicle bottom-5 w-[min(11vw,3.5rem)] md:w-16 lg:w-19"
+                {/* On the far side of the road, out of the way of the cars. */}
+                <span
+                  aria-hidden
+                  className="absolute bottom-9.25 size-3 translate-y-1/2 rounded-full border-2 border-(--beyond) group-hover:border-foreground group-aria-expanded:border-foreground md:bottom-10.25 md:size-3.5"
+                  style={
+                    {
+                      '--beyond': `var(--sky-${mood}-end)`,
+                      background: `var(--tier-${priceTier(fuel.standing, price)})`,
+                    } as React.CSSProperties
+                  }
                 />
                 <span
                   className={cn(
-                    'mb-[calc(clamp(1.5rem,6.4vw,1.875rem)+var(--climb)*var(--lift))] grid justify-items-center gap-0.5 text-xs whitespace-nowrap md:mb-10 md:text-[15px]',
+                    'mb-[calc(1.625rem+var(--climb)*var(--lift))] grid justify-items-center gap-0.5 text-xs whitespace-nowrap md:mb-8 md:text-[15px]',
                     today && 'md:hidden',
                   )}
                   style={{ '--lift': lift } as React.CSSProperties}
