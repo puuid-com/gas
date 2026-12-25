@@ -1,4 +1,3 @@
-import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import {
   IconArrowRight,
@@ -10,23 +9,19 @@ import { useSelector } from '@tanstack/react-store'
 import { RowSkeletons } from '#/components/stations/RowSkeletons'
 import { StationRow } from '#/components/stations/StationRow'
 import { Button } from '#/components/ui/button'
-import { getCities, useStationFeed } from '#/hooks/use-stations'
-import { distanceKm, formatDistance } from '#/lib/geo'
-import { staleStationsQueryOptions } from '#/lib/history.query'
+import { SHOWN, useCheapest } from '#/hooks/use-cheapest'
+import { useStationFeed } from '#/hooks/use-stations'
+import { formatDistance } from '#/lib/geo'
 import { GEO_MESSAGES, inTown, tankSaving } from '#/lib/i18n'
 import { placeSearch } from '#/lib/map-search'
-import { cheapestOf, medianGap, nearKm } from '#/lib/pricing'
+import { medianGap } from '#/lib/pricing'
 import { cn } from '#/lib/utils'
 import { locationStore } from '#/stores/location'
 import { getLocale } from '#/paraglide/runtime'
 import { m } from '#/paraglide/messages'
-import type { LngLat } from '#/lib/geo'
+import type { About } from '#/hooks/use-cheapest'
 import type { Candidate } from '#/lib/pricing'
-import type { Fuel, Station } from '#/lib/stations'
-import type { Today } from '#/lib/today'
-
-/** Wider screens have room for more beside the charts. */
-const SHOWN = { phone: 4, wide: 8 }
+import type { Fuel } from '#/lib/stations'
 
 /** Under this, it isn't a saving anyone would drive for. */
 const WORTH_CENTS = 0.5
@@ -37,13 +32,7 @@ export function NearMe({
   place,
   nearMe,
   onNearMe,
-}: {
-  fuel: Fuel
-  place?: Today['place']
-  /** Around where they are, rather than in a place they picked. */
-  nearMe: boolean
-  onNearMe: () => void
-}) {
+}: About & { onNearMe: () => void }) {
   const fix = useSelector(locationStore, (s) => s.fix)
   const origin = nearMe ? fix : null
   return (
@@ -59,7 +48,7 @@ export function NearMe({
         {!origin && <Locate onNearMe={onNearMe} />}
       </div>
       {!fix && <LocationProblem />}
-      <Cheapest fuel={fuel} place={place} origin={origin} />
+      <Cheapest fuel={fuel} place={place} nearMe={nearMe} />
       <Button
         asChild
         variant="ghost"
@@ -108,17 +97,9 @@ function LocationProblem() {
   )
 }
 
-function Cheapest({
-  fuel,
-  place,
-  origin,
-}: {
-  fuel: Fuel
-  place?: Today['place']
-  origin: LngLat | null
-}) {
+function Cheapest(about: About) {
   const feed = useStationFeed()
-  const stale = useQuery(staleStationsQueryOptions)
+  const nearby = useCheapest(about)
   if (!feed.data && feed.isError)
     return (
       <div className="flex flex-col items-start gap-3 px-3 py-6">
@@ -129,39 +110,18 @@ function Cheapest({
         </Button>
       </div>
     )
-  if (!feed.data || stale.isPending)
+  if (!nearby)
     return (
       <div className="mt-1">
         <RowSkeletons count={SHOWN.phone} />
       </div>
     )
-
-  // A low price nobody updated in a week isn't a deal.
-  const current = feed.data.stations.filter(
-    (s) => !(s.id in (stale.data?.changedAt ?? {})),
-  )
-  const { candidates, range } = cheapestOf(
-    origin ? stationsNear(current, origin) : stationsIn(current, place),
-    fuel,
-    { origin },
-  )
+  const { candidates, range } = nearby
   if (!candidates.length)
     return <p className="px-3 py-6 text-muted-foreground">{m.list_none()}</p>
-  return <Picks candidates={candidates} median={range?.median} fuel={fuel} />
-}
-
-/** As far as it takes to have a few to choose from. */
-function stationsNear(stations: ReadonlyArray<Station>, origin: LngLat) {
-  const reach = nearKm(stations, origin)
-  return stations.filter((s) => distanceKm(origin, s) <= reach)
-}
-
-/** The town or region the front page is about, or everywhere. */
-function stationsIn(stations: ReadonlyArray<Station>, place?: Today['place']) {
-  if (place?.city) return getCities(stations).get(place.city)?.stations ?? []
-  return place?.region
-    ? stations.filter((s) => s.region === place.region)
-    : stations
+  return (
+    <Picks candidates={candidates} median={range?.median} fuel={about.fuel} />
+  )
 }
 
 function Picks({

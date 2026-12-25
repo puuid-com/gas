@@ -1,5 +1,3 @@
-import type { Level } from '#/lib/price-patterns'
-
 const SPRUCE = 'M0-74 10-49H6l10 21H10l13 23H3v12h-6v-12h-20l13-23h-6l10-21h-4Z'
 
 /** Small stands of spruce, from the distant ridge down to the shoulder. */
@@ -61,21 +59,8 @@ function Spruces({
   ))
 }
 
-/** The same stretch of highway in the colours of today's price. */
-export function Landscape({ mood }: { mood: Level }) {
-  return (
-    <div
-      aria-hidden
-      className="pointer-events-none absolute inset-0 -z-20 overflow-hidden"
-    >
-      <Sky />
-      <Highway mood={mood} />
-    </div>
-  )
-}
-
-/** Keep the bends in the road in view, even in the narrow trip panel. */
-export function Highway({ mood }: { mood: Level }) {
+/** A stretch of highway, with its bends in view even in a narrow panel. */
+export function Highway() {
   return (
     <svg
       aria-hidden
@@ -84,14 +69,14 @@ export function Highway({ mood }: { mood: Level }) {
       className="absolute bottom-0 left-1/2 h-full max-h-32 w-full min-w-[54rem] -translate-x-1/2 md:max-h-40 lg:max-h-48"
     >
       <path
-        fill={`var(--hill-${mood}-far)`}
+        fill="var(--hill-far)"
         d="M0 30Q46 24 94 48L154 62Q213 77 276 59T386 57L453 74Q483 75 522 89Q563 101 611 92L685 76Q737 65 787 84Q821 94 851 83L946 52Q985 40 1047 60T1180 53L1270 30Q1302 22 1342 35L1440 58V200H0Z"
       />
-      <g fill={`var(--hill-${mood}-near)`}>
+      <g fill="var(--hill-near)">
         <path d="M0 62Q107 93 192 88T362 99Q473 113 527 111T650 119Q708 131 822 115T1018 101Q1175 94 1261 75T1440 65V200H0Z" />
         <Spruces at={RIDGE} />
       </g>
-      <g fill={`var(--pine-${mood})`}>
+      <g fill="var(--pine)">
         <path d="M0 113Q195 160 355 140T610 134L707 127Q800 124 927 141T1187 138Q1311 111 1440 103V200H0Z" />
         <Spruces at={ROADSIDE} />
       </g>
@@ -108,32 +93,6 @@ export function Highway({ mood }: { mood: Level }) {
         className="fill-primary"
         d="M497 200Q501 190 515 184L526 184Q514 192 513 200ZM545 174Q559 169 589 164H598Q569 170 556 174ZM621 159L664 154H671L629 159ZM696 151L725 148H731L702 151ZM748 145L763 143H768L754 145ZM771 141L777 139H780L775 141ZM772 137L762 135H765L775 137Z"
       />
-    </svg>
-  )
-}
-
-/** Keep the day and night sky clear of both the headline and the sign. */
-function Sky() {
-  return (
-    <svg
-      viewBox="0 0 160 110"
-      className="absolute top-[calc(4rem+env(safe-area-inset-top))] right-0 w-24 fill-(--sun) md:top-auto md:right-1/2 md:bottom-16 md:w-32 md:translate-x-1/2 lg:bottom-20 lg:w-40"
-    >
-      <g className="dark:hidden">
-        <circle cx="80" cy="55" r="39" />
-        <path
-          fill="white"
-          opacity=".72"
-          d="M0 68Q8 63 20 64Q37 47 56 62Q72 61 80 68ZM100 37Q108 32 114 33Q125 19 139 32Q153 31 160 37Z"
-        />
-      </g>
-      <g className="hidden dark:block">
-        <path d="M88 15a38 38 0 1 0 29 51A38 38 0 0 1 88 15Z" />
-        <path d="m122 15 2 8 8 2-8 2-2 8-2-8-8-2 8-2ZM23 60l2 6 6 2-6 2-2 6-2-6-6-2 6-2Z" />
-        <circle cx="41" cy="22" r="2" />
-        <circle cx="102" cy="43" r="2" />
-        <circle cx="144" cy="61" r="1.5" />
-      </g>
     </svg>
   )
 }

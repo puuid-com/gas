@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.22.0] - 2026-12-25
+
+### Added
+
+- See the cheapest stations on a map as soon as you open the site. It's centred on you, or on the town you picked, and shows the same stations as the list under it.
+- Tap a price on that map to open its station, or anywhere else to open the full map.
+
+### Changed
+
+- The price sign on Today now lies flat, with the three fuels side by side, to make room for the map. The change since yesterday is under the fuel you pick.
+
 ## [1.21.1] - 2026-12-24
 
 ### Changed

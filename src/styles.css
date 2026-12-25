@@ -61,22 +61,18 @@
   --float:
     0 1px 3px rgb(32 35 43 / 0.12), 0 12px 32px -10px rgb(32 35 43 / 0.28);
 
-  /* The sky at home says whether gas is cheap: top, horizon, hills. */
+  /* The sky at home says whether gas is cheap: top, then horizon. */
   --sky-low-top: #a2dfc5;
   --sky-low-end: #fcfbe0;
   --hill-low-far: #8fd0ae;
   --hill-low-near: #4f9f80;
-  --pine-low: #22675c;
   --sky-usual-top: #a7d9f8;
   --sky-usual-end: #fcf7df;
-  --hill-usual-far: #a5cde0;
-  --hill-usual-near: #6ca4b5;
-  --pine-usual: #28576a;
+  --hill-far: #a5cde0;
+  --hill-near: #6ca4b5;
+  --pine: #28576a;
   --sky-high-top: #ffbc9f;
   --sky-high-end: #fff1d3;
-  --hill-high-far: #efae88;
-  --hill-high-near: #cc7963;
-  --pine-high: #83485a;
   --asphalt: #484959;
   --sun: #fff9d6;
   /* The sky over the hours of a day. */
@@ -131,17 +127,13 @@
   --sky-low-end: #1c4c3d;
   --hill-low-far: #17413a;
   --hill-low-near: #12332d;
-  --pine-low: #0b241f;
   --sky-usual-top: #0f1b33;
   --sky-usual-end: #24405f;
-  --hill-usual-far: #1c3450;
-  --hill-usual-near: #16283f;
-  --pine-usual: #0e1928;
+  --hill-far: #1c3450;
+  --hill-near: #16283f;
+  --pine: #0e1928;
   --sky-high-top: #25182f;
   --sky-high-end: #a34d52;
-  --hill-high-far: #652e46;
-  --hill-high-near: #42223a;
-  --pine-high: #241829;
   --asphalt: #343748;
   --sun-night: #0a1120;
   --sun-dusk: #6b4348;
@@ -214,12 +206,15 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* The supports on the shoulder of the road. */
-@utility sign-post {
-  @apply relative w-2.5 border-l-3 border-white/20 bg-primary-foreground md:w-3.5 dark:bg-secondary;
-  &::after {
-    content: '';
-    @apply absolute -inset-x-3 -bottom-0.5 h-1.5 rounded-full bg-primary-foreground/30;
+/* The map at home comes out of the sky: from under the sign on a phone, from
+   beside the text and under the header on wider screens. */
+@utility out-of-the-sky {
+  mask-image: linear-gradient(transparent 1rem, black 5rem);
+  @media (min-width: 48rem) {
+    mask-image:
+      linear-gradient(to right, transparent 3rem, black 22rem),
+      linear-gradient(transparent 1rem, rgb(0 0 0 / 0.55) 5rem, black 9rem);
+    mask-composite: intersect;
   }
 }
 

@@ -2,10 +2,10 @@ import { useState } from 'react'
 import { IconHistory } from '@tabler/icons-react'
 import { useSelector } from '@tanstack/react-store'
 import { FuelToggle } from '#/components/FuelToggle'
-import { Highway } from '#/components/home/Scenery'
 import { SettingsButton } from '#/components/layout/SettingsButton'
 import { RowList } from '#/components/stations/RowList'
 import { RowSkeletons } from '#/components/stations/RowSkeletons'
+import { Highway } from '#/components/trip/Highway'
 import { RoadStrip } from '#/components/trip/RoadStrip'
 import { StopRow } from '#/components/trip/StopRow'
 import { routeSummary } from '#/components/trip/words'
@@ -58,7 +58,7 @@ export function TripPanel({ trip }: { trip: Trip }) {
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain">
         {header}
         <div className="pointer-events-none relative mt-auto max-h-40 flex-1 overflow-hidden">
-          <Highway mood="usual" />
+          <Highway />
         </div>
       </div>
     )

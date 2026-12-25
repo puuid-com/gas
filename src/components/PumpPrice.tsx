@@ -34,7 +34,9 @@ export function PumpPrice({
       >
         <span className="text-[0.55em]">{formatted.slice(-1)}</span>
         {unit && (
-          <span className="text-[0.25em] font-medium tracking-normal">¢/L</span>
+          <span className="text-[max(0.25em,0.6875rem)] font-medium tracking-normal">
+            ¢/L
+          </span>
         )}
       </span>
     </span>

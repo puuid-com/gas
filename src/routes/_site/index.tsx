@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { Suspense, useEffect } from 'react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { IconArrowRight, IconRoute } from '@tabler/icons-react'
 import { Link, createFileRoute, redirect } from '@tanstack/react-router'
@@ -8,6 +8,7 @@ import { HoursChart } from '#/components/charts/HoursChart'
 import { WeekBars } from '#/components/charts/WeekBars'
 import { Hero } from '#/components/home/Hero'
 import { NearMe } from '#/components/home/NearMe'
+import { HomeMap, preloadHomeMap } from '#/components/map/lazy-map'
 import { StatsLink } from '#/components/home/StatsLink'
 import { getCities, useStationFeed } from '#/hooks/use-stations'
 import { cityNear } from '#/lib/cities'
@@ -65,6 +66,7 @@ function Home() {
   const { fuel, place } = useScope()
   const town = useTown()
   const located = useSelector(locationStore, (s) => s.fix != null)
+  const tried = useSelector(locationStore, (s) => s.tried)
   const { data: today } = useQuery({
     ...todayQueryOptions(place ?? (town ? { city: town } : undefined)),
     placeholderData: keepPreviousData,
@@ -74,6 +76,7 @@ function Home() {
 
   useEffect(() => {
     void initLocation(false)
+    preloadHomeMap()
   }, [])
   // The other pages open on the same town, even when it was only guessed.
   const shown = today?.place
@@ -92,8 +95,15 @@ function Home() {
         nearMe={nearMe}
         onFuel={(next) => setScope({ fuel: next })}
         onPlace={(next) => (next ? setScope({ place: next }) : goNearMe())}
-      />
-      <div className="mx-auto grid max-w-6xl grid-cols-1 gap-4 px-4 pt-4 sm:px-6 lg:grid-cols-2 lg:gap-6 lg:pt-6">
+      >
+        {/* About to be around them: don't flash the town first. */}
+        {tried && (
+          <Suspense>
+            <HomeMap fuel={fuel} place={today?.place} nearMe={nearMe} />
+          </Suspense>
+        )}
+      </Hero>
+      <div className="relative mx-auto grid max-w-6xl grid-cols-1 gap-4 px-4 max-md:-mt-10 sm:px-6 md:pt-4 lg:grid-cols-2 lg:gap-6 lg:pt-6">
         <div className="grid min-w-0 grid-cols-1 content-start gap-4 lg:gap-6">
           <NearMe
             fuel={fuel}

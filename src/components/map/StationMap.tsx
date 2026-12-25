@@ -1,18 +1,12 @@
-import { useEffect, useMemo, useState } from 'react'
-import Map, { Layer, Marker, Source, useMap } from 'react-map-gl/maplibre'
+import { useMemo, useState } from 'react'
+import Map, { Layer, Marker, Source } from 'react-map-gl/maplibre'
 import { IconMapPinFilled } from '@tabler/icons-react'
 import { useSelector } from '@tanstack/react-store'
-import * as maplibregl from 'maplibre-gl'
-import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
-import 'maplibre-gl/dist/maplibre-gl.css'
-import type { MapLayerMouseEvent } from 'react-map-gl/maplibre'
 import type { Map as MapLibreMap } from 'maplibre-gl'
 
-import { PumpPrice } from '#/components/PumpPrice'
 import { useAppSearch, useOpenStation } from '#/hooks/use-app-search'
 import { useStaleDays } from '#/hooks/use-stale'
 import { useMapPlace } from '#/hooks/use-stations'
-import { stationTitle } from '#/lib/i18n'
 import { cn } from '#/lib/utils'
 import { MAP_ID, mapStore, setInView } from '#/stores/map'
 import { locationStore, setFollow } from '#/stores/location'
@@ -23,7 +17,6 @@ import type { MapPrices } from '#/hooks/use-map-prices'
 import type { Station } from '#/lib/stations'
 
 import { basemap } from './basemap'
-import { addImage } from './images'
 import {
   INTERACTIVE_LAYERS,
   ROUTE_SOURCE_ID,
@@ -36,7 +29,11 @@ import {
   signSpaceLayer,
   targetLayer,
 } from './layers'
+import { MapImages } from './MapImages'
+import { maplibregl } from './maplibre'
 import { paletteOf } from './palette'
+import { PriceSign } from './PriceSign'
+import { stationAt } from './station-at'
 import { UserMarker } from './UserMarker'
 import {
   useDriveCamera,
@@ -45,35 +42,6 @@ import {
   visibleBounds,
 } from './use-map-camera'
 import { lineFeature, lineTo, useStationFeatures } from './use-station-features'
-
-// MapLibre resolves its worker relative to its own module, which breaks once
-// Vite pre-bundles it; point it at the emitted asset instead.
-maplibregl.setWorkerUrl(workerUrl)
-
-/** A finger lands this close to what it's after, in pixels. */
-const REACH = 14
-
-/** The station tapped, or the closest one within a finger's reach. */
-function stationAt({ target: map, point, features }: MapLayerMouseEvent) {
-  const hit = features?.at(0)
-  if (hit) return hit.properties.id as string
-  const around = map.queryRenderedFeatures(
-    [
-      [point.x - REACH, point.y - REACH],
-      [point.x + REACH, point.y + REACH],
-    ],
-    { layers: ['stations-circle'] },
-  )
-  let nearest: string | undefined
-  let reach = REACH
-  for (const { geometry, properties } of around) {
-    if (geometry.type !== 'Point') continue
-    const [lng, lat] = geometry.coordinates
-    const away = map.project([lng, lat]).dist(point)
-    if (away <= reach) [nearest, reach] = [properties.id as string, away]
-  }
-  return nearest
-}
 
 export function StationMap({ prices }: { prices: MapPrices }) {
   const { station } = useAppSearch()
@@ -201,19 +169,7 @@ export function StationMap({ prices }: { prices: MapPrices }) {
   )
 }
 
-/** Draws the price tags and road shields the map asks for. */
-function MapImages() {
-  const map = useMap().current?.getMap()
-  useEffect(() => {
-    map?.setMissingStyleImageResolver((id) => addImage(map, id))
-    return () => {
-      map?.setMissingStyleImageResolver(null)
-    }
-  }, [map])
-  return null
-}
-
-/** The price to look at, on a sign by the road. The others are drawn tags. */
+/** The one to go to. */
 function PriceMarker({
   station,
   price,
@@ -242,19 +198,13 @@ function PriceMarker({
         }}
         className="group flex flex-col items-center outline-none"
       >
-        <span
+        <PriceSign
+          station={station}
+          price={price}
           className={cn(
-            'rounded-xl border-2 border-foreground bg-primary px-2.5 py-1.5 font-sans text-3xl text-primary-foreground shadow-float group-focus-visible:ring-2 group-focus-visible:ring-ring dark:border-background',
             stale && 'bg-card text-muted-foreground',
             driving && 'px-3 text-5xl',
           )}
-        >
-          <span className="sr-only">{stationTitle(station)}</span>
-          <PumpPrice price={price} />
-        </span>
-        <span
-          aria-hidden
-          className="h-3 w-1.5 rounded-b-full bg-foreground dark:bg-background"
         />
       </button>
     </Marker>

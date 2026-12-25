@@ -125,6 +125,23 @@ function useDriveTiers(trip: Trip): DriveTiers | null {
   ])
 }
 
+export function stationFeature(
+  { id, lng, lat }: Station,
+  price: number | null,
+  mark: Mark,
+): Feature<Point, StationProps> {
+  return {
+    type: 'Feature',
+    geometry: { type: 'Point', coordinates: [lng, lat] },
+    properties: {
+      id,
+      price: price ?? 9999,
+      label: price == null ? '' : mapPrice(price),
+      ...mark,
+    },
+  }
+}
+
 /** Every station on the map, with its price and the colour it's in. */
 export function useStationFeatures({
   trip,
@@ -153,16 +170,7 @@ export function useStationFeatures({
       type: 'FeatureCollection',
       features: stations.map((s) => {
         const price = s.prices[fuel]
-        return {
-          type: 'Feature',
-          geometry: { type: 'Point', coordinates: [s.lng, s.lat] },
-          properties: {
-            id: s.id,
-            price: price ?? 9999,
-            label: price == null ? '' : mapPrice(price),
-            ...markFor(s, price, comparison),
-          },
-        }
+        return stationFeature(s, price, markFor(s, price, comparison))
       }),
     }
   }, [stations, fuel, usual, lowest, stale, along, ahead, place])

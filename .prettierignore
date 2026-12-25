@@ -6,3 +6,4 @@ yarn.lock
 project.inlang/*
 !project.inlang/settings.json
 src/routeTree.gen.ts
+.impeccable/

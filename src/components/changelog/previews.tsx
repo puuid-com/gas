@@ -35,6 +35,15 @@ import { m } from '#/paraglide/messages'
 // and reuse the `m.*` labels the real UI shows. Tooling, docs and refactor
 // releases get none. `previews.test.ts` checks every key is a real release.
 export const previews: Record<string, ComponentType> = {
+  '1.22.0': () => (
+    <Figure>
+      <BeforeAfter
+        className="flex min-h-80 flex-col"
+        before={<RoadsideShot />}
+        after={<MapShot />}
+      />
+    </Figure>
+  ),
   '1.21.1': () => (
     <Figure>
       <BeforeAfter
@@ -118,55 +127,7 @@ export const previews: Record<string, ComponentType> = {
             </Chip>
           </div>
         }
-        after={
-          <div
-            className="relative isolate flex flex-1 flex-col justify-between gap-5 px-5 pt-5"
-            style={{
-              background:
-                'linear-gradient(var(--sky-low-top), var(--sky-low-end))',
-            }}
-          >
-            <span className="absolute top-4 right-5 -z-10 size-9 rounded-full bg-primary" />
-            <svg
-              viewBox="0 0 200 60"
-              preserveAspectRatio="none"
-              className="absolute inset-x-0 bottom-0 -z-10 h-28 w-full"
-              aria-hidden
-            >
-              <path
-                d="M0 22C60-6 120 34 200 8v52H0Z"
-                fill="var(--hill-low-far)"
-              />
-              <path
-                d="M0 48c50-22 130 6 200-10v22H0Z"
-                fill="var(--hill-low-near)"
-              />
-            </svg>
-            <strong className="max-w-40 text-2xl leading-none tracking-tight">
-              {m.today_low()}
-            </strong>
-            <div>
-              <div className="grid rounded-2xl bg-card p-1.5 shadow-float">
-                {[151.9, 176.9, 209.9].map((price, i) => (
-                  <span
-                    key={price}
-                    className={cn(
-                      'flex items-center justify-between rounded-xl px-3 py-1.5 text-[13px] font-semibold',
-                      i === 0 && 'bg-primary text-primary-foreground',
-                    )}
-                  >
-                    {fuelLabel(FUELS[i])}
-                    <PumpPrice price={price} className="text-2xl" />
-                  </span>
-                ))}
-              </div>
-              <div className="mx-auto flex h-10 w-1/2 justify-between *:w-1.5 *:bg-foreground dark:*:bg-segment">
-                <span />
-                <span />
-              </div>
-            </div>
-          </div>
-        }
+        after={<RoadsideShot />}
       />
     </Figure>
   ),
@@ -842,6 +803,125 @@ function Town({ name }: { name: string }) {
 }
 
 /** The roadside sign with the same prices and fuel selected. */
+// The front page as it was: the sign by the road.
+function RoadsideShot() {
+  return (
+    <div
+      className="relative isolate flex flex-1 flex-col justify-between gap-5 px-5 pt-5"
+      style={{
+        background: 'linear-gradient(var(--sky-low-top), var(--sky-low-end))',
+      }}
+    >
+      <span className="absolute top-4 right-5 -z-10 size-9 rounded-full bg-primary" />
+      <svg
+        viewBox="0 0 200 60"
+        preserveAspectRatio="none"
+        className="absolute inset-x-0 bottom-0 -z-10 h-28 w-full"
+        aria-hidden
+      >
+        <path d="M0 22C60-6 120 34 200 8v52H0Z" fill="var(--hill-low-far)" />
+        <path d="M0 48c50-22 130 6 200-10v22H0Z" fill="var(--hill-low-near)" />
+      </svg>
+      <strong className="max-w-40 text-2xl leading-none tracking-tight">
+        {m.today_low()}
+      </strong>
+      <div>
+        <div className="grid rounded-2xl bg-card p-1.5 shadow-float">
+          {[151.9, 176.9, 209.9].map((price, i) => (
+            <span
+              key={price}
+              className={cn(
+                'flex items-center justify-between rounded-xl px-3 py-1.5 text-[13px] font-semibold',
+                i === 0 && 'bg-primary text-primary-foreground',
+              )}
+            >
+              {fuelLabel(FUELS[i])}
+              <PumpPrice price={price} className="text-2xl" />
+            </span>
+          ))}
+        </div>
+        <div className="mx-auto flex h-10 w-1/2 justify-between *:w-1.5 *:bg-foreground dark:*:bg-segment">
+          <span />
+          <span />
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// The same page over a map of the cheapest stations.
+function MapShot() {
+  const fade = 'linear-gradient(transparent 38%, black 62%)'
+  return (
+    <div
+      className="relative isolate flex flex-1 flex-col gap-4 px-5 pt-5"
+      style={{
+        background: 'linear-gradient(var(--sky-low-top), var(--sky-low-end))',
+      }}
+    >
+      <svg
+        viewBox="0 0 200 200"
+        preserveAspectRatio="xMidYMax slice"
+        className="absolute inset-0 -z-10 size-full"
+        style={{ maskImage: fade }}
+        fill="none"
+        aria-hidden
+      >
+        <path d="M0 0h200v200H0Z" fill="var(--map-land)" />
+        <path d="M18 128l38-14 22 30-34 22Z" fill="var(--map-park)" />
+        <path
+          d="M210 70C166 96 176 132 150 156S128 190 132 210"
+          stroke="var(--map-water)"
+          strokeWidth="20"
+        />
+        <path
+          d="M-5 186 120 92M-5 148 92 78M30 210 146 118M20 96l84 92M58 82l74 84M92 74l58 62"
+          stroke="var(--map-road)"
+          strokeWidth="2.5"
+        />
+        <path
+          d="M-5 112c60 4 62 60 112 62s60 2 98 24"
+          stroke="var(--map-highway)"
+          strokeWidth="4"
+        />
+        <circle
+          cx="86"
+          cy="150"
+          r="5"
+          fill="var(--user)"
+          stroke="white"
+          strokeWidth="2"
+        />
+      </svg>
+      <strong className="max-w-40 text-2xl leading-none tracking-tight">
+        {m.today_low()}
+      </strong>
+      <div className="dark grid grid-cols-3 gap-0.5 rounded-xl bg-card p-1 text-card-foreground shadow-float">
+        {[151.9, 176.9, 209.9].map((price, i) => (
+          <span
+            key={price}
+            className={cn(
+              'grid gap-1 rounded-lg px-2 py-1.5 text-[11px] font-semibold',
+              i === 0 && 'bg-primary text-primary-foreground',
+            )}
+          >
+            {fuelLabel(FUELS[i])}
+            <PumpPrice price={price} className="text-xl" />
+          </span>
+        ))}
+      </div>
+      <PumpPrice
+        price={148.9}
+        className="absolute bottom-24 left-6 rounded-md bg-tier-0 px-1.5 py-1 text-sm text-(--map-halo)"
+      />
+      <PumpPrice
+        price={146.9}
+        className="absolute right-12 bottom-9 rounded-lg border-2 border-primary-foreground bg-primary px-2 py-1 text-xl text-primary-foreground"
+      />
+    </div>
+  )
+}
+
 function PriceSignShot({ updated = false }: { updated?: boolean }) {
   return (
     <div

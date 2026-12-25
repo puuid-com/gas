@@ -1,6 +1,5 @@
 import { IconChevronDown, IconMapPinFilled } from '@tabler/icons-react'
 import { PriceBoard } from './PriceBoard'
-import { Landscape } from './Scenery'
 import { PlacePicker } from '#/components/PlacePicker'
 import { Button } from '#/components/ui/button'
 import { cents, hourName, tankSaving } from '#/lib/i18n'
@@ -54,6 +53,7 @@ export function Hero({
   onFuel,
   onPlace,
   nearMe,
+  children,
 }: {
   today?: Today | null
   fuel: Fuel
@@ -61,6 +61,8 @@ export function Hero({
   onPlace: (place?: PlaceRef) => void
   /** The place comes from where they are, rather than from a choice. */
   nearMe: boolean
+  /** The map, once there is one, over the sky and under the rest. */
+  children?: React.ReactNode
 }) {
   const now = today?.fuels[fuel]
   const mood = now?.standing?.level ?? 'usual'
@@ -68,14 +70,15 @@ export function Hero({
   const advice = now && adviceText(now, today.hour)
   return (
     <section
-      className="relative isolate overflow-hidden pt-[calc(4.25rem+env(safe-area-inset-top))] md:pt-[calc(5.5rem+env(safe-area-inset-top))] lg:pt-28"
+      className="relative isolate overflow-hidden pt-[calc(4.25rem+env(safe-area-inset-top))] md:pt-[calc(5.5rem+env(safe-area-inset-top))] lg:pt-30"
       style={{
         background: `linear-gradient(var(--sky-${mood}-top), var(--sky-${mood}-end))`,
       }}
     >
-      <Landscape mood={mood} />
-      <div className="mx-auto grid max-w-6xl gap-5 px-4 pb-20 sm:px-6 md:grid-cols-[minmax(0,1fr)_46%] md:items-center md:gap-8 md:pb-36 lg:grid-cols-[minmax(0,1fr)_26rem] lg:gap-16 lg:pb-44">
-        <div className="min-w-0">
+      {children}
+      {/* Clicks beside the text are for the map. */}
+      <div className="pointer-events-none mx-auto max-w-6xl px-4 pb-66 sm:px-6 md:pb-14 lg:pb-16">
+        <div className="*:pointer-events-auto md:max-w-[46%] lg:max-w-116">
           <PlacePicker
             onPick={onPlace}
             trigger={
@@ -101,16 +104,12 @@ export function Hero({
               {advice}
             </p>
           )}
-        </div>
-        <div className="relative mx-auto grid w-full min-w-0 max-w-md self-stretch items-center">
-          <PriceBoard fuels={today?.fuels} value={fuel} onChange={onFuel} />
-          <div
-            aria-hidden
-            className="absolute inset-x-[16%] top-1/2 -bottom-11 -z-10 flex justify-between md:-bottom-28 lg:-bottom-36"
-          >
-            <span className="sign-post" />
-            <span className="sign-post" />
-          </div>
+          <PriceBoard
+            fuels={today?.fuels}
+            value={fuel}
+            onChange={onFuel}
+            className="mt-5 md:mt-7"
+          />
         </div>
       </div>
     </section>
