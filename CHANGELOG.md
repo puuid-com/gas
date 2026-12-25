@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.24.0] - 2026-12-25
+
+### Added
+
+- See the past week of prices as soon as you open the site. They're on a road that climbs and drops with the price, with each day's price written above it.
+- Spot the cheap days at a glance: green stops were cheap for your area, red ones expensive.
+
+### Changed
+
+- Today shows one fuel at a time, starting with regular. Pick Premium or Diesel beside your town, and every page remembers it.
+- The map on Today runs the full width of the page, under the road, and no longer fades into the sky.
+- The road replaces the card with the past 7 days. Each day's lowest and highest prices are still in Stats, a tap away under "When to fill up".
+
 ## [1.23.1] - 2026-12-25
 
 ### Changed

@@ -115,6 +115,29 @@ export function dailyPrices(
   return rows
 }
 
+/** What each day cost for the longest, keyed by its noon. */
+export function longestPrices(points: ReadonlyArray<PricePoint>) {
+  const days = new Map<number, Map<number, number>>()
+  points.forEach(({ at, price }, i) => {
+    // A price holds until the next reading, over midnight if it has to.
+    const until = points[i + 1]?.at ?? at + 1
+    for (let from = at; from < until;) {
+      const { noon } = clock(from)
+      const midnight = Math.max(noon + DAY / 2, from + 3600)
+      const to = Math.min(until, midnight)
+      const held = days.get(noon) ?? new Map<number, number>()
+      days.set(noon, held.set(price, (held.get(price) ?? 0) + to - from))
+      from = to
+    }
+  })
+  return new Map(
+    [...days].map(([noon, held]) => {
+      const [longest] = [...held].reduce((a, b) => (b[1] > a[1] ? b : a))
+      return [noon, longest]
+    }),
+  )
+}
+
 /** Days put together in sevens, ending on the last one, for a year at a glance. */
 export function weeklyPrices(days: ReadonlyArray<DayPrices>) {
   const weeks: Array<DayPrices> = []

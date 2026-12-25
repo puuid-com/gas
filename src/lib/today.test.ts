@@ -23,7 +23,7 @@ describe('fuelToday', () => {
     const today = fuelToday(points)!
     expect(today).toMatchObject({ price: 159, day: 1, sevenDays: 7 })
     expect(today.week).toHaveLength(7)
-    expect(today.week.at(-1)).toMatchObject({ low: 159, high: 159 })
+    expect(today.week.at(-1)).toMatchObject({ price: 159 })
   })
 })
 

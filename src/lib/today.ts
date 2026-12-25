@@ -1,11 +1,13 @@
+import { DAY } from './history'
 import {
   changeOver,
   dailyPrices,
   dailySwing,
   hourlyPrices,
+  longestPrices,
   priceStanding,
 } from './price-patterns'
-import type { DayPrices, HourPrices, Standing } from './price-patterns'
+import type { HourPrices, Standing } from './price-patterns'
 import type { PricePoint } from './history'
 import type { Fuel } from './stations'
 
@@ -23,8 +25,11 @@ export interface FuelToday {
   standing: Standing | null
   swing: Swing | null
   hours: Array<HourPrices>
-  /** The past seven days, today included. */
-  week: Array<Pick<DayPrices, 'at' | 'low' | 'high'>>
+  /**
+   * The past seven days, with what each cost for the longest. Today comes last,
+   * at what it costs now.
+   */
+  week: Array<{ at: number; price: number | null }>
 }
 
 export interface Today {
@@ -40,6 +45,7 @@ export function fuelToday(
 ): FuelToday | undefined {
   const last = points.at(-1)
   if (!last) return undefined
+  const longest = longestPrices(points.filter((p) => p.at > last.at - 8 * DAY))
   return {
     price: last.price,
     day: changeOver(points, 1)?.cents ?? null,
@@ -49,7 +55,15 @@ export function fuelToday(
     hours: hourlyPrices(points),
     week: dailyPrices(points)
       .slice(-7)
-      .map(({ at, low, high }) => ({ at, low, high })),
+      .map(({ at, low }, i, { length }) => ({
+        at,
+        price:
+          i === length - 1
+            ? last.price
+            : low == null
+              ? null
+              : (longest.get(at) ?? null),
+      })),
   }
 }
 

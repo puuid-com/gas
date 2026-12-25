@@ -36,6 +36,15 @@ import { m } from '#/paraglide/messages'
 // and reuse the `m.*` labels the real UI shows. Tooling, docs and refactor
 // releases get none. `previews.test.ts` checks every key is a real release.
 export const previews: Record<string, ComponentType> = {
+  '1.24.0': () => (
+    <Figure>
+      <BeforeAfter
+        className="flex min-h-80 flex-col"
+        before={<MapShot />}
+        after={<RoadShot />}
+      />
+    </Figure>
+  ),
   '1.23.0': () => (
     <Figure>
       <BeforeAfter
@@ -859,6 +868,114 @@ function RoadsideShot() {
   )
 }
 
+// Land, water, roads and where they are.
+function MapGround() {
+  return (
+    <>
+      <path d="M0 0h200v200H0Z" fill="var(--map-land)" />
+      <path d="M18 128l38-14 22 30-34 22Z" fill="var(--map-park)" />
+      <path
+        d="M210 70C166 96 176 132 150 156S128 190 132 210"
+        stroke="var(--map-water)"
+        strokeWidth="20"
+      />
+      <path
+        d="M-5 186 120 92M-5 148 92 78M30 210 146 118M20 96l84 92M58 82l74 84M92 74l58 62"
+        stroke="var(--map-road)"
+        strokeWidth="2.5"
+      />
+      <path
+        d="M-5 112c60 4 62 60 112 62s60 2 98 24"
+        stroke="var(--map-highway)"
+        strokeWidth="4"
+      />
+      <circle
+        cx="86"
+        cy="150"
+        r="5"
+        fill="var(--user)"
+        stroke="white"
+        strokeWidth="2"
+      />
+    </>
+  )
+}
+
+// The week's prices on a road, between the answer and the map.
+function RoadShot() {
+  const road = 'M-10 16H18C42 16 42 8 66 8S90 34 114 34 138 46 162 46H230'
+  return (
+    <div className="relative isolate flex flex-1 flex-col bg-(--map-land)">
+      <div
+        className="px-5 pt-5 pb-9"
+        style={{
+          background: 'linear-gradient(var(--sky-low-top), var(--sky-low-end))',
+        }}
+      >
+        <strong className="block max-w-40 text-2xl leading-none tracking-tight">
+          {m.today_low()}
+        </strong>
+        <PumpPrice
+          price={151.9}
+          unit
+          className="mt-3 rounded-xl border-2 border-primary-foreground bg-primary px-2.5 py-1.5 text-3xl text-primary-foreground"
+        />
+      </div>
+      <svg
+        viewBox="0 0 200 200"
+        preserveAspectRatio="xMidYMax slice"
+        className="absolute inset-x-0 bottom-0 -z-10 h-48 w-full"
+        fill="none"
+        aria-hidden
+      >
+        <MapGround />
+      </svg>
+      <div className="relative h-14">
+        <svg
+          viewBox="0 0 220 56"
+          preserveAspectRatio="none"
+          className="absolute inset-0 size-full overflow-visible"
+          fill="none"
+          aria-hidden
+        >
+          <path d={`${road}V-1H-10Z`} fill="var(--sky-low-end)" />
+          <g strokeWidth="20" stroke="var(--road)">
+            <path d={road} vectorEffect="non-scaling-stroke" />
+          </g>
+          <g strokeWidth="1.5" stroke="var(--primary)" strokeDasharray="8 7">
+            <path d={road} vectorEffect="non-scaling-stroke" />
+          </g>
+        </svg>
+        {[
+          { price: 157.9, left: 8, top: 16, tier: 3 },
+          { price: 159.9, left: 30, top: 8, tier: 4 },
+          { price: 153.9, left: 52, top: 34, tier: 1 },
+          { price: 151.9, left: 74, top: 46, tier: 0 },
+        ].map(({ price, left, top, tier }) => (
+          <span
+            key={price}
+            className="absolute"
+            style={{ left: `${left}%`, top: `${(top / 56) * 100}%` }}
+          >
+            <span
+              className="absolute size-3 -translate-1/2 rounded-full border-2 border-(--road)"
+              style={{ background: `var(--tier-${tier})` }}
+            />
+            <PumpPrice
+              price={price}
+              className="absolute bottom-4 -translate-x-1/2 text-sm"
+            />
+          </span>
+        ))}
+      </div>
+      <PumpPrice
+        price={146.9}
+        className="absolute right-12 bottom-9 rounded-lg border-2 border-primary-foreground bg-primary px-2 py-1 text-xl text-primary-foreground"
+      />
+    </div>
+  )
+}
+
 // The same page over a map of the cheapest stations, then moved to see others.
 function MapShot({ moved = false }: { moved?: boolean }) {
   const fade = 'linear-gradient(transparent 38%, black 62%)'
@@ -877,31 +994,7 @@ function MapShot({ moved = false }: { moved?: boolean }) {
         fill="none"
         aria-hidden
       >
-        <path d="M0 0h200v200H0Z" fill="var(--map-land)" />
-        <path d="M18 128l38-14 22 30-34 22Z" fill="var(--map-park)" />
-        <path
-          d="M210 70C166 96 176 132 150 156S128 190 132 210"
-          stroke="var(--map-water)"
-          strokeWidth="20"
-        />
-        <path
-          d="M-5 186 120 92M-5 148 92 78M30 210 146 118M20 96l84 92M58 82l74 84M92 74l58 62"
-          stroke="var(--map-road)"
-          strokeWidth="2.5"
-        />
-        <path
-          d="M-5 112c60 4 62 60 112 62s60 2 98 24"
-          stroke="var(--map-highway)"
-          strokeWidth="4"
-        />
-        <circle
-          cx="86"
-          cy="150"
-          r="5"
-          fill="var(--user)"
-          stroke="white"
-          strokeWidth="2"
-        />
+        <MapGround />
       </svg>
       <strong className="max-w-40 text-2xl leading-none tracking-tight">
         {m.today_low()}

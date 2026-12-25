@@ -6,6 +6,7 @@ import {
   dailyPrices,
   dailySwing,
   hourlyPrices,
+  longestPrices,
   levelOf,
   pointsAt,
   priceJumps,
@@ -57,6 +58,28 @@ describe('clock', () => {
       noon,
       progress: 22 / 24,
     })
+  })
+})
+
+describe('longestPrices', () => {
+  it('keeps what each day cost for the longest, not the most often', () => {
+    // 10 AM in Quebec, then a jump at noon and quick changes at night.
+    const ten = Date.UTC(2026, 10, 16, 15) / 1000
+    const reading = (hours: number, price: number) => ({
+      at: ten + hours * 3600,
+      price,
+      reference: null,
+    })
+    const prices = longestPrices([
+      reading(0, 150),
+      reading(2, 158),
+      reading(11, 149),
+      reading(12, 149),
+      reading(13, 149),
+      reading(24, 160),
+    ])
+    // The night's price went on past midnight, and into the next morning.
+    expect([...prices.values()]).toEqual([158, 149])
   })
 })
 

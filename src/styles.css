@@ -74,6 +74,9 @@
   --sky-high-top: #ffbc9f;
   --sky-high-end: #fff1d3;
   --asphalt: #484959;
+  /* The road under it, which the week's prices are on. */
+  --road: #3b404b;
+  --road-line: #f3f2ec;
   --sun: #fff9d6;
   /* The sky over the hours of a day. */
   --sun-night: #2b3a63;
@@ -135,6 +138,8 @@
   --sky-high-top: #25182f;
   --sky-high-end: #a34d52;
   --asphalt: #343748;
+  --road: #2b2f38;
+  --road-line: #6d7482;
   --sun-night: #0a1120;
   --sun-dusk: #6b4348;
   --sun-day: #2c547c;
@@ -204,24 +209,6 @@
 /* Prices, clocks and distances that line up in columns. */
 @utility figures {
   font-variant-numeric: tabular-nums;
-}
-
-/* The map at home comes out of the sky, --fade-from an edge and --fade-over
-   some length. An even fade shows where it starts and ends, so this one eases
-   in and out. */
-@utility out-of-the-sky {
-  mask-image: linear-gradient(
-    var(--fade-to),
-    transparent var(--fade-from),
-    rgb(0 0 0 / 0.043) calc(var(--fade-from) + var(--fade-over) * 0.125),
-    rgb(0 0 0 / 0.156) calc(var(--fade-from) + var(--fade-over) * 0.25),
-    rgb(0 0 0 / 0.316) calc(var(--fade-from) + var(--fade-over) * 0.375),
-    rgb(0 0 0 / 0.5) calc(var(--fade-from) + var(--fade-over) * 0.5),
-    rgb(0 0 0 / 0.684) calc(var(--fade-from) + var(--fade-over) * 0.625),
-    rgb(0 0 0 / 0.844) calc(var(--fade-from) + var(--fade-over) * 0.75),
-    rgb(0 0 0 / 0.957) calc(var(--fade-from) + var(--fade-over) * 0.875),
-    black calc(var(--fade-from) + var(--fade-over))
-  );
 }
 
 /* MapLibre darkens the map to explain itself whenever the page is scrolled over

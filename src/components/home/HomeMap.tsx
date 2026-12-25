@@ -113,123 +113,121 @@ export function HomeMap({ fuel, place, nearMe }: About) {
   if (blank || !best || !bounds) return null
   const palette = paletteOf(theme)
   return (
-    <div className="absolute inset-x-0 bottom-0 -z-10 h-88 md:top-0 md:left-[30%] md:h-auto lg:left-[calc(50%-17rem)]">
+    <div className="absolute inset-x-0 bottom-0 -z-10 h-[calc(var(--climb)+var(--ground))]">
       <div
         className={cn(
-          'absolute inset-0 transition-opacity duration-300 [--fade-from:0rem] [--fade-over:20rem] [--fade-to:to_right] motion-reduce:transition-none md:out-of-the-sky lg:[--fade-over:33rem]',
+          'absolute inset-0 transition-opacity duration-300 motion-reduce:transition-none',
           !map && 'opacity-0',
         )}
       >
-        <div className="out-of-the-sky absolute inset-0 [--fade-from:1rem] [--fade-over:8rem] [--fade-to:to_bottom] md:[--fade-from:1.5rem] md:[--fade-over:7rem]">
-          <div
-            id={CLEAR_ID}
-            className="absolute inset-x-11 top-40 bottom-18 md:top-40 md:bottom-16 md:left-[42%] lg:top-44 lg:right-[max(5rem,calc(50vw-34.5rem))] lg:left-100"
-          />
-          <Map
-            mapLib={maplibregl}
-            initialViewState={{ bounds, fitBoundsOptions: FIT }}
-            mapStyle={basemap(theme, getLocale())}
-            style={{ position: 'absolute', inset: 0 }}
-            attributionControl={false}
-            locale={{ 'Map.Title': m.view_map() }}
-            cooperativeGestures
-            // A click opens the map.
-            doubleClickZoom={false}
-            dragRotate={false}
-            pitchWithRotate={false}
-            touchPitch={false}
-            interactiveLayerIds={INTERACTIVE_LAYERS}
-            cursor={hovering ? 'pointer' : undefined}
-            onMouseEnter={() => setHovering(true)}
-            onMouseLeave={() => setHovering(false)}
-            onMoveStart={(e) => {
-              if (e.originalEvent) setMovedFrom(about)
-            }}
-            onError={({ error }) => {
-              if (error instanceof maplibregl.GPUInitializationError)
-                setBlank(true)
-              else console.error(error)
-            }}
-            onLoad={({ target }) => {
-              target.touchZoomRotate.disableRotation()
-              setMap(target)
-            }}
-            onClick={(e) => {
-              const station = stationAt(e)
-              if (!station && moved) {
-                const [west, south, east, north] = e.target
-                  .getBounds()
-                  .toArray()
-                  .flat()
-                openMapOn(
-                  [
-                    [west, south],
-                    [east, north],
-                  ],
-                  e.target.getZoom(),
-                )
-              }
-              const search = station
-                ? { station }
-                : here || moved
-                  ? {}
-                  : placeSearch(place)
-              void navigate({ to: '/map', search: { fuel, ...search } })
+        <div
+          id={CLEAR_ID}
+          className="absolute inset-x-11 top-[calc(var(--climb)+6rem)] bottom-18 md:inset-x-40 md:top-[calc(var(--climb)+7rem)] md:bottom-12"
+        />
+        <Map
+          mapLib={maplibregl}
+          initialViewState={{ bounds, fitBoundsOptions: FIT }}
+          mapStyle={basemap(theme, getLocale())}
+          style={{ position: 'absolute', inset: 0 }}
+          attributionControl={false}
+          locale={{ 'Map.Title': m.view_map() }}
+          cooperativeGestures
+          // A click opens the map.
+          doubleClickZoom={false}
+          dragRotate={false}
+          pitchWithRotate={false}
+          touchPitch={false}
+          interactiveLayerIds={INTERACTIVE_LAYERS}
+          cursor={hovering ? 'pointer' : undefined}
+          onMouseEnter={() => setHovering(true)}
+          onMouseLeave={() => setHovering(false)}
+          onMoveStart={(e) => {
+            if (e.originalEvent) setMovedFrom(about)
+          }}
+          onError={({ error }) => {
+            if (error instanceof maplibregl.GPUInitializationError)
+              setBlank(true)
+            else console.error(error)
+          }}
+          onLoad={({ target }) => {
+            target.touchZoomRotate.disableRotation()
+            setMap(target)
+          }}
+          onClick={(e) => {
+            const station = stationAt(e)
+            if (!station && moved) {
+              const [west, south, east, north] = e.target
+                .getBounds()
+                .toArray()
+                .flat()
+              openMapOn(
+                [
+                  [west, south],
+                  [east, north],
+                ],
+                e.target.getZoom(),
+              )
+            }
+            const search = station
+              ? { station }
+              : here || moved
+                ? {}
+                : placeSearch(place)
+            void navigate({ to: '/map', search: { fuel, ...search } })
+          }}
+        >
+          <MapImages />
+          <Source
+            id={SOURCE_ID}
+            type="geojson"
+            data={{
+              type: 'FeatureCollection',
+              features: stations.map((station) => {
+                const price = station.prices[fuel]
+                return stationFeature(station, price, {
+                  tier:
+                    price == null || usual == null || station.id in stale
+                      ? -1
+                      : tierOf(medianGap(price, usual)),
+                  star: listedIds.has(station.id),
+                  dim: false,
+                })
+              }),
             }}
           >
-            <MapImages />
-            <Source
-              id={SOURCE_ID}
-              type="geojson"
-              data={{
-                type: 'FeatureCollection',
-                features: stations.map((station) => {
-                  const price = station.prices[fuel]
-                  return stationFeature(station, price, {
-                    tier:
-                      price == null || usual == null || station.id in stale
-                        ? -1
-                        : tierOf(medianGap(price, usual)),
-                    star: listedIds.has(station.id),
-                    dim: false,
-                  })
-                }),
-              }}
+            <Layer {...circleLayer(palette, false)} />
+            <Layer
+              {...labelLayer(palette, theme, {
+                driving: false,
+                signId: best.station.id,
+                everyZoom: false,
+              })}
+            />
+            <Layer {...signSpaceLayer(best.station.id, false)} />
+          </Source>
+          <Marker
+            longitude={best.station.lng}
+            latitude={best.station.lat}
+            anchor="bottom"
+            offset={[0, -6]}
+            style={{ zIndex: 2 }}
+          >
+            <Link
+              to="/map"
+              search={{ fuel, station: best.station.id }}
+              onClick={(event) => event.stopPropagation()}
+              draggable={false}
+              className="group flex flex-col items-center outline-none"
             >
-              <Layer {...circleLayer(palette, false)} />
-              <Layer
-                {...labelLayer(palette, theme, {
-                  driving: false,
-                  signId: best.station.id,
-                  everyZoom: false,
-                })}
+              <PriceSign
+                station={best.station}
+                price={best.price}
+                className="max-md:px-2 max-md:py-1 max-md:text-2xl"
               />
-              <Layer {...signSpaceLayer(best.station.id, false)} />
-            </Source>
-            <Marker
-              longitude={best.station.lng}
-              latitude={best.station.lat}
-              anchor="bottom"
-              offset={[0, -6]}
-              style={{ zIndex: 2 }}
-            >
-              <Link
-                to="/map"
-                search={{ fuel, station: best.station.id }}
-                onClick={(event) => event.stopPropagation()}
-                draggable={false}
-                className="group flex flex-col items-center outline-none"
-              >
-                <PriceSign
-                  station={best.station}
-                  price={best.price}
-                  className="max-md:px-2 max-md:py-1 max-md:text-2xl"
-                />
-              </Link>
-            </Marker>
-            {here && <UserMarker fix={here} driving={false} />}
-          </Map>
-        </div>
+            </Link>
+          </Marker>
+          {here && <UserMarker fix={here} driving={false} />}
+        </Map>
       </div>
       {map && (
         <div className="absolute right-2 bottom-12 grid justify-items-end gap-2 md:right-3 md:bottom-3">

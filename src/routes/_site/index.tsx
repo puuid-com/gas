@@ -5,7 +5,6 @@ import { Link, createFileRoute, redirect } from '@tanstack/react-router'
 import { useSelector } from '@tanstack/react-store'
 import { Card } from '#/components/Card'
 import { HoursChart } from '#/components/charts/HoursChart'
-import { WeekBars } from '#/components/charts/WeekBars'
 import { Hero } from '#/components/home/Hero'
 import { NearMe } from '#/components/home/NearMe'
 import { HomeMap, preloadHomeMap } from '#/components/map/lazy-map'
@@ -103,34 +102,31 @@ function Home() {
           </Suspense>
         )}
       </Hero>
-      <div className="relative mx-auto grid max-w-6xl grid-cols-1 gap-4 px-4 max-md:-mt-10 sm:px-6 md:pt-4 lg:grid-cols-2 lg:gap-6 lg:pt-6">
-        <div className="grid min-w-0 grid-cols-1 content-start gap-4 lg:gap-6">
+      <div className="relative mx-auto grid max-w-6xl grid-cols-1 gap-4 px-4 max-md:-mt-10 sm:px-6 md:pt-4 lg:grid-cols-2 lg:grid-rows-[auto_1fr] lg:gap-6 lg:pt-6">
+        <div className="min-w-0 lg:row-span-2">
           <NearMe
             fuel={fuel}
             place={today?.place}
             nearMe={nearMe}
             onNearMe={goNearMe}
           />
+        </div>
+        <div className="min-w-0 lg:col-start-2 lg:row-start-2">
           <TripPrompt />
         </div>
         {now && (
-          <div className="grid min-w-0 grid-cols-1 content-start gap-4 md:grid-cols-2 lg:grid-cols-1 lg:gap-6">
-            <Card title={m.when_title()} answer={bestTime(now)}>
-              <HoursChart
-                hours={now.hours}
-                cheapest={now.swing?.reliable ? now.swing.cheap : undefined}
-                label={m.when_title()}
-              />
-            </Card>
-            <Card title={m.week_title()} answer={sinceLastWeek(now)}>
-              <WeekBars
-                days={now.week}
-                now={now.price}
-                standing={now.standing}
-              />
-              <StatsLink fuel={fuel} place={today.place} />
-            </Card>
-          </div>
+          <Card
+            title={m.when_title()}
+            answer={bestTime(now)}
+            className="lg:col-start-2 lg:row-start-1"
+          >
+            <HoursChart
+              hours={now.hours}
+              cheapest={now.swing?.reliable ? now.swing.cheap : undefined}
+              label={m.when_title()}
+            />
+            <StatsLink fuel={fuel} place={today.place} />
+          </Card>
         )}
       </div>
     </>
@@ -146,12 +142,6 @@ function bestTime({ swing }: FuelToday) {
     dear: hourName(swing.dear),
     amount: cents(swing.cents),
   })
-}
-
-function sinceLastWeek({ sevenDays: change }: FuelToday) {
-  if (change == null) return null
-  if (change === 0) return m.week_same()
-  return (change < 0 ? m.week_less : m.week_more)({ amount: cents(change) })
 }
 
 function TripPrompt() {

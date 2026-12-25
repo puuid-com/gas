@@ -1,8 +1,11 @@
 import { IconChevronDown, IconMapPinFilled } from '@tabler/icons-react'
-import { PriceBoard } from './PriceBoard'
+import { WeekRoad } from './WeekRoad'
 import { PlacePicker } from '#/components/PlacePicker'
+import { PriceMove, PumpPrice } from '#/components/PumpPrice'
 import { Button } from '#/components/ui/button'
-import { cents, hourName, tankSaving } from '#/lib/i18n'
+import { NativeSelect, NativeSelectOption } from '#/components/ui/native-select'
+import { cents, fuelLabel, hourName, tankSaving } from '#/lib/i18n'
+import { FUELS } from '#/lib/stations'
 import { adviceFor } from '#/lib/today'
 import { m } from '#/paraglide/messages'
 import type { Fuel } from '#/lib/stations'
@@ -46,7 +49,38 @@ function adviceText(fuel: FuelToday, hour: number) {
   return m.today_whenever()
 }
 
-/** Is it a good time to fill up here? The answer, then the prices. */
+/** Today's price on its sign, and how it got there. */
+function TodaySign({ fuel }: { fuel: FuelToday }) {
+  const { price, day, sevenDays } = fuel
+  // The first week, there's only yesterday to compare with.
+  const [change, since, same] =
+    sevenDays == null
+      ? [day, m.today_since(), m.today_same()]
+      : [sevenDays, m.today_week(), m.today_week_same()]
+  return (
+    <div className="mt-4 flex items-center gap-4 md:hidden">
+      <PumpPrice
+        price={price}
+        unit
+        className="rounded-xl border-3 border-primary-foreground bg-primary px-3 py-2 text-[2.75rem] text-primary-foreground shadow-float"
+      />
+      <p className="text-[15px] leading-tight">
+        <span className="block font-semibold">{m.history_today()}</span>
+        {change === 0 && same}
+        {!!change && (
+          <PriceMove change={change} className="whitespace-normal">
+            {since}
+          </PriceMove>
+        )}
+      </p>
+    </div>
+  )
+}
+
+/**
+ * Is it a good time to fill up here? The answer in the sky, the week's prices
+ * on the road under it, then the map.
+ */
 export function Hero({
   today,
   fuel,
@@ -61,7 +95,7 @@ export function Hero({
   onPlace: (place?: PlaceRef) => void
   /** The place comes from where they are, rather than from a choice. */
   nearMe: boolean
-  /** The map, once there is one, over the sky and under the rest. */
+  /** The map, once there is one, on the ground: `--climb` and `--ground`. */
   children?: React.ReactNode
 }) {
   const now = today?.fuels[fuel]
@@ -69,48 +103,64 @@ export function Hero({
   const place = today?.place.name || m.whole_province()
   const advice = now && adviceText(now, today.hour)
   return (
-    <section
-      className="relative isolate overflow-hidden pt-[calc(4.25rem+env(safe-area-inset-top))] md:pt-[calc(5.5rem+env(safe-area-inset-top))] lg:pt-30"
-      style={{
-        background: `linear-gradient(var(--sky-${mood}-top), var(--sky-${mood}-end))`,
-      }}
-    >
+    <section className="relative isolate overflow-hidden bg-(--map-land) pt-[calc(4.25rem+env(safe-area-inset-top))] [--climb:2.75rem] [--ground:14rem] md:pt-[calc(5.5rem+env(safe-area-inset-top))] md:[--climb:4.25rem] md:[--ground:20rem] lg:pt-28">
       {children}
-      {/* Clicks beside the text are for the map. */}
-      <div className="pointer-events-none mx-auto max-w-6xl px-4 pb-66 sm:px-6 md:pb-14 lg:pb-16">
-        <div className="*:pointer-events-auto md:max-w-[46%] lg:max-w-116">
-          <PlacePicker
-            onPick={onPlace}
-            trigger={
-              <Button
-                variant="outline"
-                className="mb-3 h-11 max-w-[calc(100%-5rem)] gap-2 border-0 bg-card px-3.5 text-[15px] shadow-card md:mb-5 md:max-w-full"
-                aria-label={m.place_change({ place })}
-              >
-                <IconMapPinFilled
-                  aria-hidden
-                  className={nearMe ? 'text-user' : undefined}
-                />
-                <span className="truncate">{place}</span>
-                <IconChevronDown aria-hidden className="size-4" />
-              </Button>
-            }
-          />
-          <h1 className="max-w-[15ch] text-4xl leading-[1.02] font-bold tracking-[-0.035em] text-balance min-[375px]:text-[2.625rem] sm:text-5xl lg:text-6xl xl:text-7xl">
+      {/* The road takes it down to the ground. */}
+      <div
+        className="absolute inset-x-0 top-0 bottom-[calc(var(--climb)+var(--ground))] -z-10"
+        style={{
+          background: `linear-gradient(var(--sky-${mood}-top), var(--sky-${mood}-end))`,
+        }}
+      />
+      {/* Clicks under the road are for the map. */}
+      <div className="pointer-events-none mx-auto max-w-6xl px-4 pb-(--ground) sm:px-6">
+        <div className="*:pointer-events-auto">
+          <div className="mb-3 flex gap-2 md:mb-5">
+            <PlacePicker
+              onPick={onPlace}
+              trigger={
+                <Button
+                  variant="outline"
+                  className="h-11 min-w-0 shrink gap-2 border-0 bg-card px-3.5 text-[15px] shadow-card"
+                  aria-label={m.place_change({ place })}
+                >
+                  <IconMapPinFilled
+                    aria-hidden
+                    className={nearMe ? 'text-user' : undefined}
+                  />
+                  <span className="truncate">{place}</span>
+                  <IconChevronDown aria-hidden className="size-4" />
+                </Button>
+              }
+            />
+            <NativeSelect
+              aria-label={m.fuel_label()}
+              value={fuel}
+              onChange={(event) => onFuel(event.target.value as Fuel)}
+              className="shrink-0 rounded-full bg-card shadow-card lg:[&_select]:text-[15px] [&_select]:bg-transparent [&_select]:font-semibold"
+            >
+              {FUELS.map((id) => (
+                <NativeSelectOption
+                  key={id}
+                  value={id}
+                  disabled={today != null && !today.fuels[id]}
+                >
+                  {fuelLabel(id)}
+                </NativeSelectOption>
+              ))}
+            </NativeSelect>
+          </div>
+          <h1 className="max-w-[15ch] text-4xl leading-[1.02] font-bold tracking-[-0.035em] text-balance min-[375px]:text-[2.625rem] sm:text-5xl md:max-w-none lg:text-6xl xl:text-7xl">
             {headline(now)}
           </h1>
           {advice && (
-            <p className="mt-3 max-w-lg text-[1.0625rem] leading-snug text-pretty md:mt-4 md:text-lg lg:text-xl">
+            <p className="mt-3 max-w-lg text-[1.0625rem] leading-snug text-pretty md:mt-4 md:max-w-[60%] md:text-lg lg:text-xl">
               {advice}
             </p>
           )}
-          <PriceBoard
-            fuels={today?.fuels}
-            value={fuel}
-            onChange={onFuel}
-            className="mt-5 md:mt-7"
-          />
+          {now && <TodaySign fuel={now} />}
         </div>
+        <WeekRoad fuel={now} mood={mood} className="mt-19 md:mt-24" />
       </div>
     </section>
   )
