@@ -15,10 +15,11 @@ one (fuel, town) carries over to the others.
 - **Today** (`/`): one sentence on whether gas is cheap, normal or expensive,
   what to do about it, and a roadside sign with the price of each fuel. They
   fade into a map of the cheapest stations, the same as the list under it, with
-  the best hour to fill up and the past seven days beside. That map is a
-  picture (`src/components/home/HomeMap.tsx`): it doesn't move, so it never
-  holds back a scroll, a tap opens the station or the full map, and the page
-  says it all without it.
+  the best hour to fill up and the past seven days beside. Moved by hand, that
+  map (`src/components/home/HomeMap.tsx`) shows every other station too. It
+  never holds back a scroll: a mouse drags it, but it takes two fingers, or
+  Ctrl or ⌘ with the wheel. A click opens the station or the full map, and the
+  page says it all without it.
   It opens on the last town picked, else on the one the visitor's network seems
   to be in, else on all of Quebec. A cookie keeps the town so the server can
   draw the page with its prices already in it.

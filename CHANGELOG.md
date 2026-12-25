@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.23.0] - 2026-12-25
+
+### Added
+
+- Move the map on Today to look around: drag it with a mouse, or use two fingers on a phone. Every station shows its price as you go, and one button brings you back.
+- Zoom that map with its buttons, a pinch, or Ctrl or ⌘ and the scroll wheel. Scrolling the page still works over it.
+
+### Changed
+
+- Open the full map on what you were looking at: click the map on Today after moving it.
+- The map on Today blends into the sky gradually, with no visible edge in dark mode.
+
 ## [1.22.0] - 2026-12-25
 
 ### Added

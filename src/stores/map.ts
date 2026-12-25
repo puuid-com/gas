@@ -53,6 +53,11 @@ export function moveMap(bounds: Bounds, maxZoom = 14) {
   mapStore.setState((s) => ({ ...s, target: { bounds, maxZoom } }))
 }
 
+/** Open the map on this view, however it was left. */
+export function openMapOn(bounds: Bounds, maxZoom: number) {
+  mapStore.setState((s) => ({ ...s, left: null, target: { bounds, maxZoom } }))
+}
+
 /** What the map was searched for, besides the towns and regions in its URL. */
 export function setFound({
   place = null,

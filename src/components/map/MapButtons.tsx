@@ -2,11 +2,10 @@ import { useMap } from 'react-map-gl/maplibre'
 import {
   IconCurrentLocation,
   IconLoader2,
-  IconMinus,
-  IconPlus,
   IconSteeringWheel,
 } from '@tabler/icons-react'
 import { useSelector } from '@tanstack/react-store'
+import { ZoomButtons } from '#/components/map/ZoomButtons'
 import { Button } from '#/components/ui/button'
 import { useNearMe } from '#/hooks/use-near-me'
 import { locationStore, setFollow, startDriving } from '#/stores/location'
@@ -20,6 +19,7 @@ export function MapButtons() {
   const located = useSelector(locationStore, (s) => s.fix != null)
   const locating = useSelector(locationStore, (s) => s.status === 'locating')
   const nearMe = useNearMe()
+  const map = useMap()[MAP_ID]
 
   if (driving)
     return (
@@ -38,7 +38,7 @@ export function MapButtons() {
   const Locate = locating ? IconLoader2 : IconCurrentLocation
   return (
     <div className="flex shrink-0 flex-col items-end gap-2">
-      <ZoomButtons />
+      <ZoomButtons map={map} />
       <Button
         variant="secondary"
         // Says what it does until it has.
@@ -68,32 +68,6 @@ export function MapButtons() {
           {m.drive_start()}
         </Button>
       )}
-    </div>
-  )
-}
-
-/** For where there's no pinching. */
-function ZoomButtons() {
-  const map = useMap()[MAP_ID]
-  return (
-    <div className="hidden flex-col rounded-full bg-card shadow-float lg:flex">
-      <Button
-        variant="ghost"
-        size="icon-lg"
-        aria-label={m.zoom_in()}
-        // Moved by hand, like a pinch, so the list follows.
-        onClick={(e) => map?.zoomIn({}, { originalEvent: e.nativeEvent })}
-      >
-        <IconPlus />
-      </Button>
-      <Button
-        variant="ghost"
-        size="icon-lg"
-        aria-label={m.zoom_out()}
-        onClick={(e) => map?.zoomOut({}, { originalEvent: e.nativeEvent })}
-      >
-        <IconMinus />
-      </Button>
     </div>
   )
 }

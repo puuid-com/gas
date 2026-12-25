@@ -206,16 +206,28 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* The map at home comes out of the sky: from under the sign on a phone, from
-   beside the text and under the header on wider screens. */
+/* The map at home comes out of the sky, --fade-from an edge and --fade-over
+   some length. An even fade shows where it starts and ends, so this one eases
+   in and out. */
 @utility out-of-the-sky {
-  mask-image: linear-gradient(transparent 1rem, black 5rem);
-  @media (min-width: 48rem) {
-    mask-image:
-      linear-gradient(to right, transparent 3rem, black 22rem),
-      linear-gradient(transparent 1rem, rgb(0 0 0 / 0.55) 5rem, black 9rem);
-    mask-composite: intersect;
-  }
+  mask-image: linear-gradient(
+    var(--fade-to),
+    transparent var(--fade-from),
+    rgb(0 0 0 / 0.043) calc(var(--fade-from) + var(--fade-over) * 0.125),
+    rgb(0 0 0 / 0.156) calc(var(--fade-from) + var(--fade-over) * 0.25),
+    rgb(0 0 0 / 0.316) calc(var(--fade-from) + var(--fade-over) * 0.375),
+    rgb(0 0 0 / 0.5) calc(var(--fade-from) + var(--fade-over) * 0.5),
+    rgb(0 0 0 / 0.684) calc(var(--fade-from) + var(--fade-over) * 0.625),
+    rgb(0 0 0 / 0.844) calc(var(--fade-from) + var(--fade-over) * 0.75),
+    rgb(0 0 0 / 0.957) calc(var(--fade-from) + var(--fade-over) * 0.875),
+    black calc(var(--fade-from) + var(--fade-over))
+  );
+}
+
+/* MapLibre darkens the map to explain itself whenever the page is scrolled over
+   it. The page scrolling is what was asked for. */
+.maplibregl-map .maplibregl-cooperative-gesture-screen {
+  display: none;
 }
 
 /* A station: what it is, its price, and the way there. */

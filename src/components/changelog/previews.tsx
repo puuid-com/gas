@@ -3,6 +3,7 @@ import {
   IconChevronDown,
   IconCircle,
   IconCircleCheckFilled,
+  IconCurrentLocation,
   IconGasStation,
   IconHeart,
   IconHistory,
@@ -35,6 +36,15 @@ import { m } from '#/paraglide/messages'
 // and reuse the `m.*` labels the real UI shows. Tooling, docs and refactor
 // releases get none. `previews.test.ts` checks every key is a real release.
 export const previews: Record<string, ComponentType> = {
+  '1.23.0': () => (
+    <Figure>
+      <BeforeAfter
+        className="flex min-h-80 flex-col"
+        before={<MapShot />}
+        after={<MapShot moved />}
+      />
+    </Figure>
+  ),
   '1.22.0': () => (
     <Figure>
       <BeforeAfter
@@ -849,8 +859,8 @@ function RoadsideShot() {
   )
 }
 
-// The same page over a map of the cheapest stations.
-function MapShot() {
+// The same page over a map of the cheapest stations, then moved to see others.
+function MapShot({ moved = false }: { moved?: boolean }) {
   const fade = 'linear-gradient(transparent 38%, black 62%)'
   return (
     <div
@@ -860,7 +870,7 @@ function MapShot() {
       }}
     >
       <svg
-        viewBox="0 0 200 200"
+        viewBox={moved ? '40 40 160 160' : '0 0 200 200'}
         preserveAspectRatio="xMidYMax slice"
         className="absolute inset-0 -z-10 size-full"
         style={{ maskImage: fade }}
@@ -910,14 +920,35 @@ function MapShot() {
           </span>
         ))}
       </div>
-      <PumpPrice
-        price={148.9}
-        className="absolute bottom-24 left-6 rounded-md bg-tier-0 px-1.5 py-1 text-sm text-(--map-halo)"
-      />
+      {!moved && (
+        <PumpPrice
+          price={148.9}
+          className="absolute bottom-24 left-6 rounded-md bg-tier-0 px-1.5 py-1 text-sm text-(--map-halo)"
+        />
+      )}
       <PumpPrice
         price={146.9}
-        className="absolute right-12 bottom-9 rounded-lg border-2 border-primary-foreground bg-primary px-2 py-1 text-xl text-primary-foreground"
+        className={cn(
+          'absolute rounded-lg border-2 border-primary-foreground bg-primary px-2 py-1 text-xl text-primary-foreground',
+          moved ? 'right-24 bottom-16' : 'right-12 bottom-9',
+        )}
       />
+      {moved && (
+        <>
+          <PumpPrice
+            price={151.9}
+            className="absolute bottom-7 left-5 rounded-md bg-card px-1.5 py-1 text-sm shadow-card"
+          />
+          <PumpPrice
+            price={152.4}
+            className="absolute right-6 bottom-28 rounded-md bg-card px-1.5 py-1 text-sm shadow-card"
+          />
+          <span className="absolute right-3 bottom-3 flex h-8 items-center gap-1.5 rounded-full bg-card px-3 font-semibold shadow-float">
+            <IconCurrentLocation aria-hidden className="size-4" />
+            {m.recenter()}
+          </span>
+        </>
+      )}
     </div>
   )
 }
