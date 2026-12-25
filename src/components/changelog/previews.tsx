@@ -5,6 +5,7 @@ import {
   IconCircleCheckFilled,
   IconCurrentLocation,
   IconGasStation,
+  IconHandFinger,
   IconHeart,
   IconHistory,
   IconHome,
@@ -38,6 +39,11 @@ import { m } from '#/paraglide/messages'
 // and reuse the `m.*` labels the real UI shows. Tooling, docs and refactor
 // releases get none. `previews.test.ts` checks every key is a real release.
 export const previews: Record<string, ComponentType> = {
+  '1.29.0': () => (
+    <Figure>
+      <BeforeAfter before={<VehicleHover glow />} after={<VehicleHover />} />
+    </Figure>
+  ),
   '1.28.0': () => (
     <Figure>
       <BeforeAfter
@@ -943,6 +949,27 @@ function MapGround() {
         strokeWidth="2"
       />
     </>
+  )
+}
+
+function VehicleHover({ glow = false }: { glow?: boolean }) {
+  return (
+    <div className="relative h-26 bg-(--road)">
+      <div className="absolute inset-x-0 inset-y-3.5 border-y-2 border-(--road-line)" />
+      <div className="absolute inset-x-0 top-1/2 border-t-3 border-dashed border-primary" />
+      <RoadVehicle
+        model="supercar"
+        tier={0}
+        className={cn(
+          'bottom-1/2 left-1/2 w-24 -translate-x-1/2',
+          glow && 'drop-shadow-[0_0_4px_white]',
+        )}
+      />
+      <IconHandFinger
+        aria-hidden
+        className="absolute top-1/2 left-1/2 ml-6 size-6 fill-white text-black"
+      />
+    </div>
   )
 }
 

@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.29.0] - 2026-12-25
+
+### Changed
+
+- Vehicles on Today keep their natural shadow when you hover over them or open a day's prices. The white glow is gone.
+
 ## [1.28.0] - 2026-12-25
 
 ### Changed

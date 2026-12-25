@@ -101,12 +101,12 @@ export function WeekRoad({
                 hours={hours}
                 today={today}
                 y={y}
-                className="group pointer-events-auto absolute -bottom-5 flex min-w-11 -translate-x-1/2 cursor-pointer flex-col items-center rounded-xl pb-5 outline-none focus-visible:ring-3 focus-visible:ring-ring md:min-w-20"
+                className="pointer-events-auto absolute -bottom-5 flex min-w-11 -translate-x-1/2 cursor-pointer flex-col items-center rounded-xl pb-5 outline-none focus-visible:ring-3 focus-visible:ring-ring md:min-w-20"
               >
                 <RoadVehicle
                   model={vehicles[weekdayOf(at)]}
                   tier={priceTier(fuel.standing, price)}
-                  className="road-vehicle bottom-5 w-[min(11vw,3.5rem)] group-hover:drop-shadow-[0_0_3px_white] group-aria-expanded:drop-shadow-[0_0_3px_white] md:w-16 lg:w-19"
+                  className="road-vehicle bottom-5 w-[min(11vw,3.5rem)] md:w-16 lg:w-19"
                 />
                 <span
                   className={cn(
