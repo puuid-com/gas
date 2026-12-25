@@ -14,6 +14,7 @@ import { Hero } from '#/components/home/Hero'
 import { NearMe } from '#/components/home/NearMe'
 import { HomeMap, preloadHomeMap } from '#/components/map/lazy-map'
 import { StatsLink } from '#/components/home/StatsLink'
+import { vehiclesForWeek } from '#/components/home/vehicles'
 import { getCities, useStationFeed } from '#/hooks/use-stations'
 import { cityNear } from '#/lib/cities'
 import { todayQueryOptions } from '#/lib/history.query'
@@ -41,8 +42,11 @@ export const Route = createFileRoute('/_site/')({
       })
     }
   },
-  loader: ({ context: { queryClient } }) =>
-    queryClient.prefetchQuery(todayQueryOptions(readScope().place)),
+  loader: async ({ context: { queryClient } }) => {
+    await queryClient.prefetchQuery(todayQueryOptions(readScope().place))
+    // Keep the server's lineup through hydration and price updates.
+    return { vehicles: vehiclesForWeek() }
+  },
   head: () => ({
     // The stations are already on their way when the page's code starts.
     links: [
@@ -67,6 +71,7 @@ function useTown() {
 }
 
 function Home() {
+  const { vehicles } = Route.useLoaderData()
   const { fuel, place } = useScope()
   const town = useTown()
   const located = useSelector(locationStore, (s) => s.fix != null)
@@ -95,6 +100,7 @@ function Home() {
     <>
       <Hero
         today={today}
+        vehicles={vehicles}
         fuel={fuel}
         nearMe={nearMe}
         onFuel={(next) => setScope({ fuel: next })}

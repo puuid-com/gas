@@ -1,5 +1,7 @@
 import { RoadDay } from './RoadDay'
+import { RoadVehicle } from './RoadVehicle'
 import { stopsOf } from './week-stops'
+import type { Model } from './vehicles'
 import { PumpPrice } from '#/components/PumpPrice'
 import { priceTier } from '#/components/charts/colours'
 import { formatWeekday } from '#/lib/format'
@@ -31,10 +33,12 @@ function roadThrough(stops: ReadonlyArray<{ x: number; y: number }>) {
 export function WeekRoad({
   fuel,
   mood,
+  vehicles,
   className,
 }: {
   fuel?: FuelToday
   mood: Level
+  vehicles: ReadonlyArray<Model>
   className?: string
 }) {
   const stops = fuel ? stopsOf(fuel.week) : []
@@ -95,21 +99,14 @@ export function WeekRoad({
                 y={y}
                 className="group pointer-events-auto absolute -bottom-5 flex min-w-11 -translate-x-1/2 cursor-pointer flex-col items-center rounded-xl pb-5 outline-none focus-visible:ring-3 focus-visible:ring-ring md:min-w-20"
               >
-                <span
-                  aria-hidden
-                  className={cn(
-                    'absolute bottom-5 translate-y-1/2 rounded-full border-3 border-(--road) group-hover:border-white group-aria-expanded:border-white',
-                    today ? 'size-6 md:size-7' : 'size-4.5 md:size-5',
-                  )}
-                  style={{
-                    background: today
-                      ? 'var(--primary)'
-                      : `var(--tier-${priceTier(fuel.standing, price)})`,
-                  }}
+                <RoadVehicle
+                  model={vehicles[weekdayOf(at)]}
+                  tier={priceTier(fuel.standing, price)}
+                  className="bottom-5 w-[min(11vw,3.5rem)] group-hover:drop-shadow-[0_0_3px_white] group-aria-expanded:drop-shadow-[0_0_3px_white] md:w-16 lg:w-19"
                 />
                 <span
                   className={cn(
-                    'mb-[calc(1.5rem+var(--climb)*var(--lift))] grid justify-items-center gap-0.5 text-xs whitespace-nowrap md:mb-8 md:text-[15px]',
+                    'mb-[calc(clamp(1.5rem,6.4vw,1.875rem)+var(--climb)*var(--lift))] grid justify-items-center gap-0.5 text-xs whitespace-nowrap md:mb-10 md:text-[15px]',
                     today && 'md:hidden',
                   )}
                   style={{ '--lift': lift } as React.CSSProperties}
@@ -125,7 +122,7 @@ export function WeekRoad({
                   />
                 </span>
                 {today && (
-                  <span className="mb-4 flex flex-col items-center max-md:hidden">
+                  <span className="mb-5 flex flex-col items-center max-md:hidden">
                     <span className="grid gap-1 rounded-2xl border-3 border-primary-foreground bg-primary px-4 py-2.5 text-primary-foreground shadow-float">
                       <span className="text-[15px] leading-none font-semibold">
                         {m.history_today()}

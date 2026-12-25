@@ -112,6 +112,12 @@ one typeface (Radio Canada). The tokens are in `src/styles.css`.
 - Light and dark both matter: look at a change in the two. Nothing moves unless
   it tells you something.
 
+The vehicles on Today's road come from `art/vehicles.blend`. Render the scene
+in Blender and encode the transparent result as `src/assets/vehicles.avif`.
+Each column is a model in the order in `src/components/home/vehicles.ts`.
+Rows follow `priceTier`, from green through yellow to red. The page picks
+seven different models when it loads, one per weekday.
+
 ## Price history
 
 - `wrangler.jsonc` — the `DB` D1 binding (`gas-history`) and the hourly cron.

@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.27.0] - 2026-12-25
+
+### Changed
+
+- On Today, little 3D vehicles mark each day's price on the road. Green means cheap, yellow means usual and red means expensive.
+- Refresh to see a new mix of sports cars, pickups, trucks and more. Tap any vehicle for that day's hourly prices.
+
 ## [1.26.1] - 2026-12-25
 
 ### Fixed

@@ -22,6 +22,7 @@ import { MedianGap, PumpPrice } from '#/components/PumpPrice'
 import { Skeleton } from '#/components/ui/skeleton'
 import { DayChart } from '#/components/charts/DayChart'
 import { Strips } from '#/components/charts/Strips'
+import { RoadVehicle } from '#/components/home/RoadVehicle'
 import { formatPrice, formatWeekday } from '#/lib/format'
 import { formatDistance } from '#/lib/geo'
 import { getLocale } from '#/paraglide/runtime'
@@ -37,6 +38,15 @@ import { m } from '#/paraglide/messages'
 // and reuse the `m.*` labels the real UI shows. Tooling, docs and refactor
 // releases get none. `previews.test.ts` checks every key is a real release.
 export const previews: Record<string, ComponentType> = {
+  '1.27.0': () => (
+    <Figure>
+      <BeforeAfter
+        className="flex min-h-80 flex-col"
+        before={<RoadShot />}
+        after={<RoadShot vehicles />}
+      />
+    </Figure>
+  ),
   '1.26.0': () => (
     <Figure>
       <Shot className="flex flex-col sm:max-w-80">
@@ -928,7 +938,20 @@ function MapGround() {
 }
 
 // The week's prices on a road, between the answer and the map.
-function RoadShot({ page }: { page?: 'under' | 'over' | 'day' }) {
+const ROAD_DAYS = [
+  { price: 157.9, left: 8, top: 16, tier: 3, model: 'coupe' },
+  { price: 159.9, left: 30, top: 8, tier: 4, model: 'formula' },
+  { price: 153.9, left: 52, top: 34, tier: 1, model: 'pickup' },
+  { price: 151.9, left: 74, top: 46, tier: 0, model: 'supercar' },
+] as const
+
+function RoadShot({
+  page,
+  vehicles = false,
+}: {
+  page?: 'under' | 'over' | 'day'
+  vehicles?: boolean
+}) {
   const road = 'M-10 16H18C42 16 42 8 66 8S90 34 114 34 138 46 162 46H230'
   return (
     <div className="relative isolate flex flex-1 flex-col bg-(--map-land)">
@@ -976,29 +999,35 @@ function RoadShot({ page }: { page?: 'under' | 'over' | 'day' }) {
             <path d={road} vectorEffect="non-scaling-stroke" />
           </g>
         </svg>
-        {[
-          { price: 157.9, left: 8, top: 16, tier: 3 },
-          { price: 159.9, left: 30, top: 8, tier: 4 },
-          { price: 153.9, left: 52, top: 34, tier: 1 },
-          { price: 151.9, left: 74, top: 46, tier: 0 },
-        ].map(({ price, left, top, tier }) => (
+        {ROAD_DAYS.map(({ price, left, top, tier, model }) => (
           <span
             key={price}
             className="absolute"
             style={{ left: `${left}%`, top: `${(top / 56) * 100}%` }}
           >
-            <span
-              className={cn(
-                'absolute size-3 -translate-1/2 rounded-full border-2',
-                page === 'day' && tier === 4
-                  ? 'border-white'
-                  : 'border-(--road)',
-              )}
-              style={{ background: `var(--tier-${tier})` }}
-            />
+            {vehicles ? (
+              <RoadVehicle
+                model={model}
+                tier={tier}
+                className="bottom-0 w-10 -translate-x-1/2"
+              />
+            ) : (
+              <span
+                className={cn(
+                  'absolute size-3 -translate-1/2 rounded-full border-2',
+                  page === 'day' && tier === 4
+                    ? 'border-white'
+                    : 'border-(--road)',
+                )}
+                style={{ background: `var(--tier-${tier})` }}
+              />
+            )}
             <PumpPrice
               price={price}
-              className="absolute bottom-4 -translate-x-1/2 text-sm"
+              className={cn(
+                'absolute bottom-4 -translate-x-1/2 text-sm',
+                vehicles && 'bottom-5',
+              )}
             />
           </span>
         ))}
