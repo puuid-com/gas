@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.31.0] - 2026-12-25
+
+### Changed
+
+- Eight kinds of vehicles now share the road on Today. Look for racing stripes, an orange pickup with an open bed, a two-tone camper and a delivery truck.
+
 ## [1.30.0] - 2026-12-25
 
 ### Changed

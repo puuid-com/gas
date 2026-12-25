@@ -113,9 +113,10 @@ one typeface (Radio Canada). The tokens are in `src/styles.css`.
   it tells you something.
 
 Today's road is seen from above, like the map under it. Its traffic is the one
-thing that moves for its own sake, so the cars stay black, white and gray: the
-only colour is each day's marker, from `priceTier`. They follow the road with
-CSS alone (`offset-path: shape()`), and stand still under reduced motion.
+thing that moves for its own sake. The vehicles vary in length, shape and
+paint, leaving green and red for each day's price marker from `priceTier`.
+They follow the road with CSS alone (`offset-path: shape()`) and stand still
+under reduced motion.
 
 `art/vehicles.blend` and `src/assets/vehicles.avif` are the 3D vehicles that
 were there before. Only the changelog's pictures of 1.27 to 1.29 use them.

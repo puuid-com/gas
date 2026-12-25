@@ -40,6 +40,11 @@ import { m } from '#/paraglide/messages'
 // and reuse the `m.*` labels the real UI shows. Tooling, docs and refactor
 // releases get none. `previews.test.ts` checks every key is a real release.
 export const previews: Record<string, ComponentType> = {
+  '1.31.0': () => (
+    <Figure>
+      <BeforeAfter before={<TrafficShot />} after={<TrafficShot varied />} />
+    </Figure>
+  ),
   '1.30.0': () => (
     <Figure>
       <BeforeAfter
@@ -990,6 +995,41 @@ const ROAD_DAYS = [
   { price: 153.9, left: 52, top: 34, tier: 1, model: 'pickup' },
   { price: 151.9, left: 74, top: 46, tier: 0, model: 'supercar' },
 ] as const
+
+const LANES = [
+  [
+    { model: 'truck', paint: 'blue', before: 'silver' },
+    { model: 'hatchback', paint: 'lilac', before: 'black' },
+    { model: 'camper', paint: 'aqua', before: 'white' },
+  ],
+  [
+    { model: 'sport', paint: 'blue', before: 'white' },
+    { model: 'pickup', paint: 'orange', before: 'graphite' },
+    { model: 'convertible', paint: 'yellow', before: 'silver' },
+  ],
+] as const
+
+function TrafficShot({ varied = false }: { varied?: boolean }) {
+  return (
+    <div className="grid gap-0.5 overflow-hidden bg-(--road) bg-[repeating-linear-gradient(90deg,var(--primary)_0_22px,transparent_22px_40px)] bg-size-[100%_2px] bg-center bg-no-repeat py-3">
+      {LANES.map((lane) => (
+        <div
+          key={lane[0].model}
+          className="flex items-center justify-around border-b-2 border-(--road-line) py-2 first:rotate-180"
+        >
+          {lane.map(({ model, paint, before }) => (
+            <RoadCar
+              key={model}
+              model={varied ? model : 'sedan'}
+              paint={varied ? paint : before}
+              className="h-7"
+            />
+          ))}
+        </div>
+      ))}
+    </div>
+  )
+}
 
 /** Cars from above, each on the right of the road's middle. */
 const TRAFFIC = [
