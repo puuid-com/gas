@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.24.2] - 2026-12-25
+
+### Fixed
+
+- The road on Today shows its prices right after an update. For up to 10 minutes after the last one, it could be empty.
+
 ## [1.24.1] - 2026-12-25
 
 ### Changed
