@@ -36,6 +36,15 @@ import { m } from '#/paraglide/messages'
 // and reuse the `m.*` labels the real UI shows. Tooling, docs and refactor
 // releases get none. `previews.test.ts` checks every key is a real release.
 export const previews: Record<string, ComponentType> = {
+  '1.25.1': () => (
+    <Figure>
+      <BeforeAfter
+        className="flex min-h-88 flex-col"
+        before={<RoadShot page="over" />}
+        after={<RoadShot />}
+      />
+    </Figure>
+  ),
   '1.25.0': () => (
     <Figure>
       <BeforeAfter

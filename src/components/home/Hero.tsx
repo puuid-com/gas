@@ -164,7 +164,7 @@ export function Hero({
         </div>
       </div>
       {/* What's left of the screen, up to under the road at its highest. */}
-      <div className="relative -z-10 -mt-(--climb) min-h-[calc(var(--climb)+15.25rem)] flex-1 md:min-h-[calc(var(--climb)+20rem)]">
+      <div className="relative -z-10 -mt-(--climb) min-h-[calc(var(--climb)+11.5rem)] flex-1 md:min-h-[calc(var(--climb)+16.25rem)]">
         {children}
       </div>
     </section>

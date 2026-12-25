@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.25.1] - 2026-12-25
+
+### Fixed
+
+- Nothing covers the bottom of the map on Today anymore. The map goes down to the edge of your screen, and the cheapest stations start right under it when you scroll.
+
 ## [1.25.0] - 2026-12-25
 
 ### Changed

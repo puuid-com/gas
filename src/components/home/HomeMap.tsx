@@ -122,7 +122,7 @@ export function HomeMap({ fuel, place, nearMe }: About) {
       >
         <div
           id={CLEAR_ID}
-          className="absolute inset-x-11 top-[calc(var(--climb)+6rem)] bottom-23 md:inset-x-40 md:top-[calc(var(--climb)+7rem)] md:bottom-24"
+          className="absolute inset-x-11 top-[calc(var(--climb)+6rem)] bottom-8 md:inset-x-40 md:top-[calc(var(--climb)+7rem)] md:bottom-9"
         />
         <Map
           mapLib={maplibregl}
@@ -230,7 +230,7 @@ export function HomeMap({ fuel, place, nearMe }: About) {
         </Map>
       </div>
       {map && (
-        <div className="absolute right-2 bottom-17 grid justify-items-end gap-2 md:right-3 md:bottom-18">
+        <div className="absolute right-2 bottom-2 grid justify-items-end gap-2 md:right-3 md:bottom-3">
           <ZoomButtons map={map} />
           {moved && (
             <Button
