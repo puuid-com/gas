@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.24.1] - 2026-12-25
+
+### Changed
+
+- Tidied up how the road on Today is worked out. It looks and works the same.
+
 ## [1.24.0] - 2026-12-25
 
 ### Added

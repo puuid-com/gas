@@ -1,6 +1,7 @@
 import { render, screen, within } from '@testing-library/react'
 import { expect, it } from 'vitest'
-import { WeekRoad, stopsOf } from './WeekRoad'
+import { WeekRoad } from './WeekRoad'
+import { stopsOf } from './week-stops'
 import { DAY } from '#/lib/history'
 import { price } from '#/lib/i18n'
 import { fuelToday } from '#/lib/today'
