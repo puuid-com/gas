@@ -1,19 +1,19 @@
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { expect, it } from 'vitest'
 import { WeekRoad } from './WeekRoad'
 import { stopsOf } from './week-stops'
 import { DAY } from '#/lib/history'
-import { price } from '#/lib/i18n'
+import { cents, price } from '#/lib/i18n'
 import { fuelToday } from '#/lib/today'
 import { m } from '#/paraglide/messages'
 
 /** 10 AM in Quebec, a day apart; null for a day without a reading. */
 const week = (...prices: Array<number | null>) =>
   fuelToday(
-    prices.flatMap((cents, i) =>
-      cents == null
+    prices.flatMap((cost, i) =>
+      cost == null
         ? []
-        : [{ at: 1795528800 + i * DAY, price: cents, reference: null }],
+        : [{ at: 1795528800 + i * DAY, price: cost, reference: null }],
     ),
   )!
 
@@ -51,6 +51,21 @@ it('lists the days in order, today last', () => {
   expect(days).toHaveLength(2)
   expect(days[0]).toHaveTextContent(price(140.9))
   expect(days[1]).toHaveTextContent(m.history_today())
+})
+
+it('opens a day, and says how it compares with today', () => {
+  render(<WeekRoad fuel={week(140.9, 150.9)} mood="usual" />)
+  const [before, today] = screen.getAllByRole('button')
+  fireEvent.click(before)
+  expect(screen.getByRole('dialog').textContent).toContain(
+    m.day_less({ amount: cents(10) }),
+  )
+  expect(screen.getByRole('dialog')).toHaveTextContent(m.day_flat())
+  fireEvent.click(before)
+  fireEvent.click(today)
+  expect(
+    screen.getByRole('dialog', { name: m.history_today() }),
+  ).toHaveTextContent(m.day_flat_today())
 })
 
 it('is only a road until there are prices', () => {

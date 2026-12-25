@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.26.0] - 2026-12-25
+
+### Added
+
+- Press a day on the road on Today to see its price hour by hour, with the hour it was cheapest and how it compares with today.
+
 ## [1.25.1] - 2026-12-25
 
 ### Fixed

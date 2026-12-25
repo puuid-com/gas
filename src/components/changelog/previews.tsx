@@ -20,11 +20,12 @@ import quebecRoad from '#/assets/quebec-road.webp'
 import { Logo } from '#/components/Logo'
 import { MedianGap, PumpPrice } from '#/components/PumpPrice'
 import { Skeleton } from '#/components/ui/skeleton'
+import { DayChart } from '#/components/charts/DayChart'
 import { Strips } from '#/components/charts/Strips'
-import { formatPrice } from '#/lib/format'
+import { formatPrice, formatWeekday } from '#/lib/format'
 import { formatDistance } from '#/lib/geo'
 import { getLocale } from '#/paraglide/runtime'
-import { fuelLabel, hourName } from '#/lib/i18n'
+import { cents, fuelLabel, hourName } from '#/lib/i18n'
 import { FUELS } from '#/lib/stations'
 import { skyOfDay } from '#/lib/sun'
 import { cn } from '#/lib/utils'
@@ -36,6 +37,13 @@ import { m } from '#/paraglide/messages'
 // and reuse the `m.*` labels the real UI shows. Tooling, docs and refactor
 // releases get none. `previews.test.ts` checks every key is a real release.
 export const previews: Record<string, ComponentType> = {
+  '1.26.0': () => (
+    <Figure>
+      <Shot className="flex flex-col sm:max-w-80">
+        <RoadShot page="day" />
+      </Shot>
+    </Figure>
+  ),
   '1.25.1': () => (
     <Figure>
       <BeforeAfter
@@ -920,7 +928,7 @@ function MapGround() {
 }
 
 // The week's prices on a road, between the answer and the map.
-function RoadShot({ page }: { page?: 'under' | 'over' }) {
+function RoadShot({ page }: { page?: 'under' | 'over' | 'day' }) {
   const road = 'M-10 16H18C42 16 42 8 66 8S90 34 114 34 138 46 162 46H230'
   return (
     <div className="relative isolate flex flex-1 flex-col bg-(--map-land)">
@@ -945,6 +953,7 @@ function RoadShot({ page }: { page?: 'under' | 'over' }) {
         className={cn(
           'absolute inset-x-0 -z-10 w-full',
           page === 'under' ? 'bottom-18 h-32' : 'bottom-0 h-48',
+          page === 'day' && 'h-72',
         )}
         fill="none"
         aria-hidden
@@ -979,7 +988,12 @@ function RoadShot({ page }: { page?: 'under' | 'over' }) {
             style={{ left: `${left}%`, top: `${(top / 56) * 100}%` }}
           >
             <span
-              className="absolute size-3 -translate-1/2 rounded-full border-2 border-(--road)"
+              className={cn(
+                'absolute size-3 -translate-1/2 rounded-full border-2',
+                page === 'day' && tier === 4
+                  ? 'border-white'
+                  : 'border-(--road)',
+              )}
               style={{ background: `var(--tier-${tier})` }}
             />
             <PumpPrice
@@ -989,14 +1003,35 @@ function RoadShot({ page }: { page?: 'under' | 'over' }) {
           </span>
         ))}
       </div>
-      <PumpPrice
-        price={146.9}
-        className={cn(
-          'absolute right-12 rounded-lg border-2 border-primary-foreground bg-primary px-2 py-1 text-xl text-primary-foreground',
-          page === 'under' ? 'bottom-19' : page ? 'bottom-15' : 'bottom-9',
-        )}
-      />
-      {page && (
+      {page !== 'day' && (
+        <PumpPrice
+          price={146.9}
+          className={cn(
+            'absolute right-12 rounded-lg border-2 border-primary-foreground bg-primary px-2 py-1 text-xl text-primary-foreground',
+            page === 'under' ? 'bottom-19' : page ? 'bottom-15' : 'bottom-9',
+          )}
+        />
+      )}
+      {page === 'day' && (
+        <div className="mx-3 my-5 grid gap-3 rounded-2xl bg-popover p-3 shadow-float ring-1 ring-foreground/8">
+          <div className="flex items-start justify-between gap-2">
+            <span className="text-muted-foreground">
+              <strong className="block text-sm text-foreground first-letter:uppercase">
+                {formatWeekday(5, getLocale())}
+              </strong>
+              {m.day_more({ amount: cents(8) })}
+            </span>
+            <PumpPrice price={159.9} className="text-2xl" />
+          </div>
+          <DayChart
+            hours={Array.from({ length: 24 }, (_, hour) =>
+              hour < 17 ? 159.9 : hour < 21 ? 157.9 : 154.9,
+            )}
+            label={formatWeekday(5, getLocale())}
+          />
+        </div>
+      )}
+      {(page === 'under' || page === 'over') && (
         <div
           className={cn(
             'absolute inset-x-0 bottom-0 px-3',

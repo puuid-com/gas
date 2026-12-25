@@ -6,10 +6,18 @@ const FULL_CLIMB = 5
 /** Where each day is along the road, in percent: higher when it cost more. */
 export function stopsOf(week: FuelToday['week']) {
   const last = week.length - 1
-  const days = week.flatMap(({ at, price }, i) =>
+  const days = week.flatMap(({ at, price, hours }, i) =>
     price == null
       ? []
-      : [{ at, price, today: i === last, x: last ? (i / last) * 100 : 100 }],
+      : [
+          {
+            at,
+            price,
+            hours,
+            today: i === last,
+            x: last ? (i / last) * 100 : 100,
+          },
+        ],
   )
   const prices = days.map((d) => d.price)
   const [low, high] = [Math.min(...prices), Math.max(...prices)]

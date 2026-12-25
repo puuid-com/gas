@@ -25,6 +25,30 @@ describe('fuelToday', () => {
     expect(today.week).toHaveLength(7)
     expect(today.week.at(-1)).toMatchObject({ price: 159 })
   })
+
+  it('keeps the prices of each day by the hour', () => {
+    const { week } = fuelToday(
+      [0, 3600, DAY, DAY + 7200].map((after, i) => ({
+        at: START + after,
+        price: 150 + i,
+        reference: null,
+      })),
+    )!
+    const known = week.map(({ hours }) =>
+      hours.flatMap((price, hour) => (price == null ? [] : [[hour, price]])),
+    )
+    expect(week.map(({ hours }) => hours.length)).toEqual([24, 24])
+    expect(known).toEqual([
+      [
+        [10, 150],
+        [11, 151],
+      ],
+      [
+        [10, 152],
+        [12, 153],
+      ],
+    ])
+  })
 })
 
 describe('adviceFor', () => {

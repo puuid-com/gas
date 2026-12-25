@@ -1,6 +1,7 @@
 import { DAY } from './history'
 import {
   changeOver,
+  clock,
   dailyPrices,
   dailySwing,
   hourlyPrices,
@@ -27,9 +28,14 @@ export interface FuelToday {
   hours: Array<HourPrices>
   /**
    * The past seven days, with what each cost for the longest. Today comes last,
-   * at what it costs now.
+   * at what it costs now. `hours` has its price from midnight on, null for an
+   * hour without a reading.
    */
-  week: Array<{ at: number; price: number | null }>
+  week: Array<{
+    at: number
+    price: number | null
+    hours: Array<number | null>
+  }>
 }
 
 export interface Today {
@@ -40,12 +46,26 @@ export interface Today {
   fuels: Partial<Record<Fuel, FuelToday>>
 }
 
+/** The price at every hour of each day, keyed by its noon. */
+function hoursByDay(points: ReadonlyArray<PricePoint>) {
+  const days = new Map<number, FuelToday['week'][number]['hours']>()
+  for (const { at, price } of points) {
+    const { noon, hour } = clock(at)
+    const hours = days.get(noon) ?? Array.from({ length: 24 }, () => null)
+    hours[hour] = price
+    days.set(noon, hours)
+  }
+  return days
+}
+
 export function fuelToday(
   points: ReadonlyArray<PricePoint>,
 ): FuelToday | undefined {
   const last = points.at(-1)
   if (!last) return undefined
-  const longest = longestPrices(points.filter((p) => p.at > last.at - 8 * DAY))
+  const recent = points.filter((p) => p.at > last.at - 8 * DAY)
+  const longest = longestPrices(recent)
+  const hours = hoursByDay(recent)
   return {
     price: last.price,
     day: changeOver(points, 1)?.cents ?? null,
@@ -63,6 +83,7 @@ export function fuelToday(
             : low == null
               ? null
               : (longest.get(at) ?? null),
+        hours: hours.get(at) ?? [],
       })),
   }
 }
