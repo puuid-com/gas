@@ -1,4 +1,4 @@
-import { lazy } from 'react'
+import { lazyRouteComponent } from '@tanstack/react-router'
 import {
   IconChevronRight,
   IconCircleDot,
@@ -14,7 +14,7 @@ import { m } from '#/paraglide/messages'
 import type { Place } from '#/lib/places'
 
 const load = () => import('./AddressSearch')
-const AddressSearch = lazy(load)
+const AddressSearch = lazyRouteComponent(load)
 
 /** From here to there. */
 export function TripFields() {

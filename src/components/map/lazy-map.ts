@@ -1,4 +1,3 @@
-import { lazy } from 'react'
 import { lazyRouteComponent } from '@tanstack/react-router'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
 
@@ -21,12 +20,18 @@ export function preloadMap() {
 
 const loadHomeMap = () => import('#/components/home/HomeMap')
 
-/** The one on the front page, which says it all without it. */
-export const HomeMap = lazy(() =>
-  loadHomeMap().then(
-    (module) => ({ default: module.HomeMap }),
-    () => ({ default: () => null }),
-  ),
+/**
+ * The one on the front page. After a release its file may be gone, and the page
+ * reloads once to get the new one. Without a connection it would only lose what
+ * it shows, so it stays as it is, without its map.
+ */
+export const HomeMap = lazyRouteComponent(
+  () =>
+    loadHomeMap().catch((error: unknown) => {
+      if (navigator.onLine) throw error
+      return { HomeMap: () => null }
+    }),
+  'HomeMap',
 )
 
 export function preloadHomeMap() {

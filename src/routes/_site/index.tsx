@@ -1,7 +1,12 @@
 import { Suspense, useEffect } from 'react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { IconArrowRight, IconRoute } from '@tabler/icons-react'
-import { Link, createFileRoute, redirect } from '@tanstack/react-router'
+import {
+  CatchBoundary,
+  Link,
+  createFileRoute,
+  redirect,
+} from '@tanstack/react-router'
 import { useSelector } from '@tanstack/react-store'
 import { Card } from '#/components/Card'
 import { HoursChart } from '#/components/charts/HoursChart'
@@ -97,9 +102,12 @@ function Home() {
       >
         {/* About to be around them: don't flash the town first. */}
         {tried && (
-          <Suspense>
-            <HomeMap fuel={fuel} place={today?.place} nearMe={nearMe} />
-          </Suspense>
+          // The page says it all without it.
+          <CatchBoundary getResetKey={() => 'map'} errorComponent={() => null}>
+            <Suspense>
+              <HomeMap fuel={fuel} place={today?.place} nearMe={nearMe} />
+            </Suspense>
+          </CatchBoundary>
         )}
       </Hero>
       <div className="mx-auto grid max-w-6xl grid-cols-1 gap-4 px-4 pt-4 sm:px-6 lg:grid-cols-2 lg:grid-rows-[auto_1fr] lg:gap-6 lg:pt-6">

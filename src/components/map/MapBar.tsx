@@ -1,11 +1,10 @@
-import { lazy } from 'react'
 import {
   IconRoute,
   IconSearch,
   IconSteeringWheel,
   IconX,
 } from '@tabler/icons-react'
-import { Link } from '@tanstack/react-router'
+import { Link, lazyRouteComponent } from '@tanstack/react-router'
 import { useSelector } from '@tanstack/react-store'
 import { FuelToggle } from '#/components/FuelToggle'
 import { LazyDialog } from '#/components/LazyDialog'
@@ -22,7 +21,7 @@ import { m } from '#/paraglide/messages'
 import type { Trip } from '#/hooks/use-trip'
 
 const loadSearch = () => import('./MapSearch')
-const MapSearch = lazy(loadSearch)
+const MapSearch = lazyRouteComponent(loadSearch)
 
 const BAR =
   'grid gap-2 px-3 pt-[max(env(safe-area-inset-top),0.75rem)] pb-2 lg:p-0'

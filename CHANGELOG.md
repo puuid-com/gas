@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.26.1] - 2026-12-25
+
+### Fixed
+
+- The map on Today no longer goes missing when the site has just been updated. The page reloads by itself, once, to get the new version.
+- Settings and the place searches do the same, instead of showing an error.
+
 ## [1.26.0] - 2026-12-25
 
 ### Added

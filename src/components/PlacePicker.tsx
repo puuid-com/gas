@@ -1,9 +1,9 @@
-import { lazy } from 'react'
+import { lazyRouteComponent } from '@tanstack/react-router'
 import { LazyDialog } from '#/components/LazyDialog'
 import type { PlaceRef } from '#/lib/today'
 
 const load = () => import('./PlaceSearch')
-const PlaceSearch = lazy(load)
+const PlaceSearch = lazyRouteComponent(load)
 
 export type PickedPlace = PlaceRef | { station: string }
 

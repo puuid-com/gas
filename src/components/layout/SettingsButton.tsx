@@ -1,10 +1,11 @@
-import { Suspense, lazy, useState } from 'react'
+import { Suspense, useState } from 'react'
+import { lazyRouteComponent } from '@tanstack/react-router'
 import { IconSettings } from '@tabler/icons-react'
 import { Button } from '#/components/ui/button'
 import { m } from '#/paraglide/messages'
 
 const load = () => import('./Settings')
-const Settings = lazy(load)
+const Settings = lazyRouteComponent(load)
 
 function Trigger(props: React.ComponentProps<typeof Button>) {
   return (
