@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.31.2] - 2026-12-25
+
+### Fixed
+
+- The packages the site is built with are up to date, without any known critical or high severity vulnerabilities.
+
 ## [1.31.1] - 2026-12-25
 
 ### Fixed
