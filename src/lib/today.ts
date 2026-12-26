@@ -4,8 +4,8 @@ import {
   clock,
   dailyPrices,
   dailySwing,
+  dropUntil,
   hourlyPrices,
-  longestPrices,
   priceStanding,
 } from './price-patterns'
 import type { HourPrices, Standing } from './price-patterns'
@@ -25,11 +25,14 @@ export interface FuelToday {
   sevenDays: number | null
   standing: Standing | null
   swing: Swing | null
+  /** What it usually loses from now until the cheapest hours, in ¢/L. */
+  drop: number | null
   hours: Array<HourPrices>
   /**
-   * The past seven days, with what each cost for the longest. Today comes last,
-   * at what it costs now. `hours` has its price from midnight on, null for an
-   * hour without a reading.
+   * The past seven days, each at the same time of day as now: prices move so
+   * much within a day that another hour would compare nothing. Today comes
+   * last. `hours` has its price from midnight on, null for an hour without a
+   * reading.
    */
   week: Array<{
     at: number
@@ -58,54 +61,57 @@ function hoursByDay(points: ReadonlyArray<PricePoint>) {
   return days
 }
 
+/** The price at an hour: the last one read by then, else the next one. */
+const priceAt = (hours: ReadonlyArray<number | null>, hour: number) =>
+  hours
+    .slice(0, hour + 1)
+    .filter((price) => price != null)
+    .at(-1) ??
+  hours.find((price) => price != null) ??
+  null
+
 export function fuelToday(
   points: ReadonlyArray<PricePoint>,
 ): FuelToday | undefined {
   const last = points.at(-1)
   if (!last) return undefined
   const recent = points.filter((p) => p.at > last.at - 8 * DAY)
-  const longest = longestPrices(recent)
   const hours = hoursByDay(recent)
+  const { hour } = clock(last.at)
+  const swing = dailySwing(points)
   return {
     price: last.price,
     day: changeOver(points, 1)?.cents ?? null,
     sevenDays: changeOver(points, 7)?.cents ?? null,
     standing: priceStanding(points),
-    swing: dailySwing(points),
+    swing,
+    drop: swing?.reliable ? dropUntil(points, swing.from) : null,
     hours: hourlyPrices(points),
     week: dailyPrices(points)
       .slice(-7)
-      .map(({ at, low }, i, { length }) => ({
-        at,
-        price:
-          i === length - 1
-            ? last.price
-            : low == null
-              ? null
-              : (longest.get(at) ?? null),
-        hours: hours.get(at) ?? [],
-      })),
+      .map(({ at }) => {
+        const day = hours.get(at) ?? []
+        return { at, price: priceAt(day, hour), hours: day }
+      }),
   }
 }
 
 /** What to do about the price, the most useful advice first. */
 export type Advice =
-  /** It usually comes down later today. */
+  /** It usually comes down later today, or at midnight tonight. */
   | { kind: 'wait'; hour: number; cents: number }
-  /** This is about when it's cheapest. */
-  | { kind: 'cheapest-hour'; hour: number }
+  /** These are about its cheapest hours. */
+  | { kind: 'cheapest-hour' }
   | { kind: 'plain' }
 
-/** Around the cheapest hour, the price is as good as at that hour. */
-const NEAR_HOURS = 1
-
 export function adviceFor(fuel: FuelToday, hour: number): Advice {
-  const { swing } = fuel
+  const { swing, drop } = fuel
   if (!swing?.reliable) return { kind: 'plain' }
-  const wait = swing.cheap - hour
-  if (Math.abs(wait) <= NEAR_HOURS)
-    return { kind: 'cheapest-hour', hour: swing.cheap }
-  return wait > 0
-    ? { kind: 'wait', hour: swing.cheap, cents: swing.cents }
+  const { from, to } = swing
+  const after = (start: number, end: number) => (end - start + 24) % 24
+  if (after(from, hour) <= after(from, to)) return { kind: 'cheapest-hour' }
+  // Midnight is the one to come, not the one this day began with.
+  return drop != null && (from || 24) > hour
+    ? { kind: 'wait', hour: from, cents: drop }
     : { kind: 'plain' }
 }

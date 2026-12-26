@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.32.0] - 2026-12-26
+
+### Changed
+
+- The best time to fill up is now a range, like 5 p.m. to midnight, coloured green on the chart. It used to be a single hour.
+- The sign on Today says its price is the typical one, with the lowest price in town under it.
+- The road on Today compares each day at the same time as now. A day no longer looks cheap only because its price dropped earlier.
+
+### Fixed
+
+- Today tells you to wait for tonight when gas usually gets cheaper by midnight. It used to say to fill up whenever you like.
+- The savings from waiting are counted from the current time of day, not from the most expensive hour.
+
 ## [1.31.2] - 2026-12-25
 
 ### Fixed

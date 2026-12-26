@@ -10,7 +10,7 @@ import { useMiddleOf } from '#/hooks/use-stations'
 import { formatDay, formatTime, formatWeekday } from '#/lib/format'
 import { DAY } from '#/lib/history'
 import { placeHoursQueryOptions } from '#/lib/history.query'
-import { cents, hourName, price } from '#/lib/i18n'
+import { cents, hourName, hoursText, price } from '#/lib/i18n'
 import { clock, dayStart, weekdayOf } from '#/lib/price-patterns'
 import {
   dayStrips,
@@ -279,8 +279,7 @@ function StationDaysCard({
             ? m.when_flat()
             : [
                 m.when_best({
-                  cheap: hourName(swing.cheap),
-                  dear: hourName(swing.dear),
+                  when: hoursText(swing),
                   amount: cents(swing.cents),
                 }),
                 m.hours_true({ lower: swing.lower, total: swing.total }),

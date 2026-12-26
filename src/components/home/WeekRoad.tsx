@@ -4,6 +4,7 @@ import { roadThrough, stopsOf } from './week-stops'
 import { PumpPrice } from '#/components/PumpPrice'
 import { priceTier } from '#/components/charts/colours'
 import { formatWeekday } from '#/lib/format'
+import { hourName, price as priceText } from '#/lib/i18n'
 import { weekdayOf } from '#/lib/price-patterns'
 import { cn } from '#/lib/utils'
 import { getLocale } from '#/paraglide/runtime'
@@ -17,10 +18,16 @@ import type { FuelToday } from '#/lib/today'
  */
 export function WeekRoad({
   fuel,
+  hour,
+  lowest,
   mood,
   className,
 }: {
   fuel?: FuelToday
+  /** The time of day that every day's price is from. */
+  hour: number
+  /** The price at the cheapest station. */
+  lowest?: number
   mood: Level
   className?: string
 }) {
@@ -67,7 +74,7 @@ export function WeekRoad({
       </svg>
       {stops.length > 0 && <Traffic road={road.drive} />}
       {fuel && (
-        <ol aria-label={m.week_title()}>
+        <ol aria-label={m.week_title({ hour: hourName(hour) })}>
           {stops.map(({ at, today, price, hours, x, y, lift }) => (
             <li
               key={at}
@@ -78,6 +85,7 @@ export function WeekRoad({
               <RoadDay
                 fuel={fuel}
                 at={at}
+                hour={hour}
                 price={price}
                 hours={hours}
                 today={today}
@@ -114,15 +122,24 @@ export function WeekRoad({
                 </span>
                 {today && (
                   <span className="mb-5 flex flex-col items-center max-md:hidden">
-                    <span className="grid gap-1 rounded-2xl border-3 border-primary-foreground bg-primary px-4 py-2.5 text-primary-foreground shadow-float">
+                    <span className="grid justify-items-center gap-1 rounded-2xl border-3 border-primary-foreground bg-primary px-4 py-2.5 text-primary-foreground shadow-float">
                       <span className="text-[15px] leading-none font-semibold">
-                        {m.history_today()}
+                        {`${m.history_today()}, ${hourName(hour)}`}
                       </span>
                       <PumpPrice
                         price={price}
                         unit
                         className="text-[2.75rem] lg:text-[3.5rem]"
                       />
+                      {/* The lowest price comes later: its line is kept for it. */}
+                      <span className="min-h-[2lh] text-center text-[13px] leading-tight font-medium">
+                        <span className="block">{m.sign_typical()}</span>
+                        {lowest != null && (
+                          <span className="block">
+                            {m.sign_lowest({ price: priceText(lowest) })}
+                          </span>
+                        )}
+                      </span>
                     </span>
                     <span className="h-5 w-1.5 bg-primary-foreground dark:bg-primary" />
                   </span>

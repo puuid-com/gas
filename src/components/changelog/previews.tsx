@@ -28,7 +28,7 @@ import { RoadCar } from '#/components/home/RoadCar'
 import { formatPrice, formatWeekday } from '#/lib/format'
 import { formatDistance } from '#/lib/geo'
 import { getLocale } from '#/paraglide/runtime'
-import { cents, fuelLabel, hourName } from '#/lib/i18n'
+import { cents, fuelLabel, hourName, tankSaving } from '#/lib/i18n'
 import { FUELS } from '#/lib/stations'
 import { skyOfDay } from '#/lib/sun'
 import { cn } from '#/lib/utils'
@@ -40,6 +40,11 @@ import { m } from '#/paraglide/messages'
 // and reuse the `m.*` labels the real UI shows. Tooling, docs and refactor
 // releases get none. `previews.test.ts` checks every key is a real release.
 export const previews: Record<string, ComponentType> = {
+  '1.32.0': () => (
+    <Figure>
+      <BeforeAfter before={<AdviceShot />} after={<AdviceShot tonight />} />
+    </Figure>
+  ),
   '1.31.0': () => (
     <Figure>
       <BeforeAfter before={<TrafficShot />} after={<TrafficShot varied />} />
@@ -1038,6 +1043,44 @@ const TRAFFIC = [
   { paint: 'graphite', left: 60, top: 28, turn: 185 },
   { paint: 'grey', left: 86, top: 51, turn: 0 },
 ] as const
+
+/** A morning in a town where gas gets cheaper every evening. */
+function AdviceShot({ tonight = false }: { tonight?: boolean }) {
+  const wait = { hour: hourName(17), amount: cents(12), tank: tankSaving(12) }
+  return (
+    <div
+      className="grid h-full content-between justify-items-start gap-4 p-5"
+      style={{
+        background:
+          'linear-gradient(var(--sky-usual-top), var(--sky-usual-end))',
+      }}
+    >
+      <div className="grid gap-2">
+        <strong className="text-2xl leading-none tracking-tight">
+          {m.today_usual()}
+        </strong>
+        <span className="text-sm leading-snug text-pretty">
+          {tonight ? m.today_wait_tonight(wait) : m.today_whenever()}
+        </span>
+      </div>
+      <div className="grid justify-items-center gap-1 rounded-xl border-2 border-primary-foreground bg-primary px-3 py-2 text-primary-foreground">
+        <span className="leading-none font-semibold">
+          {m.history_today()}
+          {tonight && `, ${hourName(9)}`}
+        </span>
+        <PumpPrice price={155.9} unit className="text-4xl" />
+        {tonight && (
+          <span className="text-center text-[11px] leading-tight font-medium">
+            <span className="block">{m.sign_typical()}</span>
+            <span className="block">
+              {m.sign_lowest({ price: formatPrice(143.9, getLocale()) })}
+            </span>
+          </span>
+        )}
+      </div>
+    </div>
+  )
+}
 
 function RoadShot({
   page,

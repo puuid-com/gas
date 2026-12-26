@@ -10,7 +10,7 @@ import {
   PopoverTrigger,
 } from '#/components/ui/popover'
 import { formatDate, formatWeekday } from '#/lib/format'
-import { cents } from '#/lib/i18n'
+import { cents, hourName } from '#/lib/i18n'
 import { weekdayOf } from '#/lib/price-patterns'
 import { medianGap } from '#/lib/pricing'
 import { getLocale } from '#/paraglide/runtime'
@@ -26,6 +26,7 @@ function besideToday(gap: number) {
 export function RoadDay({
   fuel,
   at,
+  hour,
   price,
   hours,
   today,
@@ -35,6 +36,8 @@ export function RoadDay({
 }: {
   fuel: FuelToday
   at: number
+  /** The time of day its price is from. */
+  hour: number
   price: number
   hours: ReadonlyArray<number | null>
   today: boolean
@@ -79,7 +82,12 @@ export function RoadDay({
               )}
             </PopoverDescription>
           </div>
-          <PumpPrice price={price} unit className="text-4xl" />
+          <div className="grid justify-items-end gap-1">
+            <PumpPrice price={price} unit className="text-4xl" />
+            <span className="text-[13px] leading-none text-muted-foreground">
+              {m.day_at({ hour: hourName(hour) })}
+            </span>
+          </div>
         </PopoverHeader>
         {flat ? (
           <p className="text-[15px]">

@@ -153,13 +153,10 @@ function Moment({
     return (
       <Tile
         label={m.stats_best_hour()}
-        value={hourName(swing.cheap)}
+        value={[...new Set([swing.from, swing.to])].map(hourName).join(' – ')}
         className={className}
       >
-        {m.stats_best_hour_detail({
-          amount: cents(swing.cents),
-          hour: hourName(swing.dear),
-        })}
+        {m.stats_best_hour_detail({ amount: cents(swing.cents) })}
       </Tile>
     )
   if (jump)

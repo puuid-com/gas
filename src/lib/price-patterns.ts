@@ -115,29 +115,6 @@ export function dailyPrices(
   return rows
 }
 
-/** What each day cost for the longest, keyed by its noon. */
-export function longestPrices(points: ReadonlyArray<PricePoint>) {
-  const days = new Map<number, Map<number, number>>()
-  points.forEach(({ at, price }, i) => {
-    // A price holds until the next reading, over midnight if it has to.
-    const until = points[i + 1]?.at ?? at + 1
-    for (let from = at; from < until;) {
-      const { noon } = clock(from)
-      const midnight = Math.max(noon + DAY / 2, from + 3600)
-      const to = Math.min(until, midnight)
-      const held = days.get(noon) ?? new Map<number, number>()
-      days.set(noon, held.set(price, (held.get(price) ?? 0) + to - from))
-      from = to
-    }
-  })
-  return new Map(
-    [...days].map(([noon, held]) => {
-      const [longest] = [...held].reduce((a, b) => (b[1] > a[1] ? b : a))
-      return [noon, longest]
-    }),
-  )
-}
-
 /** Days put together in sevens, ending on the last one, for a year at a glance. */
 export function weeklyPrices(days: ReadonlyArray<DayPrices>) {
   const weeks: Array<DayPrices> = []
@@ -320,7 +297,25 @@ export function hourlyPrices(
   })
 }
 
-/** The cheapest and dearest hours of a usual day, and what's between them. */
+/** Waiting for these should pay, and pay most days. */
+function usualDrop(drops: ReadonlyArray<number>) {
+  const lower = drops.filter((d) => d > 0).length
+  const cents = middle(drops)
+  return {
+    cents,
+    lower,
+    total: drops.length,
+    reliable: cents >= 1 && lower >= drops.length * 0.75,
+  }
+}
+
+/** This close to the lowest, as a share of the day's swing, is as good. */
+const NEAR_LOW = 0.15
+
+/**
+ * The cheapest hours of a usual day, and how far under its dearest they are.
+ * They can go past midnight: from 5 PM to midnight is `from` 17, `to` 0.
+ */
 export function dailySwing(points: ReadonlyArray<PricePoint>) {
   const days = [...recentHours(points).values()]
   // Each hour against the same day's 10 AM, so a falling month doesn't count.
@@ -333,23 +328,45 @@ export function dailySwing(points: ReadonlyArray<PricePoint>) {
     return gaps.length < HOUR_SAMPLES ? [] : [{ hour, gap: middle(gaps) }]
   }).flat()
   if (hours.length < 2) return null
-  const cheap = hours.reduce((a, b) => (b.gap < a.gap ? b : a)).hour
-  const dear = hours.reduce((a, b) => (b.gap > a.gap ? b : a)).hour
+  const cheap = hours.reduce((a, b) => (b.gap < a.gap ? b : a))
+  const dear = hours.reduce((a, b) => (b.gap > a.gap ? b : a))
+
+  const low = cheap.gap + (dear.gap - cheap.gap) * NEAR_LOW
+  const isLow = (hour: number) =>
+    hours.some((h) => h.hour === (hour + 24) % 24 && h.gap <= low)
+  let from = cheap.hour
+  while (from > cheap.hour - 23 && isLow(from - 1)) from--
+  let to = cheap.hour
+  while (to < from + 23 && isLow(to + 1)) to++
+
   const drops = days.flatMap((day) => {
-    const [low, high] = [day.get(cheap), day.get(dear)]
-    return low == null || high == null ? [] : [medianGap(high, low)]
+    const [least, most] = [day.get(cheap.hour), day.get(dear.hour)]
+    return least == null || most == null ? [] : [medianGap(most, least)]
   })
-  const lower = drops.filter((d) => d > 0).length
-  const cents = middle(drops)
-  return {
-    cheap,
-    dear,
-    cents,
-    lower,
-    total: drops.length,
-    // Waiting should pay, and pay most days.
-    reliable: cents >= 1 && lower >= drops.length * 0.75,
-  }
+  return { from: (from + 24) % 24, to: to % 24, ...usualDrop(drops) }
+}
+
+/**
+ * What the price usually loses from this time of day to the next time it's
+ * that hour, tomorrow's if need be. Null when it doesn't on most days.
+ */
+export function dropUntil(points: ReadonlyArray<PricePoint>, until: number) {
+  const last = points.at(-1)
+  if (!last) return null
+  const { noon: today, hour: now } = clock(last.at)
+  const wait = (until - now + 24) % 24
+  const hourOf = (at: number) => Math.floor(at / 3600)
+  const prices = new Map(points.map((p) => [hourOf(p.at), p.price]))
+  const drops = points.flatMap(({ at, price }) => {
+    const { noon, hour } = clock(at)
+    if (hour !== now || noon === today || noon < today - HOUR_DAYS * DAY)
+      return []
+    const then = prices.get(hourOf(at) + wait)
+    return then == null ? [] : [medianGap(price, then)]
+  })
+  if (drops.length < HOUR_SAMPLES) return null
+  const { cents, reliable } = usualDrop(drops)
+  return reliable ? cents : null
 }
 
 /** A day's prices against the one before it have to rise this much, in ¢/L. */

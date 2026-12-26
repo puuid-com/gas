@@ -14,10 +14,11 @@ import { Hero } from '#/components/home/Hero'
 import { NearMe } from '#/components/home/NearMe'
 import { HomeMap, preloadHomeMap } from '#/components/map/lazy-map'
 import { StatsLink } from '#/components/home/StatsLink'
+import { useCheapest } from '#/hooks/use-cheapest'
 import { getCities, useStationFeed } from '#/hooks/use-stations'
 import { cityNear } from '#/lib/cities'
 import { todayQueryOptions } from '#/lib/history.query'
-import { cents, hourName } from '#/lib/i18n'
+import { cents, hoursText } from '#/lib/i18n'
 import { searchSchema } from '#/lib/map-search'
 import { SOURCE_URL } from '#/lib/stations'
 import { initLocation, locateOnce, locationStore } from '#/stores/location'
@@ -77,6 +78,8 @@ function Home() {
   })
   const nearMe = !place && located
   const now = today?.fuels[fuel]
+  // Of the place on the sign, even when the list is about around them.
+  const inPlace = useCheapest({ fuel, place: today?.place, nearMe: false })
 
   useEffect(() => {
     void initLocation(false)
@@ -96,6 +99,7 @@ function Home() {
       <Hero
         today={today}
         fuel={fuel}
+        lowest={today ? inPlace?.candidates.at(0)?.price : undefined}
         nearMe={nearMe}
         onFuel={(next) => setScope({ fuel: next })}
         onPlace={(next) => (next ? setScope({ place: next }) : goNearMe())}
@@ -130,7 +134,7 @@ function Home() {
           >
             <HoursChart
               hours={now.hours}
-              cheapest={now.swing?.reliable ? now.swing.cheap : undefined}
+              cheapest={now.swing?.reliable ? now.swing : undefined}
               label={m.when_title()}
             />
             <StatsLink fuel={fuel} place={today.place} />
@@ -141,13 +145,12 @@ function Home() {
   )
 }
 
-/** The hour to wait for on a usual day. */
+/** The hours to wait for on a usual day. */
 function bestTime({ swing }: FuelToday) {
   if (!swing) return m.when_short()
   if (!swing.reliable) return m.when_flat()
   return m.when_best({
-    cheap: hourName(swing.cheap),
-    dear: hourName(swing.dear),
+    when: hoursText(swing),
     amount: cents(swing.cents),
   })
 }

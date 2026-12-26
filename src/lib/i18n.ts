@@ -71,6 +71,12 @@ export const hourName = (hour: number) =>
       ? m.hour_noon()
       : formatHour(hour, getLocale())
 
+/** "de 17 h à minuit", or "vers 22 h" when it's a single hour. */
+export const hoursText = ({ from, to }: { from: number; to: number }) =>
+  from === to
+    ? m.hours_around({ hour: hourName(from) })
+    : m.hours_range({ from: hourName(from), to: hourName(to) })
+
 /** Litres in a typical fill-up, to turn cents per litre into dollars. */
 const TANK_LITRES = 50
 

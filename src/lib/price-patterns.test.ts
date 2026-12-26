@@ -5,8 +5,8 @@ import {
   clock,
   dailyPrices,
   dailySwing,
+  dropUntil,
   hourlyPrices,
-  longestPrices,
   levelOf,
   pointsAt,
   priceJumps,
@@ -58,28 +58,6 @@ describe('clock', () => {
       noon,
       progress: 22 / 24,
     })
-  })
-})
-
-describe('longestPrices', () => {
-  it('keeps what each day cost for the longest, not the most often', () => {
-    // 10 AM in Quebec, then a jump at noon and quick changes at night.
-    const ten = Date.UTC(2026, 10, 16, 15) / 1000
-    const reading = (hours: number, price: number) => ({
-      at: ten + hours * 3600,
-      price,
-      reference: null,
-    })
-    const prices = longestPrices([
-      reading(0, 150),
-      reading(2, 158),
-      reading(11, 149),
-      reading(12, 149),
-      reading(13, 149),
-      reading(24, 160),
-    ])
-    // The night's price went on past midnight, and into the next morning.
-    expect([...prices.values()]).toEqual([158, 149])
   })
 })
 
@@ -251,18 +229,26 @@ describe('dailySwing', () => {
       hourly(15, (d, h) => 180 - d * 2 + (h < 5 || h > 20 ? -6 : 0)),
     )
     expect(swing).toMatchObject({
+      // From one evening, past midnight, into the morning.
+      from: 21,
+      to: 4,
       cents: 6,
       lower: 14,
       total: 14,
       reliable: true,
     })
-    expect(swing!.cheap).toBe(0)
   })
 
   it('works from two checks a day', () => {
     expect(
       dailySwing(twiceDaily(15, (_, h) => (h === 22 ? 150 : 158))),
-    ).toMatchObject({ cheap: 22, dear: 10, cents: 8, reliable: true })
+    ).toMatchObject({ from: 22, to: 22, cents: 8, reliable: true })
+  })
+
+  it('leaves out the hours still on their way down', () => {
+    const price = (_: number, h: number) => (h === 0 || h > 16 ? 146 : 158)
+    const slow = hourly(15, (d, h) => (h > 12 && h < 17 ? 152 : price(d, h)))
+    expect(dailySwing(slow)).toMatchObject({ from: 17, to: 0, cents: 12 })
   })
 
   it('promises nothing from a flat day or one good evening', () => {
@@ -270,6 +256,29 @@ describe('dailySwing', () => {
     const once = twiceDaily(15, (d, h) => (h === 22 && d === 3 ? 140 : 150))
     expect(dailySwing(once)?.reliable).toBe(false)
     expect(dailySwing([])).toBeNull()
+  })
+})
+
+describe('dropUntil', () => {
+  /** Up at 1 AM, down at noon, then again at 5 PM until midnight. */
+  const price = (_: number, h: number) =>
+    h === 0 || h >= 17 ? 146 : h >= 12 ? 150 : 158
+  const until = (hour: number, days = 15) =>
+    hourly(days, price).slice(0, hour - 23 || undefined)
+
+  it('counts from the time of day it is', () => {
+    expect(dropUntil(until(9), 17)).toBe(12)
+    expect(dropUntil(until(14), 17)).toBe(4)
+  })
+
+  it('goes on to the midnight that comes next', () => {
+    expect(dropUntil(until(9), 0)).toBe(12)
+  })
+
+  it('says nothing without a drop, or without enough days', () => {
+    expect(dropUntil(until(18), 20)).toBeNull()
+    expect(dropUntil(until(9, 4), 17)).toBeNull()
+    expect(dropUntil([], 17)).toBeNull()
   })
 })
 

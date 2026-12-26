@@ -15,7 +15,8 @@ one (fuel, town) carries over to the others.
 - **Today** (`/`): one sentence on whether gas is cheap, normal or expensive,
   what to do about it, and a roadside sign with the price of each fuel. They
   fade into a map of the cheapest stations, the same as the list under it, with
-  the best hour to fill up and the past seven days beside. Moved by hand, that
+  the best hours to fill up and the past seven days, each at the same time of day
+  as now, beside. Moved by hand, that
   map (`src/components/home/HomeMap.tsx`) shows every other station too. It
   never holds back a scroll: a mouse drags it, but it takes two fingers, or
   Ctrl or ⌘ with the wheel. A click opens the station or the full map, and the

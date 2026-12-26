@@ -3,7 +3,7 @@ import { expect, it } from 'vitest'
 import { WeekRoad } from './WeekRoad'
 import { roadThrough, stopsOf } from './week-stops'
 import { DAY } from '#/lib/history'
-import { cents, price } from '#/lib/i18n'
+import { cents, hourName, price } from '#/lib/i18n'
 import { fuelToday } from '#/lib/today'
 import { m } from '#/paraglide/messages'
 
@@ -44,18 +44,29 @@ it('puts a first day at the end of the road', () => {
 })
 
 it('lists the days in order, today last', () => {
-  render(<WeekRoad fuel={week(140.9, 150.9)} mood="usual" />)
+  render(<WeekRoad hour={10} fuel={week(140.9, 150.9)} mood="usual" />)
   const days = within(
-    screen.getByRole('list', { name: m.week_title() }),
+    screen.getByRole('list', { name: m.week_title({ hour: hourName(10) }) }),
   ).getAllByRole('listitem')
   expect(days).toHaveLength(2)
   expect(days[0]).toHaveTextContent(price(140.9))
   expect(days[1]).toHaveTextContent(m.history_today())
 })
 
+it('says what kind of price is on the sign, and the lowest one', () => {
+  render(<WeekRoad hour={10} fuel={week(155.9)} lowest={143.9} mood="usual" />)
+  const sign = screen.getByRole('button')
+  expect(sign).toHaveTextContent(m.sign_typical())
+  expect(sign).toHaveTextContent(m.sign_lowest({ price: price(143.9) }))
+})
+
 it('marks every day, even today, with the colour of its price', () => {
   render(
-    <WeekRoad fuel={week(140, 142, 145, 150, 155, 158, 160)} mood="high" />,
+    <WeekRoad
+      hour={10}
+      fuel={week(140, 142, 145, 150, 155, 158, 160)}
+      mood="high"
+    />,
   )
   const colours = screen
     .getAllByRole('button')
@@ -82,7 +93,7 @@ it('sends the cars down the road it paints', () => {
 })
 
 it('opens a day, and says how it compares with today', () => {
-  render(<WeekRoad fuel={week(140.9, 150.9)} mood="usual" />)
+  render(<WeekRoad hour={10} fuel={week(140.9, 150.9)} mood="usual" />)
   const [before, today] = screen.getAllByRole('button')
   fireEvent.click(before)
   expect(screen.getByRole('dialog').textContent).toContain(
@@ -97,6 +108,6 @@ it('opens a day, and says how it compares with today', () => {
 })
 
 it('is only a road until there are prices', () => {
-  render(<WeekRoad mood="usual" />)
+  render(<WeekRoad hour={10} mood="usual" />)
   expect(screen.queryByRole('list')).toBeNull()
 })

@@ -4,7 +4,7 @@ import { PlacePicker } from '#/components/PlacePicker'
 import { PriceMove, PumpPrice } from '#/components/PumpPrice'
 import { Button } from '#/components/ui/button'
 import { NativeSelect, NativeSelectOption } from '#/components/ui/native-select'
-import { cents, fuelLabel, hourName, tankSaving } from '#/lib/i18n'
+import { cents, fuelLabel, hourName, price, tankSaving } from '#/lib/i18n'
 import { FUELS } from '#/lib/stations'
 import { adviceFor } from '#/lib/today'
 import { m } from '#/paraglide/messages'
@@ -24,19 +24,22 @@ function headline(fuel: FuelToday | undefined) {
   }
 }
 
+/** From this hour on, people call it tonight. */
+const EVENING = 17
+
 /** What to do about it, or how today compares when there's nothing to do. */
 function adviceText(fuel: FuelToday, hour: number) {
   const { standing } = fuel
   const advice = adviceFor(fuel, hour)
   if (advice.kind === 'wait') {
     const at = hourName(advice.hour)
-    return standing?.level === 'low'
-      ? m.today_low_wait({ hour: at })
-      : m.today_wait({
-          hour: at,
-          amount: cents(advice.cents),
-          tank: tankSaving(advice.cents),
-        })
+    if (standing?.level === 'low') return m.today_low_wait({ hour: at })
+    const tonight = advice.hour === 0 || advice.hour >= EVENING
+    return (tonight ? m.today_wait_tonight : m.today_wait)({
+      hour: at,
+      amount: cents(advice.cents),
+      tank: tankSaving(advice.cents),
+    })
   }
   if (advice.kind === 'cheapest-hour') return m.today_cheapest_hour()
   if (!standing) return null
@@ -50,8 +53,8 @@ function adviceText(fuel: FuelToday, hour: number) {
 }
 
 /** Today's price on its sign, and how it got there. */
-function TodaySign({ fuel }: { fuel: FuelToday }) {
-  const { price, day, sevenDays } = fuel
+function TodaySign({ fuel, lowest }: { fuel: FuelToday; lowest?: number }) {
+  const { day, sevenDays } = fuel
   // The first week, there's only yesterday to compare with.
   const [change, since, same] =
     sevenDays == null
@@ -60,17 +63,22 @@ function TodaySign({ fuel }: { fuel: FuelToday }) {
   return (
     <div className="mt-4 flex items-center gap-4 md:hidden">
       <PumpPrice
-        price={price}
+        price={fuel.price}
         unit
         className="rounded-xl border-3 border-primary-foreground bg-primary px-3 py-2 text-[2.75rem] text-primary-foreground shadow-float"
       />
       <p className="text-[15px] leading-tight">
-        <span className="block font-semibold">{m.history_today()}</span>
+        <span className="block font-semibold">{m.sign_typical()}</span>
         {change === 0 && same}
         {!!change && (
           <PriceMove change={change} className="whitespace-normal">
             {since}
           </PriceMove>
+        )}
+        {lowest != null && (
+          <span className="block">
+            {m.sign_lowest({ price: price(lowest) })}
+          </span>
         )}
       </p>
     </div>
@@ -86,6 +94,7 @@ export function Hero({
   fuel,
   onFuel,
   onPlace,
+  lowest,
   nearMe,
   children,
 }: {
@@ -93,6 +102,8 @@ export function Hero({
   fuel: Fuel
   onFuel: (fuel: Fuel) => void
   onPlace: (place?: PlaceRef) => void
+  /** The price at the cheapest station there. */
+  lowest?: number
   /** The place comes from where they are, rather than from a choice. */
   nearMe: boolean
   /** The map, once there is one: it fills the ground, from `--climb` down. */
@@ -158,9 +169,15 @@ export function Hero({
                 {advice}
               </p>
             )}
-            {now && <TodaySign fuel={now} />}
+            {now && <TodaySign fuel={now} lowest={lowest} />}
           </div>
-          <WeekRoad fuel={now} mood={mood} className="mt-19 md:mt-24" />
+          <WeekRoad
+            fuel={now}
+            hour={today?.hour ?? 0}
+            lowest={lowest}
+            mood={mood}
+            className="mt-19 md:mt-24"
+          />
         </div>
       </div>
       {/* What's left of the screen, up to under the road at its highest. */}

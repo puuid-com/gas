@@ -18,8 +18,8 @@ export function HoursChart({
   className = 'h-40',
 }: {
   hours: ReadonlyArray<HourPrices>
-  /** The hour worth waiting for, if one is. */
-  cheapest?: number
+  /** The hours worth waiting for, if any are. They can go past midnight. */
+  cheapest?: { from: number; to: number }
   label: string
   className?: string
 }) {
@@ -37,6 +37,10 @@ export function HoursChart({
       }),
     )
   const usual = hours.some((h) => h.usual)
+  const start = cheapest?.from
+  const isCheapest = (hour: number) =>
+    cheapest != null &&
+    (hour - cheapest.from + 24) % 24 <= (cheapest.to - cheapest.from + 24) % 24
   const yesterday = hours.some((h) => h.yesterday != null)
   return (
     <div className="@container grid gap-3">
@@ -49,27 +53,25 @@ export function HoursChart({
         className={className}
         marks={[
           ...MARKS.filter(
-            (hour) => cheapest == null || Math.abs(hour - cheapest) > 2,
+            (hour) => start == null || Math.abs(hour - start) > 2,
           ).map((hour) => ({
             x: middle(hour),
             label: hourName(hour),
             // The first label can use the space below the vertical axis.
             className: cn(
               hour === 0 && '-translate-x-1/2',
-              cheapest != null &&
-                Math.abs(hour - cheapest) < 5 &&
-                '@max-sm:hidden',
+              start != null && Math.abs(hour - start) < 5 && '@max-sm:hidden',
             ),
           })),
-          ...(cheapest == null
+          ...(start == null
             ? []
             : [
                 {
-                  x: middle(cheapest),
-                  label: hourName(cheapest),
+                  x: middle(start),
+                  label: hourName(start),
                   className: cn(
                     'font-semibold text-cheap',
-                    cheapest === 0 && '-translate-x-1/2',
+                    start === 0 && '-translate-x-1/2',
                   ),
                 },
               ]),
@@ -107,7 +109,10 @@ export function HoursChart({
                     <span
                       key={hour}
                       aria-hidden
-                      className="absolute min-h-1 w-[3.2%] -translate-x-1/2 rounded-[3px] bg-foreground/12"
+                      className={cn(
+                        'absolute min-h-1 w-[3.2%] -translate-x-1/2 rounded-[3px]',
+                        isCheapest(hour) ? 'bg-cheap/45' : 'bg-foreground/12',
+                      )}
                       style={{
                         left: `${middle(hour)}%`,
                         top: `${y(range[1])}%`,
@@ -148,6 +153,11 @@ export function HoursChart({
         <Key mark="line">{m.history_today()}</Key>
         {yesterday && <Key mark="ghost">{m.history_yesterday()}</Key>}
         {usual && <Key mark="band">{m.history_hour_usual()}</Key>}
+        {usual && cheapest && (
+          <Key mark="band" className="bg-cheap/45">
+            {m.hours_cheapest()}
+          </Key>
+        )}
       </Legend>
     </div>
   )
