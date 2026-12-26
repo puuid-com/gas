@@ -40,6 +40,11 @@ import { m } from '#/paraglide/messages'
 // and reuse the `m.*` labels the real UI shows. Tooling, docs and refactor
 // releases get none. `previews.test.ts` checks every key is a real release.
 export const previews: Record<string, ComponentType> = {
+  '1.34.0': () => (
+    <Figure>
+      <BeforeAfter before={<SignShot />} after={<SignShot plain />} />
+    </Figure>
+  ),
   '1.33.0': () => (
     <Figure>
       <BeforeAfter before={<LiveSignShot />} after={<LiveSignShot live />} />
@@ -1048,6 +1053,35 @@ const TRAFFIC = [
   { paint: 'graphite', left: 60, top: 28, turn: 185 },
   { paint: 'grey', left: 86, top: 51, turn: 0 },
 ] as const
+
+/** Today's sign on the road, with and without its small print. */
+function SignShot({ plain = false }: { plain?: boolean }) {
+  return (
+    <div
+      className="grid h-full place-items-center p-5"
+      style={{
+        background: 'linear-gradient(var(--sky-low-top), var(--sky-low-end))',
+      }}
+    >
+      <div className="grid justify-items-center gap-1 rounded-xl border-2 border-primary-foreground bg-primary px-3 py-2 text-primary-foreground">
+        <span className="text-center leading-none font-semibold">
+          {`${m.history_today()},`}
+          {plain ? ' ' : <br />}
+          {hourName(10)}
+        </span>
+        <PumpPrice price={143.9} unit className="text-4xl" />
+        {!plain && (
+          <span className="text-center text-[11px] leading-tight font-medium">
+            <span className="block">{m.sign_typical()}</span>
+            <span className="block">
+              {m.sign_lowest({ price: formatPrice(143.9, getLocale()) })}
+            </span>
+          </span>
+        )}
+      </div>
+    </div>
+  )
+}
 
 /** Two stations of a town cut their price since the hourly check. */
 function LiveSignShot({ live = false }: { live?: boolean }) {

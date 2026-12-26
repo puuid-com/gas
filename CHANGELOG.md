@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.34.0] - 2026-12-26
+
+### Changed
+
+- The sign on Today only shows the time and the price. "Typical price" and the lowest price in town are gone: the map and the list show the cheapest stations.
+
+### Fixed
+
+- The day and the time on the sign stay on one line, even from 10 a.m. on.
+
 ## [1.33.0] - 2026-12-26
 
 ### Changed

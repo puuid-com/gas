@@ -14,7 +14,6 @@ import { Hero } from '#/components/home/Hero'
 import { NearMe } from '#/components/home/NearMe'
 import { HomeMap, preloadHomeMap } from '#/components/map/lazy-map'
 import { StatsLink } from '#/components/home/StatsLink'
-import { useCheapest } from '#/hooks/use-cheapest'
 import { useLiveToday } from '#/hooks/use-live-today'
 import { getCities, useStationFeed } from '#/hooks/use-stations'
 import { cityNear } from '#/lib/cities'
@@ -80,8 +79,6 @@ function Home() {
   const today = useLiveToday(checked, fuel)
   const nearMe = !place && located
   const now = today?.fuels[fuel]
-  // Of the place on the sign, even when the list is about around them.
-  const inPlace = useCheapest({ fuel, place: today?.place, nearMe: false })
 
   useEffect(() => {
     void initLocation(false)
@@ -101,7 +98,6 @@ function Home() {
       <Hero
         today={today}
         fuel={fuel}
-        lowest={today ? inPlace?.candidates.at(0)?.price : undefined}
         nearMe={nearMe}
         onFuel={(next) => setScope({ fuel: next })}
         onPlace={(next) => (next ? setScope({ place: next }) : goNearMe())}

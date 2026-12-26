@@ -4,7 +4,7 @@ import { PlacePicker } from '#/components/PlacePicker'
 import { PriceMove, PumpPrice } from '#/components/PumpPrice'
 import { Button } from '#/components/ui/button'
 import { NativeSelect, NativeSelectOption } from '#/components/ui/native-select'
-import { cents, fuelLabel, hourName, price, tankSaving } from '#/lib/i18n'
+import { cents, fuelLabel, hourName, tankSaving } from '#/lib/i18n'
 import { FUELS } from '#/lib/stations'
 import { adviceFor } from '#/lib/today'
 import { m } from '#/paraglide/messages'
@@ -53,7 +53,7 @@ function adviceText(fuel: FuelToday, hour: number) {
 }
 
 /** Today's price on its sign, and how it got there. */
-function TodaySign({ fuel, lowest }: { fuel: FuelToday; lowest?: number }) {
+function TodaySign({ fuel }: { fuel: FuelToday }) {
   const { day, sevenDays } = fuel
   // The first week, there's only yesterday to compare with.
   const [change, since, same] =
@@ -68,17 +68,11 @@ function TodaySign({ fuel, lowest }: { fuel: FuelToday; lowest?: number }) {
         className="rounded-xl border-3 border-primary-foreground bg-primary px-3 py-2 text-[2.75rem] text-primary-foreground shadow-float"
       />
       <p className="text-[15px] leading-tight">
-        <span className="block font-semibold">{m.sign_typical()}</span>
         {change === 0 && same}
         {!!change && (
           <PriceMove change={change} className="whitespace-normal">
             {since}
           </PriceMove>
-        )}
-        {lowest != null && (
-          <span className="block">
-            {m.sign_lowest({ price: price(lowest) })}
-          </span>
         )}
       </p>
     </div>
@@ -94,7 +88,6 @@ export function Hero({
   fuel,
   onFuel,
   onPlace,
-  lowest,
   nearMe,
   children,
 }: {
@@ -102,8 +95,6 @@ export function Hero({
   fuel: Fuel
   onFuel: (fuel: Fuel) => void
   onPlace: (place?: PlaceRef) => void
-  /** The price at the cheapest station there. */
-  lowest?: number
   /** The place comes from where they are, rather than from a choice. */
   nearMe: boolean
   /** The map, once there is one: it fills the ground, from `--climb` down. */
@@ -169,12 +160,11 @@ export function Hero({
                 {advice}
               </p>
             )}
-            {now && <TodaySign fuel={now} lowest={lowest} />}
+            {now && <TodaySign fuel={now} />}
           </div>
           <WeekRoad
             fuel={now}
             hour={today?.hour ?? 0}
-            lowest={lowest}
             mood={mood}
             className="mt-19 md:mt-24"
           />

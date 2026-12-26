@@ -53,13 +53,6 @@ it('lists the days in order, today last', () => {
   expect(days[1]).toHaveTextContent(m.history_today())
 })
 
-it('says what kind of price is on the sign, and the lowest one', () => {
-  render(<WeekRoad hour={10} fuel={week(155.9)} lowest={143.9} mood="usual" />)
-  const sign = screen.getByRole('button')
-  expect(sign).toHaveTextContent(m.sign_typical())
-  expect(sign).toHaveTextContent(m.sign_lowest({ price: price(143.9) }))
-})
-
 it('marks every day, even today, with the colour of its price', () => {
   render(
     <WeekRoad
