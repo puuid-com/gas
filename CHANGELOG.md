@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.34.1] - 2026-12-26
+
+### Fixed
+
+- The cars on Today's road keep driving when you tap a day's price. They used to stop until you closed it.
+
 ## [1.34.0] - 2026-12-26
 
 ### Changed

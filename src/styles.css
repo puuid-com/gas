@@ -216,9 +216,6 @@
   & .road-car {
     animation: drive var(--drive) linear infinite;
   }
-  &:has([aria-expanded='true']) .road-car {
-    animation-play-state: paused;
-  }
 }
 @keyframes drive {
   from {
