@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.33.0] - 2026-12-26
+
+### Changed
+
+- The sign on Today shows the typical price right now, like the map under it. It used to wait for the next hourly check.
+- Whether it's a good time to fill up is judged by that live price too, and so are today's spot on the road and the change over a week.
+
 ## [1.32.1] - 2026-12-26
 
 ### Fixed

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { DAY } from './history'
-import { adviceFor, fuelToday } from './today'
-import type { FuelToday } from './today'
+import { adviceFor, fuelToday, withLivePrice } from './today'
+import type { FuelToday, Today } from './today'
 
 /** 10 AM in Quebec. */
 const START = Date.UTC(2026, 10, 16, 15) / 1000
@@ -73,6 +73,62 @@ describe('a town that goes up at 1 AM and down in the afternoon', () => {
     expect(today.week.map((d) => d.price)).toEqual([
       166, 165, 164, 163, 162, 161, 160,
     ])
+  })
+})
+
+describe('withLivePrice', () => {
+  const HOUR = 3600
+  // Up a cent a day, and ten more from 11 AM. The last check is at 10 AM.
+  const points = Array.from({ length: 10 * 24 + 1 }, (_, i) => {
+    const at = START + i * HOUR
+    const day = Math.floor((i + 10) / 24)
+    return {
+      at,
+      price: 150 + day + ((i + 10) % 24 >= 11 ? 10 : 0),
+      reference: null,
+    }
+  })
+  const last = points.at(-1)!.at
+  const checked: Today = {
+    place: { name: 'a', city: 'a' },
+    hour: 10,
+    fuels: { regular: fuelToday(points) },
+  }
+  const live = (after: number, price: number) =>
+    withLivePrice(checked, 'regular', { at: last + after, price })
+
+  it('changes nothing when prices have not moved', () => {
+    expect(live(0, 160)).toMatchObject(checked)
+  })
+
+  it('goes by the live price everywhere', () => {
+    const { hour, fuels } = live(1800, 149)
+    expect(hour).toBe(10)
+    expect(fuels.regular).toMatchObject({
+      price: 149,
+      day: -10,
+      sevenDays: -4,
+      standing: { level: 'low', dearer: 1, cheaper: 0, now: { price: 149 } },
+    })
+    expect(fuels.regular?.week.at(-1)).toMatchObject({ price: 149 })
+    expect(fuels.regular?.week.at(-1)?.hours[10]).toBe(149)
+  })
+
+  it('compares every day at the time of the live price', () => {
+    const { hour, fuels } = live(HOUR, 170)
+    expect(hour).toBe(11)
+    expect(fuels.regular).toMatchObject({ day: 1, sevenDays: 7 })
+    expect(fuels.regular?.week.map((d) => d.price)).toEqual([
+      164, 165, 166, 167, 168, 169, 170,
+    ])
+  })
+
+  it('keeps the check when it is newer, or of another day', () => {
+    expect(live(-HOUR, 149)).toBe(checked)
+    expect(live(DAY, 149)).toBe(checked)
+    expect(withLivePrice(checked, 'diesel', { at: last, price: 149 })).toBe(
+      checked,
+    )
   })
 })
 

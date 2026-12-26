@@ -15,6 +15,7 @@ import { NearMe } from '#/components/home/NearMe'
 import { HomeMap, preloadHomeMap } from '#/components/map/lazy-map'
 import { StatsLink } from '#/components/home/StatsLink'
 import { useCheapest } from '#/hooks/use-cheapest'
+import { useLiveToday } from '#/hooks/use-live-today'
 import { getCities, useStationFeed } from '#/hooks/use-stations'
 import { cityNear } from '#/lib/cities'
 import { todayQueryOptions } from '#/lib/history.query'
@@ -72,10 +73,11 @@ function Home() {
   const town = useTown()
   const located = useSelector(locationStore, (s) => s.fix != null)
   const tried = useSelector(locationStore, (s) => s.tried)
-  const { data: today } = useQuery({
+  const { data: checked } = useQuery({
     ...todayQueryOptions(place ?? (town ? { city: town } : undefined)),
     placeholderData: keepPreviousData,
   })
+  const today = useLiveToday(checked, fuel)
   const nearMe = !place && located
   const now = today?.fuels[fuel]
   // Of the place on the sign, even when the list is about around them.

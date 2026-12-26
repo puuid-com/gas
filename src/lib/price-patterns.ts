@@ -160,6 +160,32 @@ export function levelOf(price: number, levels: Levels): Level {
 const binSize = (low: number, high: number) =>
   [1, 2, 5].find((n) => Math.floor(high / n) - Math.floor(low / n) < 40) ?? 10
 
+/** A price of the past month, and how long it lasted in all. */
+interface HeldPrice {
+  price: number
+  time: number
+}
+
+/** Share of the month its price was like that. */
+const shareOf = (
+  held: ReadonlyArray<HeldPrice>,
+  test: (price: number) => boolean,
+) =>
+  held.reduce((sum, h) => sum + (test(h.price) ? h.time : 0), 0) /
+  held.reduce((sum, h) => sum + h.time, 0)
+
+const judge = (
+  now: PricePoint,
+  levels: Levels,
+  held: ReadonlyArray<HeldPrice>,
+) => ({
+  now,
+  level: levelOf(now.price, levels),
+  /** Share of the time the price was above or below this one. */
+  dearer: shareOf(held, (price) => price > now.price),
+  cheaper: shareOf(held, (price) => price < now.price),
+})
+
 export type Standing = NonNullable<ReturnType<typeof priceStanding>>
 
 /**
@@ -175,11 +201,13 @@ export function priceStanding(points: ReadonlyArray<PricePoint>) {
   if (days < STANDING_MIN_DAYS) return null
 
   // A reading stands for half the time to the ones on either side of it.
-  const held = shown
-    .map((p, i) => ({
-      price: p.price,
-      time: (shown[i + 1] ?? p).at - (i ? shown[i - 1] : p).at,
-    }))
+  const times = new Map<number, number>()
+  shown.forEach((p, i) => {
+    const time = (shown[i + 1] ?? p).at - (i ? shown[i - 1] : p).at
+    times.set(p.price, (times.get(p.price) ?? 0) + time)
+  })
+  const held: Array<HeldPrice> = [...times]
+    .map(([price, time]) => ({ price, time }))
     .sort((a, b) => a.price - b.price)
   const total = held.reduce((sum, h) => sum + h.time, 0)
   const quantile = (share: number) => {
@@ -190,13 +218,12 @@ export function priceStanding(points: ReadonlyArray<PricePoint>) {
     }
     return held[held.length - 1].price
   }
-  const share = (test: (price: number) => boolean) =>
-    held.reduce((sum, h) => sum + (test(h.price) ? h.time : 0), 0) / total
   const [low, high] = [quantile(0.25), quantile(0.75)]
   const levels: Levels = {
     // A price that hardly moved from there isn't a low one, nor a high one.
-    low: share((price) => price > low) >= 0.25 ? low : tenth(low - 0.1),
-    high: share((price) => price < high) >= 0.25 ? high : tenth(high + 0.1),
+    low: shareOf(held, (price) => price > low) >= 0.25 ? low : tenth(low - 0.1),
+    high:
+      shareOf(held, (price) => price < high) >= 0.25 ? high : tenth(high + 0.1),
   }
 
   const min = held[0].price
@@ -205,7 +232,6 @@ export function priceStanding(points: ReadonlyArray<PricePoint>) {
     shown.filter((p) => p.price === price).at(-1)!.at
 
   return {
-    now,
     days,
     min,
     max,
@@ -214,12 +240,16 @@ export function priceStanding(points: ReadonlyArray<PricePoint>) {
     maxAt: lastAt(max),
     typical: quantile(0.5),
     levels,
-    level: levelOf(now.price, levels),
-    /** Share of the time the price was above or below the latest. */
-    dearer: share((price) => price > now.price),
-    cheaper: share((price) => price < now.price),
+    held,
+    ...judge(now, levels, held),
   }
 }
+
+/** Where another price, read since, falls in that same month. */
+export const standingOf = (standing: Standing, now: PricePoint): Standing => ({
+  ...standing,
+  ...judge(now, standing.levels, standing.held),
+})
 
 /**
  * The move since the reading closest to this many days ago; null before the

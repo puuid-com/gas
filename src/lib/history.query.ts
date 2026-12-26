@@ -24,6 +24,8 @@ export const todayQueryOptions = (place?: PlaceRef) =>
     queryKey: ['history', 'today', place ?? null],
     queryFn: () => fetchToday({ data: place ?? {} }),
     staleTime,
+    // It is shown beside live prices, however long the page stays open.
+    refetchInterval: staleTime,
   })
 
 /** Every region side by side. */

@@ -7,7 +7,9 @@ import {
   dropUntil,
   hourlyPrices,
   priceStanding,
+  standingOf,
 } from './price-patterns'
+import { medianGap } from './pricing'
 import type { HourPrices, Standing } from './price-patterns'
 import type { PricePoint } from './history'
 import type { Fuel } from './stations'
@@ -39,6 +41,8 @@ export interface FuelToday {
     price: number | null
     hours: Array<number | null>
   }>
+  /** Its price at every hour seven days ago, like the ones of `week`. */
+  weekAgo: Array<number | null>
 }
 
 export interface Today {
@@ -75,9 +79,9 @@ export function fuelToday(
 ): FuelToday | undefined {
   const last = points.at(-1)
   if (!last) return undefined
-  const recent = points.filter((p) => p.at > last.at - 8 * DAY)
+  const recent = points.filter((p) => p.at > last.at - 9 * DAY)
   const hours = hoursByDay(recent)
-  const { hour } = clock(last.at)
+  const { hour, noon } = clock(last.at)
   const swing = dailySwing(points)
   return {
     price: last.price,
@@ -93,7 +97,42 @@ export function fuelToday(
         const day = hours.get(at) ?? []
         return { at, price: priceAt(day, hour), hours: day }
       }),
+    weekAgo: hours.get(noon - 7 * DAY) ?? [],
   }
+}
+
+/**
+ * The same with the price stations post right now, read at `at`, in place of
+ * the last hourly check's. Every day is then compared at that time.
+ */
+export function withLivePrice(
+  today: Today,
+  fuel: Fuel,
+  { at, price }: { at: number; price: number },
+): Today {
+  const checked = today.fuels[fuel]
+  const { hour, noon } = clock(at)
+  // Prices from before the check, or from a day it doesn't know of yet.
+  if (!checked || checked.week.at(-1)?.at !== noon || hour < today.hour)
+    return today
+  const week = checked.week.map((day) => {
+    if (day.at !== noon) return { ...day, price: priceAt(day.hours, hour) }
+    const hours = day.hours.map((read, h) => (h === hour ? price : read))
+    return { at: noon, price, hours }
+  })
+  const since = (then: number | null | undefined) =>
+    then == null ? null : medianGap(price, then)
+  const live: FuelToday = {
+    ...checked,
+    price,
+    day: since(week.at(-2)?.price),
+    sevenDays: since(priceAt(checked.weekAgo, hour)),
+    standing:
+      checked.standing &&
+      standingOf(checked.standing, { at, price, reference: null }),
+    week,
+  }
+  return { ...today, hour, fuels: { ...today.fuels, [fuel]: live } }
 }
 
 /** What to do about the price, the most useful advice first. */

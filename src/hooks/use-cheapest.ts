@@ -45,7 +45,10 @@ function stationsNear(stations: ReadonlyArray<Station>, origin: LngLat) {
 }
 
 /** The town or region the front page is about, or everywhere. */
-function stationsIn(stations: ReadonlyArray<Station>, place?: Today['place']) {
+export function stationsIn(
+  stations: ReadonlyArray<Station>,
+  place?: Today['place'],
+) {
   if (place?.city) return getCities(stations).get(place.city)?.stations ?? []
   return place?.region
     ? stations.filter((s) => s.region === place.region)

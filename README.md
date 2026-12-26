@@ -13,7 +13,8 @@ Four pages, always within reach: Today, Map, Trip and Stats. What is chosen on
 one (fuel, town) carries over to the others.
 
 - **Today** (`/`): one sentence on whether gas is cheap, normal or expensive,
-  what to do about it, and a roadside sign with the price of each fuel. They
+  what to do about it, and a roadside sign with the price of each fuel, live like
+  the map's. They
   fade into a map of the cheapest stations, the same as the list under it, with
   the best hours to fill up and the past seven days, each at the same time of day
   as now, beside. Moved by hand, that
@@ -168,7 +169,8 @@ tunnel.
 - `src/lib/geo.ts`: distances, bearings, route indexing and projection
 - `src/lib/places.ts`, `src/lib/routing.ts`: place search and driving routes
 - `src/lib/history.ts`: staleness rule, region stats, history types
-- `src/lib/today.ts`: what the front page says, worked out on the server
+- `src/lib/today.ts`: what the front page says, worked out on the server, then
+  with the live price in the browser (`src/hooks/use-live-today.ts`)
 - `src/lib/price-patterns.ts`: low or high, daily ranges, jumps and times of the
   week, worked out from the saved prices
 - `src/lib/price-strips.ts`: the hour-by-hour strips: their order, their colours
