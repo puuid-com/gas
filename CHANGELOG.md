@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.31.1] - 2026-12-25
+
+### Fixed
+
+- The framework behind Gas is up to date, which fixes a known flaw that could let a crafted link run code on the page.
+
+### Changed
+
+- The automatic checks on each release can only read the site's code, so a compromised tool can't change it.
+- The site's texts are now built with a fixed, verified tool instead of one downloaded again from another server each time.
+
 ## [1.31.0] - 2026-12-25
 
 ### Changed

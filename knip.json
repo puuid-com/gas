@@ -6,5 +6,8 @@
     "src/components/changelog/kit.tsx"
   ],
   "project": ["src/**/*.{ts,tsx,css}"],
-  "ignoreDependencies": ["@tanstack/devtools-event-client"]
+  "ignoreDependencies": [
+    "@inlang/plugin-message-format",
+    "@tanstack/devtools-event-client"
+  ]
 }
