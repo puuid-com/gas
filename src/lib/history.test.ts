@@ -78,27 +78,35 @@ describe('computeRegionStats', () => {
   const find = (fuel: string, region: string) =>
     rows.find((r) => r.fuel === fuel && r.region === region)
 
-  it('summarises each region and all of Quebec', () => {
+  it('leaves outdated prices out of each region and all of Quebec', () => {
     expect(find('regular', 'A')).toEqual({
       fuel: 'regular',
       region: 'A',
-      count: 3,
+      count: 2,
       min: 170,
-      median: 172,
-      mean: 174,
+      median: 175,
+      mean: 175,
       max: 180,
       stale: 1,
       raised: 1,
       cut: 1,
     })
     expect(find('regular', QUEBEC)).toMatchObject({
-      count: 4,
-      min: 160,
-      median: 171,
+      count: 2,
+      min: 170,
+      median: 175,
       max: 180,
       stale: 2,
       raised: 1,
       cut: 1,
+    })
+  })
+
+  it('goes by outdated prices where there are no others', () => {
+    expect(find('regular', 'B')).toMatchObject({
+      count: 1,
+      median: 160,
+      stale: 1,
     })
   })
 

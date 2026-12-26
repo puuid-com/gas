@@ -10,6 +10,7 @@ import {
   isStale,
   samePrices,
   searchKey,
+  withoutStale,
 } from '#/lib/history'
 import type {
   CityHistory,
@@ -195,6 +196,9 @@ export async function takeSnapshot(
   })
   const moved = entries.filter((e) => e.changed)
   const movedIds = new Set(moved.map((e) => e.station.id))
+  const staleIds = new Set(
+    entries.filter((e) => isStale(e.changedAt, at)).map((e) => e.station.id),
+  )
 
   // Writing a station costs two of D1's 100,000 free rows a day: between
   // readings, only those that moved are worth it.
@@ -216,9 +220,9 @@ export async function takeSnapshot(
     // Likewise, a city's median holds until one of its stations moves.
     if (!reading && !city.stations.some((s) => movedIds.has(s.id))) continue
     for (const fuel of FUELS) {
-      const prices = city.stations
-        .map((s) => s.prices[fuel])
-        .filter((p): p is number => p != null)
+      const sellers = city.stations.filter((s) => s.prices[fuel] != null)
+      const prices = withoutStale(sellers, (s) => staleIds.has(s.id))
+        .map((s) => s.prices[fuel]!)
         .sort((a, b) => a - b)
       if (prices.length)
         cityStats.push({

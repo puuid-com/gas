@@ -96,6 +96,23 @@ describe('takeSnapshot', () => {
     expect(days).toMatchObject([{ raised: 2, cut: 1, low: 153.5, high: 155 }])
   })
 
+  it('leaves outdated prices out of the medians', async () => {
+    const inTown = (id: string, price: number) => ({
+      ...station(id, price),
+      city: 'town',
+    })
+    await save(START, true, inTown('a', 150), inTown('b', 100))
+    await save(START + 8 * DAY, true, inTown('a', 152), inTown('b', 100))
+    const input = { fuel: 'regular', range: '1w' } as const
+    const points = [{ price: 125 }, { price: 152 }]
+    expect(await getCityHistory(db, { city: 'town', ...input })).toMatchObject({
+      points,
+    })
+    expect(
+      await getRegionHistory(db, { region: 'Laval', ...input }),
+    ).toMatchObject({ points })
+  })
+
   it('gives every price at each check, up to the latest', async () => {
     await save(START, true, station('a', 150))
     await save(START + HOUR, false, station('a', 152))

@@ -58,9 +58,9 @@ one (fuel, town) carries over to the others.
   where it falls among those of the past 30 days, each counting for as long as
   it lasted (`src/lib/price-patterns.ts`).
 - **Probably not updated**: a station whose prices haven't changed in 7 days
-  (`STALE_DAYS` in `src/lib/history.ts`) is flagged and listed last, and its low
-  price is never recommended. The feed has no per-station timestamp, so this
-  needs the saved history.
+  (`STALE_DAYS` in `src/lib/history.ts`) is flagged and listed last. Its price
+  counts in no median, chart or recommendation, unless a place has no other. The
+  feed has no per-station timestamp, so this needs the saved history.
 - French (default) and English, light and dark, installable to the home screen.
 
 Fuel, view, tab, region, city, selected station and trip endpoints live in the

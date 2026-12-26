@@ -68,6 +68,18 @@ export function isStale(changedAt: number, seenAt: number) {
   return seenAt - changedAt >= STALE_DAYS * DAY
 }
 
+/**
+ * The prices to go by: outdated ones don't count, unless a place has no others.
+ * Those places are flagged as outdated themselves.
+ */
+export function withoutStale<T>(
+  items: ReadonlyArray<T>,
+  stale: (item: T) => boolean,
+): ReadonlyArray<T> {
+  const current = items.filter((item) => !stale(item))
+  return current.length ? current : items
+}
+
 /** A station's price from the hour it appeared; null when it stopped selling. */
 export interface PriceChange {
   at: number
@@ -104,11 +116,13 @@ export interface SnapshotStation {
 export interface RegionStatRow {
   fuel: Fuel
   region: string
+  /** Stations the prices are from. */
   count: number
   min: number
   median: number
   mean: number
   max: number
+  /** Stations whose prices are probably out of date. */
   stale: number
   /** Stations that raised or cut their price since the check before. */
   raised: number
@@ -117,7 +131,7 @@ export interface RegionStatRow {
 
 const round2 = (n: number) => Math.round(n * 100) / 100
 
-/** Price spread per fuel, for every region and for all of Quebec. */
+/** Up-to-date price spread per fuel, for every region and all of Quebec. */
 export function computeRegionStats(
   entries: ReadonlyArray<SnapshotStation>,
   at: number,
@@ -126,28 +140,36 @@ export function computeRegionStats(
   for (const fuel of FUELS) {
     const groups = new Map<
       string,
-      { prices: Array<number>; stale: number; raised: number; cut: number }
+      {
+        sellers: Array<{ price: number; late: boolean }>
+        stale: number
+        raised: number
+        cut: number
+      }
     >()
     for (const { station, before, changedAt } of entries) {
       const price = station.prices[fuel]
       if (price == null) continue
       const previous = before?.[fuel] ?? price
+      const late = isStale(changedAt, at)
       for (const region of [QUEBEC, station.region]) {
         const group = groups.get(region) ?? {
-          prices: [],
+          sellers: [],
           stale: 0,
           raised: 0,
           cut: 0,
         }
-        group.prices.push(price)
-        if (isStale(changedAt, at)) group.stale++
+        group.sellers.push({ price, late })
+        if (late) group.stale++
         if (price > previous) group.raised++
         if (price < previous) group.cut++
         groups.set(region, group)
       }
     }
-    for (const [region, { prices, ...counts }] of groups) {
-      prices.sort((a, b) => a - b)
+    for (const [region, { sellers, ...counts }] of groups) {
+      const prices = withoutStale(sellers, (s) => s.late)
+        .map((s) => s.price)
+        .sort((a, b) => a - b)
       rows.push({
         fuel,
         region,

@@ -44,10 +44,10 @@ export function WhereCard({
   station?: string
 }) {
   const feed = useStationFeed()
-  const { data: stale } = useQuery(staleStationsQueryOptions)
+  const stale = useQuery(staleStationsQueryOptions)
   const title =
     station && region ? `${m.where_title()} · ${region}` : m.where_title()
-  if (feed.isPending)
+  if (feed.isPending || stale.isPending)
     return (
       <Card title={title} answer={m.loading_prices()}>
         <div className={SIDE_BY_SIDE} aria-busy="true">
@@ -57,18 +57,21 @@ export function WhereCard({
       </Card>
     )
   const all = feed.data?.stations ?? []
-  const stations = (
+  const sellers = (
     (city
       ? getCities(all).get(city)?.stations
       : all.filter((s) => !region || s.region === region)) ?? []
   ).filter((s) => s.prices[fuel] != null)
-  if (!stations.length) return <Card title={title} answer={m.error_loading()} />
+  if (!sellers.length) return <Card title={title} answer={m.error_loading()} />
+  // A price nobody updated in a week says nothing about prices now.
+  const stations = sellers.filter(
+    (s) => !(s.id in (stale.data?.changedAt ?? {})),
+  )
+  if (!stations.length) return <Card title={title} answer={m.strips_stale()} />
 
   const spread = priceSpread(stations.map((s) => s.prices[fuel]!))
   const few = stations.length < CHART_STATIONS
-  const cheapest = stations
-    // A low price nobody updated isn't a deal.
-    .filter((s) => !(s.id in (stale?.changedAt ?? {})))
+  const cheapest = [...stations]
     .sort((a, b) => a.prices[fuel]! - b.prices[fuel]!)
     .slice(0, few ? CHART_STATIONS : SHOWN)
   return (

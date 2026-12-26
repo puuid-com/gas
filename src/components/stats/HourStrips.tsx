@@ -8,7 +8,7 @@ import { useHistorySearch, usePickPlace } from '#/hooks/use-history-search'
 import { useCostco } from '#/hooks/use-costco'
 import { useMiddleOf } from '#/hooks/use-stations'
 import { formatDay, formatTime, formatWeekday } from '#/lib/format'
-import { DAY } from '#/lib/history'
+import { DAY, withoutStale } from '#/lib/history'
 import { placeHoursQueryOptions } from '#/lib/history.query'
 import { cents, hourName, hoursText, price } from '#/lib/i18n'
 import { clock, dayStart, weekdayOf } from '#/lib/price-patterns'
@@ -124,7 +124,9 @@ function PlaceHoursCard({
                 now: (data.to - from) / HOUR,
               }
         }
-        scale={stripScale(strips.map((s) => s.prices))}
+        scale={stripScale(
+          withoutStale(strips, (s) => s.stale).map((s) => s.prices),
+        )}
         hourTitle={(hour) => moment(hour, 'short')}
         marks={Array.from({ length: hours }, (_, hour) => hour).flatMap(
           (hour) => {

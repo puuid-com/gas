@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.32.1] - 2026-12-26
+
+### Fixed
+
+- Stations marked "Probably not updated" no longer count in the typical price of a town, a region or Quebec, starting with the next hourly check.
+- In Stats, they no longer count in what stations charge now, or in the colours of the hourly strips.
+- A town where every station is marked still shows its last known price.
+
 ## [1.32.0] - 2026-12-26
 
 ### Changed
