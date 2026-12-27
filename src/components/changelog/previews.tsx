@@ -11,6 +11,7 @@ import {
   IconHome,
   IconMapPin,
   IconMapPinFilled,
+  IconRoute,
   IconSettings,
   IconTag,
 } from '@tabler/icons-react'
@@ -40,6 +41,33 @@ import { m } from '#/paraglide/messages'
 // and reuse the `m.*` labels the real UI shows. Tooling, docs and refactor
 // releases get none. `previews.test.ts` checks every key is a real release.
 export const previews: Record<string, ComponentType> = {
+  '1.34.2': () => (
+    <Figure>
+      <BeforeAfter
+        className="grid content-start gap-3 bg-card p-4"
+        before={
+          <OnYourPhone
+            kept={{
+              ...KEPT,
+              ...PLACES,
+              fills: IconGasStation,
+              discounts: IconTag,
+            }}
+          />
+        }
+        after={
+          <OnYourPhone
+            kept={{
+              ...KEPT,
+              ...PLACES,
+              commute: IconRoute,
+              discounts: IconTag,
+            }}
+          />
+        }
+      />
+    </Figure>
+  ),
   '1.34.0': () => (
     <Figure>
       <BeforeAfter before={<SignShot />} after={<SignShot plain />} />

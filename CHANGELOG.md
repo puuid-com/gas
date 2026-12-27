@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.34.2] - 2026-12-26
+
+### Changed
+
+- See what Gas for iPhone 2.1 does with your commute: if you turn on its alerts, we receive the stations between home and work, never your addresses.
+- The privacy page also covers the Apple Maps picture on a station's page, and explains that Gas no longer tracks fill-ups.
+
 ## [1.34.1] - 2026-12-26
 
 ### Fixed
