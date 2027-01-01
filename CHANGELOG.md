@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.34.3] - 2027-01-01
+
+### Changed
+
+- The check each release goes through lets new puuid.com sites start at 0.1.0. Nothing changes on this site.
+
 ## [1.34.2] - 2026-12-26
 
 ### Changed
