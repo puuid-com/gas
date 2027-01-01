@@ -144,7 +144,8 @@ were there before. Only the changelog's pictures of 1.27 to 1.29 use them.
 - To take a reading outside the schedule (seed a new database, fill a missed
   run), set a Worker secret once with `wrangler secret put SNAPSHOT_TOKEN`,
   then `curl -X POST -H "Authorization: Bearer <token>" https://gas.puuid.com/api/snapshot`.
-  Without the secret the endpoint doesn't exist.
+  Without the secret the endpoint doesn't exist. Of two checks made at once,
+  only the first to finish is saved: if this one fails, run it again.
 
 ## Develop
 
@@ -190,6 +191,6 @@ tunnel.
 
 ### iPhone price alerts
 
-The hourly job stays independent. The second schedule checks enabled subscriptions every five minutes. Set APNS_KEY (the Apple .p8 PEM), APNS_KID and APNS_TEAM as Wrangler secrets for com.puuid.gas. Never put these values in the repo. GET /api/price-alerts returns 204 for configured credentials or 503 when absent. It does not test device delivery.
+The hourly job stays independent. The second schedule checks enabled subscriptions every five minutes, and writes to D1 only when a price it compares moved or a notice goes out. What a notice was about is saved before it's sent, so that no other run sends it again, and put back if sending fails. Set APNS_KEY (the Apple .p8 PEM), APNS_KID and APNS_TEAM as Wrangler secrets for com.puuid.gas. Never put these values in the repo. GET /api/price-alerts returns 204 for configured credentials or 503 when absent. It does not test device delivery.
 
 PUT and DELETE use a random installation bearer stored in the iOS Keychain. Only its digest is stored in D1 alongside the APNs token, monitored station IDs, settings and price comparisons. IDs can reveal an approximate area. Deleting a subscription removes the record. Inactive subscriptions expire after 90 days. A changed rule set starts a fresh baseline. Local increases require at least three stations and 20% of an area to rise in one hour. The weekly low covers the observed interval since activation or the last summary.

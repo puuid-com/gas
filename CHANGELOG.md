@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.34.4] - 2027-01-01
+
+### Fixed
+
+- A price alert on iPhone no longer arrives again when saving it fails or two checks overlap.
+- Searching for a station with a very long word or a pasted link finds nothing instead of showing an error.
+- Two price checks at the same moment no longer count the same price changes twice in the history.
+
 ## [1.34.3] - 2027-01-01
 
 ### Changed

@@ -130,6 +130,16 @@ ON CONFLICT (id) DO UPDATE SET
   checked_at = max(checked_at, excluded.checked_at)`
 
 /**
+ * Fails, and every write of its check with it, when another check was saved
+ * since this one read the prices (?1), or when this one (?2) is the older: the
+ * same moves would count twice, and stations would look gone from the feed.
+ * Only the row with the id 1 is allowed.
+ */
+const STOP_IF_OVERTAKEN = `
+INSERT INTO history_meta (id, first_at, last_at, snapshots)
+SELECT 0, 0, 0, 0 FROM history_meta WHERE checked_at IS NOT ?1 OR checked_at >= ?2`
+
+/**
  * Deletes what is older than ?1. Each statement seeks by key instead of
  * scanning its table: D1's free plan limits the rows read per day.
  */
@@ -178,9 +188,14 @@ export async function takeSnapshot(
   data: StationsData,
   { at, reading }: { at: number; reading: boolean },
 ) {
-  const { results: previous } = await db
-    .prepare('SELECT id, regular, super, diesel, changed_at FROM stations')
-    .all<Prices & { id: string; changed_at: number }>()
+  const [stations, meta] = await db.batch([
+    db.prepare('SELECT id, regular, super, diesel, changed_at FROM stations'),
+    db.prepare('SELECT checked_at FROM history_meta'),
+  ])
+  const previous = stations.results as Array<
+    Prices & { id: string; changed_at: number }
+  >
+  const checks = meta.results as Array<{ checked_at: number | null }>
   const byId = new Map(previous.map((row) => [row.id, row]))
 
   const entries = data.stations.map((station) => {
@@ -237,6 +252,7 @@ export async function takeSnapshot(
   }
 
   await db.batch([
+    db.prepare(STOP_IF_OVERTAKEN).bind(checks.at(0)?.checked_at ?? null, at),
     ...chunk(rows).map((c) =>
       db.prepare(UPSERT_STATIONS).bind(JSON.stringify(c), at),
     ),
@@ -714,14 +730,13 @@ export async function listStaleStations(
 export async function searchStations(db: D1Database, query: string) {
   const words = searchKey(query).split(/\s+/).filter(Boolean).slice(0, 5)
   if (!words.length) return []
-  const like = (s: string) => `%${s.replace(/[\\%_]/g, '\\$&')}%`
   const { results } = await db
     .prepare(
       `SELECT * FROM stations
-       WHERE ${words.map((_, i) => `search LIKE ?${i + 1} ESCAPE '\\'`).join(' AND ')}
+       WHERE ${words.map((_, i) => `instr(search, ?${i + 1})`).join(' AND ')}
        ORDER BY seen_at DESC, name LIMIT 20`,
     )
-    .bind(...words.map(like))
+    .bind(...words)
     .all<StationRow>()
   return results.map(toRecord)
 }

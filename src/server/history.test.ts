@@ -1,8 +1,7 @@
 // @vitest-environment node
-import { readFileSync, readdirSync } from 'node:fs'
-import { DatabaseSync } from 'node:sqlite'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { DAY } from '#/lib/history'
+import { fakeD1, migrated } from '#/test/d1'
 import {
   getCityHistory,
   getMarket,
@@ -10,33 +9,11 @@ import {
   getRegionHistory,
   getStationHistory,
   getToday,
+  searchStations,
   takeSnapshot,
 } from './history'
-import type { SQLInputValue } from 'node:sqlite'
+import type { DatabaseSync } from 'node:sqlite'
 import type { Station } from '#/lib/stations'
-
-/** The parts of D1 the history uses, over an in-memory SQLite. */
-function fakeD1(sqlite: DatabaseSync) {
-  const prepare = (sql: string, params: Array<SQLInputValue> = []) => {
-    const all = () => ({
-      results: sqlite
-        .prepare(sql)
-        .all(
-          Object.fromEntries(params.map((value, i) => [`?${i + 1}`, value])),
-        ),
-    })
-    return {
-      bind: (...values: Array<SQLInputValue>) => prepare(sql, values),
-      all,
-      first: () => all().results.at(0) ?? null,
-    }
-  }
-  return {
-    prepare: (sql: string) => prepare(sql),
-    batch: (statements: Array<ReturnType<typeof prepare>>) =>
-      statements.map((s) => s.all()),
-  } as unknown as D1Database
-}
 
 const station = (id: string, regular: number): Station => ({
   id,
@@ -63,9 +40,7 @@ const save = (at: number, reading: boolean, ...stations: Array<Station>) =>
   takeSnapshot(db, { generatedAt: '', stations }, { at, reading })
 
 beforeEach(() => {
-  sqlite = new DatabaseSync(':memory:')
-  for (const file of readdirSync('migrations').sort())
-    sqlite.exec(readFileSync(`migrations/${file}`, 'utf8'))
+  sqlite = migrated()
   db = fakeD1(sqlite)
 })
 
@@ -176,6 +151,38 @@ describe('takeSnapshot', () => {
       first_at: START + 20 * DAY,
       snapshots: 2,
     })
+  })
+
+  it('saves one of two checks made at once, and never an older one', async () => {
+    await save(START, true, station('a', 150))
+    // A reading asked for by hand while the hourly check runs.
+    const runs = await Promise.allSettled([
+      save(START + HOUR + 5, true, station('a', 152)),
+      save(START + HOUR, false, station('a', 152)),
+    ])
+    expect(runs.map((r) => r.status)).toEqual(['fulfilled', 'rejected'])
+    await expect(
+      save(START + HOUR + 1, false, station('a', 153)),
+    ).rejects.toThrow()
+
+    expect(count('price_changes')).toBe(2)
+    expect(
+      sqlite.prepare('SELECT regular, seen_at FROM stations').all(),
+    ).toMatchObject([{ regular: 152, seen_at: START + HOUR + 5 }])
+    expect(
+      sqlite.prepare('SELECT last_at, checked_at FROM history_meta').get(),
+    ).toMatchObject({
+      last_at: START + HOUR + 5,
+      checked_at: START + HOUR + 5,
+    })
+    const { days } = await getRegionHistory(db, {
+      fuel: 'regular',
+      range: '1w',
+    })
+    expect(days).toMatchObject([{ raised: 1, checks: 2 }])
+
+    await save(START + 2 * HOUR, false, station('a', 153))
+    expect(count('price_changes')).toBe(3)
   })
 })
 
@@ -309,5 +316,29 @@ describe('getPlaceHours', () => {
     await save(START, true, station('a', 150))
     expect((await getPlaceHours(db, { fuel, city: 'x' })).rows).toEqual([])
     expect((await getPlaceHours(db, { fuel, region: 'X' })).rows).toEqual([])
+  })
+})
+
+describe('searchStations', () => {
+  const ids = async (query: string) =>
+    (await searchStations(db, query)).map((s) => s.id)
+
+  it('finds every word as it is written, whatever its length', async () => {
+    const at = (id: string, address: string) => ({
+      ...station(id, 150),
+      address,
+    })
+    const long = 'x'.repeat(60)
+    await save(
+      START,
+      true,
+      at('a', '100% rue Émile_Zola, Laval'),
+      at('b', `1000 rue Émile-Zola ${long}, Laval`),
+    )
+    expect(await ids('emile laval')).toEqual(['a', 'b'])
+    expect(await ids('100%')).toEqual(['a'])
+    expect(await ids('émile_')).toEqual(['a'])
+    expect(await ids(`ZOLA ${long}`)).toEqual(['b'])
+    expect(await ids(' ')).toEqual([])
   })
 })
